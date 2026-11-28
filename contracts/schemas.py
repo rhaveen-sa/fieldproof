@@ -100,13 +100,28 @@ class ItemType(str, Enum):
 
 
 class ShowIfCondition(BaseModel):
-    """Flexible visibility rule evaluated against active trades or item answers."""
+    """Flexible visibility rule evaluated against active trades, item answers or Reonic partFilled conditions."""
 
     trade_in: list[str] | None = None
     item_id: str | None = None
     equals: Any | None = None
     in_values: list[Any] | None = None
     not_equals: Any | None = None
+    part_id: str | None = None
+    part_label: str | None = None
+    filled: bool | None = None
+    action: Literal["show", "hide"] = "show"
+
+
+class ChecklistPart(BaseModel):
+    """Sub-part metadata from Reonic Checkbox, Radio or Image items."""
+
+    id: str
+    label: str
+    required: bool = False
+    description: str | None = None
+    max_attachments: int | None = None
+    allowed_attachment_type: str | None = None
 
 
 class ChecklistItem(BaseModel):
@@ -118,6 +133,7 @@ class ChecklistItem(BaseModel):
     required: bool = False
     show_if: list[ShowIfCondition] = Field(default_factory=list)
     tags: list[str] = Field(default_factory=list)
+    parts: list[ChecklistPart] = Field(default_factory=list)
 
 
 class ChecklistSegment(BaseModel):
