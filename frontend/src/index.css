@@ -1,0 +1,25 @@
+@import "./design-system/tokens.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    border-color: var(--fp-border);
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--fp-surface);
+    color: var(--fp-ink);
+    font-family: var(--fp-font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+}

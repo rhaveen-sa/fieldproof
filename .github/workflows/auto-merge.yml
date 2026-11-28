@@ -1,0 +1,163 @@
+name: Auto-Merge
+
+on:
+  pull_request_target:
+    types:
+      - labeled
+      - reopened
+      - synchronize
+  pull_request_review:
+    types:
+      - submitted
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  enable-auto-merge:
+    name: Enable auto-merge
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: >-
+      github.event.pull_request.state == 'open' &&
+      !github.event.pull_request.draft &&
+      contains(github.event.pull_request.labels.*.name, 'automerge')
+    steps:
+      - name: Enable squash auto-merge for labeled PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+
+          if output=$(gh pr merge --auto --squash "$PR_NUMBER" 2>&1); then
+            echo "$output"
+            exit 0
+          fi
+
+          if ! echo "$output" | grep -qi "clean status"; then
+            echo "$output" >&2
+            exit 1
+          fi
+
+          echo "PR #$PR_NUMBER is in clean status (no blocking branch protection rules). Waiting for CI checks before squash-merging..."
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+          import time
+
+          pr_number = os.environ["PR_NUMBER"]
+          self_names = {"Enable auto-merge", "enable-auto-merge"}
+          self_workflows = {"Auto-Merge"}
+          expected_checks = {"Backend checks", "Frontend build", "Secret scan", "Auto-Review"}
+          pass_conclusions = {"SUCCESS", "SKIPPED", "NEUTRAL"}
+          fail_conclusions = {
+              "FAILURE",
+              "TIMED_OUT",
+              "CANCELLED",
+              "ACTION_REQUIRED",
+              "STARTUP_FAILURE",
+              "STALE",
+          }
+
+          for attempt in range(1, 41):
+              raw = subprocess.check_output(
+                  [
+                      "gh",
+                      "pr",
+                      "view",
+                      pr_number,
+                      "--json",
+                      "state,isDraft,labels,statusCheckRollup",
+                  ],
+                  text=True,
+              )
+              pr = json.loads(raw)
+
+              if pr.get("state") != "OPEN" or pr.get("isDraft"):
+                  print(f"PR #{pr_number} is no longer open/ready; skipping auto-merge.")
+                  sys.exit(0)
+
+              labels = {lbl.get("name") for lbl in pr.get("labels", [])}
+              if "automerge" not in labels:
+                  print(f"PR #{pr_number} no longer has 'automerge' label; aborting.")
+                  sys.exit(0)
+
+              other_checks = []
+              seen_names = set()
+              for item in pr.get("statusCheckRollup") or []:
+                  is_check_run = item.get("__typename") == "CheckRun" or "status" in item
+                  if is_check_run:
+                      if (
+                          item.get("workflowName") in self_workflows
+                          or item.get("name") in self_names
+                      ):
+                          continue
+                      seen_names.add(item.get("name", ""))
+                      other_checks.append((True, item))
+                  else:
+                      seen_names.add(item.get("context", ""))
+                      other_checks.append((False, item))
+
+              if not other_checks:
+                  if attempt <= 4:
+                      print(f"Waiting for CI and Auto-Review checks to register (attempt {attempt}/4)...")
+                      time.sleep(15)
+                      continue
+                  print("No other checks registered; proceeding with squash merge.")
+                  break
+
+              missing_expected = expected_checks - seen_names
+              if missing_expected and attempt <= 2:
+                  print(
+                      f"Waiting for expected checks to register ({attempt}/2): {', '.join(sorted(missing_expected))}"
+                  )
+                  time.sleep(15)
+                  continue
+
+              pending = []
+              failed = []
+              for is_check_run, item in other_checks:
+                  if is_check_run:
+                      status = (item.get("status") or "").upper()
+                      conclusion = (item.get("conclusion") or "").upper()
+                      name = item.get("name", "unknown")
+                      if status != "COMPLETED":
+                          pending.append(f"{name} ({status})")
+                      elif conclusion in fail_conclusions or conclusion not in pass_conclusions:
+                          failed.append(f"{name} ({conclusion})")
+                  else:
+                      state = (item.get("state") or "").upper()
+                      ctx = item.get("context", "unknown")
+                      if state in {"PENDING", "EXPECTED"}:
+                          pending.append(f"{ctx} ({state})")
+                      elif state != "SUCCESS":
+                          failed.append(f"{ctx} ({state})")
+
+              if failed:
+                  print(
+                      f"CI checks failed; not merging PR #{pr_number}: {', '.join(failed)}",
+                      file=sys.stderr,
+                  )
+                  sys.exit(1)
+
+              if not pending:
+                  print(f"All {len(other_checks)} CI checks passed for PR #{pr_number}.")
+                  break
+
+              print(f"Waiting for CI checks ({attempt}/40): {', '.join(pending)}")
+              time.sleep(15)
+          else:
+              print(f"Timed out waiting for CI checks on PR #{pr_number}.", file=sys.stderr)
+              sys.exit(1)
+
+          subprocess.run(["gh", "pr", "merge", "--squash", pr_number], check=True)
+          PY

@@ -1,0 +1,266 @@
+name: Auto-Review
+
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: pr-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-review:
+    name: Auto-Review
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR head
+        uses: actions/checkout@v4
+
+      - name: Audit PR diff and post review checklist
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_REF: ${{ github.head_ref }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+          import tempfile
+
+          repo = os.environ["GH_REPO"]
+          pr_number = os.environ["PR_NUMBER"]
+          head_ref = os.environ["PR_HEAD_REF"]
+          head_sha = os.environ["PR_HEAD_SHA"]
+
+          def gh_api_list(endpoint: str) -> list[dict]:
+              raw = subprocess.check_output(
+                  ["gh", "api", "--paginate", "--slurp", endpoint],
+                  text=True,
+              )
+              pages = json.loads(raw)
+              items: list[dict] = []
+              for page in pages:
+                  if isinstance(page, list):
+                      items.extend(page)
+              return items
+
+          files = gh_api_list(f"repos/{repo}/pulls/{pr_number}/files")
+          reviews = gh_api_list(f"repos/{repo}/pulls/{pr_number}/reviews")
+
+          allowed_env_names = {".env.example", ".env.sample", ".env.template"}
+          secret_patterns = [
+              ("Google/Gemini API key", re.compile(r"AIza[0-9A-Za-z_-]{35}")),
+              ("Tavily API key", re.compile(r"tvly-[0-9A-Za-z_-]{20,}")),
+              ("Secret API key (sk-)", re.compile(r"sk-[0-9A-Za-z]{20,}")),
+          ]
+          deprecated_gemini_patterns = [
+              ("legacy google-generativeai SDK", re.compile(r"google[-.]generativeai", re.IGNORECASE)),
+              ("deprecated gemini-2.5/2.0 model", re.compile(r"gemini-2\.[05]\b", re.IGNORECASE)),
+          ]
+          code_exts = {
+              ".py",
+              ".ts",
+              ".tsx",
+              ".js",
+              ".jsx",
+              ".mjs",
+              ".cjs",
+              ".toml",
+              ".yaml",
+              ".yml",
+              ".json",
+              ".sh",
+          }
+          code_names = {"Dockerfile", "Makefile"}
+
+          secret_findings: list[str] = []
+          gemini_findings: list[str] = []
+          handover_updated = False
+          design_system_files: list[str] = []
+
+          def iter_added_lines(filename: str, patch: str | None) -> list[str]:
+              if patch:
+                  added: list[str] = []
+                  for line in patch.splitlines():
+                      if line.startswith("+") and not line.startswith("+++"):
+                          added.append(line[1:])
+                  return added
+              path = Path(filename)
+              if not path.is_file():
+                  return []
+              raw = path.read_bytes()
+              if b"\x00" in raw:
+                  return []
+              return raw.decode("utf-8", errors="ignore").splitlines()
+
+          for entry in files:
+              filename = entry.get("filename", "")
+              status = entry.get("status", "")
+              if filename == "HANDOVER.md":
+                  handover_updated = True
+              if filename.startswith("frontend/src/design-system/"):
+                  design_system_files.append(filename)
+              if status == "removed":
+                  continue
+
+              base = Path(filename).name
+              if (base == ".env" or base.startswith(".env.")) and base not in allowed_env_names:
+                  secret_findings.append(f"Committed `.env` file: `{filename}`")
+
+              lines = iter_added_lines(filename, entry.get("patch"))
+
+              for line in lines:
+                  for label, regex in secret_patterns:
+                      if regex.search(line):
+                          secret_findings.append(f"Potential {label} in `{filename}`")
+                          break
+
+              is_code_file = (
+                  Path(filename).suffix.lower() in code_exts
+                  or base in code_names
+                  or base.startswith(".env")
+              )
+              if is_code_file and filename != ".github/workflows/pr-review.yml":
+                  for line in lines:
+                      for label, regex in deprecated_gemini_patterns:
+                          if regex.search(line):
+                              gemini_findings.append(f"{label} referenced in `{filename}`")
+                              break
+
+          # Deduplicate findings while preserving order
+          secret_findings = list(dict.fromkeys(secret_findings))
+          gemini_findings = list(dict.fromkeys(gemini_findings))
+
+          designer_login = "simonlampertcreativellc"
+          designer_reviewed = any(
+              (r.get("user") or {}).get("login", "").lower() == designer_login
+              and r.get("state") in {"APPROVED", "COMMENTED"}
+              for r in reviews
+          )
+
+          is_design_branch = head_ref.startswith("design/")
+          lane_flagged = bool(design_system_files) and not is_design_branch and not designer_reviewed
+
+          secret_ok = not secret_findings
+          gemini_ok = not gemini_findings
+          overall_pass = secret_ok and gemini_ok
+
+          def badge(ok: bool, warn: bool = False) -> str:
+              if ok and not warn:
+                  return "✅ PASS"
+              if warn:
+                  return "⚠️ FLAG"
+              return "❌ FAIL"
+
+          secret_detail = (
+              "No `.env` files or API key patterns detected in PR diff."
+              if secret_ok
+              else "; ".join(secret_findings)
+          )
+          gemini_detail = (
+              "No `google-generativeai` or `gemini-2.5`/`gemini-2.0` references detected."
+              if gemini_ok
+              else "; ".join(gemini_findings)
+          )
+          handover_detail = (
+              "`HANDOVER.md` updated in this PR."
+              if handover_updated
+              else "`HANDOVER.md` not modified — consider updating shared cowork context if scope/URLs/next steps changed."
+          )
+          if not design_system_files:
+              lane_detail = "No `frontend/src/design-system/` files modified."
+          elif is_design_branch:
+              lane_detail = f"`design/*` branch (`{head_ref}`) owns `frontend/src/design-system/` ({len(design_system_files)} file(s))."
+          elif designer_reviewed:
+              lane_detail = f"Non-`design/*` edits to `frontend/src/design-system/` reviewed by `@{designer_login}`."
+          else:
+              preview = ", ".join(f"`{f}`" for f in design_system_files[:5])
+              if len(design_system_files) > 5:
+                  preview += f" (+{len(design_system_files) - 5} more)"
+              lane_detail = (
+                  f"Non-`design/*` branch (`{head_ref}`) modified `frontend/src/design-system/` without designer review "
+                  f"({preview}). Please loop in `@{designer_login}`."
+              )
+
+          marker = "<!-- fieldproof-pr-review -->"
+          status_header = "✅ **Auto-Review Passed**" if overall_pass else "❌ **Auto-Review Failed**"
+          body_lines = [
+              marker,
+              f"### FieldProof Automated PR Review — {status_header}",
+              "",
+              "| Check | Status | Details |",
+              "| --- | --- | --- |",
+              f"| **Secret & `.env` scan** | {badge(secret_ok)} | {secret_detail} |",
+              f"| **Gemini SDK / model policy** | {badge(gemini_ok)} | {gemini_detail} |",
+              f"| **`HANDOVER.md` cowork sync** | {badge(handover_updated, warn=not handover_updated)} | {handover_detail} |",
+              f"| **Design-system lane check** | {badge(not lane_flagged, warn=lane_flagged)} | {lane_detail} |",
+              "",
+              f"_Audited {len(files)} changed file(s) on branch `{head_ref}` at `{head_sha[:7]}`._",
+          ]
+          comment_body = "\n".join(body_lines) + "\n"
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as fh:
+                  fh.write(comment_body)
+
+          # Post or update single sticky PR review comment
+          try:
+              existing_comments = gh_api_list(f"repos/{repo}/issues/{pr_number}/comments")
+              existing_id = None
+              for c in existing_comments:
+                  if marker in (c.get("body") or ""):
+                      existing_id = c.get("id")
+                      break
+
+              with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as tmp:
+                  tmp.write(comment_body)
+                  tmp_path = tmp.name
+
+              if existing_id is not None:
+                  subprocess.run(
+                      [
+                          "gh",
+                          "api",
+                          "-X",
+                          "PATCH",
+                          f"repos/{repo}/issues/comments/{existing_id}",
+                          "-F",
+                          f"body=@{tmp_path}",
+                      ],
+                      check=True,
+                      stdout=subprocess.DEVNULL,
+                  )
+                  print(f"Updated existing PR review comment #{existing_id} on PR #{pr_number}.")
+              else:
+                  subprocess.run(
+                      ["gh", "pr", "comment", pr_number, "--body-file", tmp_path],
+                      check=True,
+                  )
+                  print(f"Posted PR review comment on PR #{pr_number}.")
+          except subprocess.CalledProcessError as exc:
+              print(
+                  f"Warning: could not post PR comment (exit {exc.returncode}); checklist written to job summary.",
+                  file=sys.stderr,
+              )
+
+          if not overall_pass:
+              print("Auto-Review blocking checks failed.", file=sys.stderr)
+              sys.exit(1)
+
+          print("Auto-Review passed.")
+          PY

@@ -2,6 +2,10 @@
 .env
 .env.*
 !.env.example
+*-api-key*.json
+*secret*
+*.pem
+*.key
 
 # Python
 __pycache__/
@@ -23,21 +27,25 @@ frontend/out/
 frontend/.turbo/
 npm-debug.log*
 
-# Local models and large binary artifacts
+# Local models, Distil run outputs and large binary artifacts
 *.gguf
 *.bin
 *.safetensors
 *.tar
 *.tar.gz
+*.zip
+my-model*
+distil/**/output/
+distil/runs/
 distil/models/
 distil/tmp/
 llama.cpp-src/
 
-# Local embedded database runtime files
+# Local embedded database runtime files and search scratch
 *.chdb
 backend/data/chdb/
 backend/data/uploads/
-data/reonic-challenge/
+.tavily/
 
 # OS and IDE
 .DS_Store

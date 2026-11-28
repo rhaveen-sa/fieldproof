@@ -1,44 +1,39 @@
 # FieldProof AI — Handover and Shared Cowork Log
 
 **Product:** **FieldProof AI** (*Offline Site-Visit Audit Agent*)  
-**Last updated:** 2026-11-28 20:57 CET  
+**Last updated:** 2026-11-28 21:24 CET  
 **Hard deadline:** Sunday, Nov 29, 2026 at 14:00 CET  
 **Primary track:** Reonic: Site Visit Copilot (EUR 2,500 + EUR 10,000 Finals)  
 **Repository:** `https://github.com/rhaveen-sa/fieldproof`  
-**Live GitHub Pages (once `feat/frontend-and-ci` merges to `main`):** `https://rhaveen-sa.github.io/fieldproof/` (Designer sandbox: `https://rhaveen-sa.github.io/fieldproof/design-preview`)  
+**Live GitHub Pages:** `https://rhaveen-sa.github.io/fieldproof/` (Designer sandbox: `https://rhaveen-sa.github.io/fieldproof/design-preview`)  
 **Collaborators:** `@rhaveen-sa` (Engineering & Orchestration), `@simonlampertcreativellc` (Design System & UI)
 
 ---
 
-## Completed on `feat/backend-core`
+## Completed on `main`
 
-- **4-stage online reconciliation pipeline (`backend/app/services/gemini_pipeline.py`):**
-  - Uses official `google-genai >= 3.5.0` Interactions API (`client.interactions.create`) with default model `gemini-4-neon` (zero legacy `google-generativeai` or deprecated `gemini-2.5/2.0` usage).
-  - Full deterministic EN/DE fallback across all 4 stages (Stage 1 photo slot sorting + quality check + visible facts; Stage 2 transcript/voice claim extraction with verbatim quotes, segment indices and `homeowner_guess`; Stage 3 photo-vs-speech contradiction detection; Stage 4 dynamic `show_if` fixed-point checklist assembly, Tavily compliance citations for `VDE-AR-N-4100`, `TRGS-519`, `TA-LAERM`, `SOURCE_CONFLICT`, and plain-English `customer_question`).
-  - `Signature` items are **never** auto-filled by AI (`value=None`, `status="needs_human"` enforced before and after any live overlay).
-- **Visit store & Customer Check Link (`backend/app/services/visit_store.py`):**
-  - In-memory visit store with on-demand demo fixture loading (`visit_01`..`visit_05`), single-item `PATCH` preserving `human_locked`, dynamic `show_if` + readiness recomputation, embedded ClickHouse `OverrideDiffRecord` logging, incremental photo upload, and `/verify/{token}` Customer Check Link with live photo quality/SLM gating and human signature capture.
-- **FastAPI application (`backend/app/main.py`):**
-  - 18 API endpoints (`/health`, `/api/schema`, `/api/offline/audit`, `/api/offline/audit-photo`, `/api/visits`, `/api/visits/reconcile`, `/api/visits/demo/{visit_id}`, `/api/visits/{visit_id}`, `PATCH /api/visits/{visit_id}/items/{item_id}`, `POST /api/visits/{visit_id}/photos`, `POST /api/visits/{visit_id}/customer-link`, `GET /api/verify/{token}`, `POST /api/verify/{token}/photo-check`, `POST /api/verify/{token}/submit`, `/api/voice/transcribe`, `/api/voice/speak`, `/api/evals/summary`, `/api/evals/overrides`), CORS for `localhost:3000/5173`, and static `/images` mount.
-- **Vision & model defaults (`backend/app/services/vision_tagger.py`, `backend/app/config.py`, `.env.example`):**
-  - Calibrated diagnostic JPEG thresholds (`glare >= 250.0`, `30.0 <= brightness_mean <= 230.0`) so sharp diagnostic JPEGs (`01`, `07`) pass all 3 checks while `03` (blur), `04` (glare), and `09` (too dark) fail accurately.
-  - Updated default `GEMINI_MODEL` to `gemini-4-neon`.
-- **Lint & contract hygiene (`contracts/schemas.py`, `checklist_engine.py`, `gradium_voice.py`, `local_slm.py`, `tavily_rules.py`):**
-  - Zero `ruff` errors across `contracts/`, `backend/`, and `evals/`.
-- **Automated tests & eval harness (`backend/tests/test_fieldproof.py`, `evals/run_evals.py`):**
-  - `uv run ruff check contracts backend evals`: **All checks passed! (0 errors)**
-  - `uv run python distil/scripts/validate_dataset.py`: **VALIDATION PASSED** (3 seed rows, `config.yaml`, `job_description.json`)
-  - `uv run pytest -v`: **21 passed in 1.10s** (isolated temporary `chdb` store)
-  - `uv run python evals/run_evals.py`: **EXIT 0 (PASS)** — 5 synthetic visits + 14 offline edge audits persisted to embedded ClickHouse (`ClickHouseEvalStore`):
+### 1. Backend Core, 4-Stage Pipeline, Evals & Tests — Merged in PR `#3` (`18ee501`)
+- **4-stage online reconciliation pipeline (`backend/app/services/gemini_pipeline.py`):** Official `google-genai >= 3.5.0` Interactions API (`client.interactions.create`, default `gemini-4-neon`) + full deterministic EN/DE fallback across Stage 1 (photo slot sorting + quality gating + visible facts), Stage 2 (transcript/voice claims with verbatim quotes & `homeowner_guess`), Stage 3 (photo-vs-speech conflicts), and Stage 4 (fixed-point `show_if` dynamic checklist assembly, Tavily citations for `VDE-AR-N-4100`, `TRGS-519`, `TA-LAERM`, `SOURCE_CONFLICT`, plain-English `customer_question`, strict `Signature` `needs_human` invariant).
+- **FastAPI + VisitStore (`backend/app/main.py`, `backend/app/services/visit_store.py`):** 18 API endpoints, CORS (`localhost:3000/5173`), static `/images`, `human_locked` single-item `PATCH`, ClickHouse `OverrideDiffRecord` logging, incremental photo uploads, and `/verify/{token}` Customer Check Link with live quality/SLM checks and human signature capture.
+- **Verification:** `ruff` 0 errors across `contracts/`, `backend/`, `evals/`; `distil/scripts/validate_dataset.py` PASS; `pytest -v` **21/21 passed**; `evals/run_evals.py` **EXIT 0 (PASS)** — **100.00%** slot accuracy, **100.00%** hazard recall, **100.00%** conflict recall, **100.00%** JSON valid across 5 visits / 14 offline checks (4.09 ms avg latency).
 
-| Visit ID | Scenario | Mode | Slot Acc | Hazard Recall | Conflict Recall | JSON Valid | Offline Checks | Avg Latency (ms) |
-| :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `visit_01` | Diazed Cabinet with Tank Conflict and Missing HAK | `deterministic_fallback/rule_fallback` | 100.00% | 100.00% | 100.00% | 100.00% | 3 | 8.74 |
-| `visit_02` | Corrugated Eternit 1984 Roof with Narrow Cellar Door | `deterministic_fallback/rule_fallback` | 100.00% | 100.00% | 100.00% | 100.00% | 2 | 2.58 |
-| `visit_03` | Modern Compliant Multi-Trade Installation | `deterministic_fallback/rule_fallback` | 100.00% | 100.00% | 100.00% | 100.00% | 3 | 2.38 |
-| `visit_04` | Photo Quality Issues and Tight Neighbor Clearance | `deterministic_fallback/rule_fallback` | 100.00% | 100.00% | 100.00% | 100.00% | 3 | 3.98 |
-| `visit_05` | Multi-Hazard Site with Asbestos, Diazed and Space Constraints | `deterministic_fallback/rule_fallback` | 100.00% | 100.00% | 100.00% | 100.00% | 3 | 2.40 |
-| **OVERALL** | **5 visits** | — | **100.00%** | **100.00%** | **100.00%** | **100.00%** | **14** | **4.02** |
+### 2. Design Sandbox, CI/CD, GitHub Pages & Real Reonic Data Pack — PR `feat/design-sandbox-and-ci`
+- **Frontend Phase A (`frontend/`):** Vite + React + TypeScript + Tailwind CSS + shadcn/ui + Lucide icons + `react-signature-canvas`:
+  - Shared design-system lane (`frontend/src/design-system/`: `tokens.css`, `StatusBadge.tsx`, `EvidenceCard.tsx`, `CaptureButton.tsx`, `SurfaceShell.tsx`, `index.ts`) and self-contained `/design-preview` sandbox (`frontend/src/routes/DesignPreview.tsx`).
+  - `WorkerView` (`/worker`) with live in-browser HTML5 Canvas blur/glare/brightness analyzer (`src/lib/canvasQuality.ts`), German shorthand chips (`HAK`, `SLS`, `APZ`, `ZSK`, `PAS`, `WP`, `Eternit`), hazard badges, and voice readout; clean `SurfaceShell` routes for `/planner`, `/verify/:token`, `/stage`.
+  - `BrowserRouter` wired with `basename={import.meta.env.BASE_URL}` so both local `http://localhost:5173/` and GitHub Pages `https://rhaveen-sa.github.io/fieldproof/` route cleanly.
+  - Designer cowork quickstart in `frontend/README.md` + synced `docs/DESIGNER_ISSUE_1.md` and GitHub Issue `#1` (`https://github.com/rhaveen-sa/fieldproof/issues/1`).
+  - Verified locally: `npm run build` and `npx vite build --base=/fieldproof/` both exit 0.
+- **GitHub Actions CI/CD (`.github/workflows/`):**
+  - `ci.yml`: `backend-checks` (uv + Python 3.12, ruff, dataset validation, pytest, evals), `frontend-build` (Node 24 Vite build), `secret-scan` (blocks `.env*` and `AIza`/`tvly-`/`sk-`).
+  - `pages.yml`: Builds Vite app with `--base=/fieldproof/`, copies `dist/index.html` -> `dist/404.html`, deploys to `https://rhaveen-sa.github.io/fieldproof/`.
+  - `pr-review.yml`: Automated PR checklist auditing `.env`/secrets, deprecated Gemini SDK/models, `HANDOVER.md` sync, and non-`design/*` edits to `frontend/src/design-system/`.
+  - `auto-merge.yml`: Enables squash auto-merge for `automerge`-labeled PRs once CI + Auto-Review pass.
+- **Real Reonic Data Pack (`data/reonic-challenge/` & `scripts/verify_reonic_pack.py`):**
+  - Unpacked official Reonic pack committed directly (`54` files, `40 MB`, largest file `1.18 MB`): `checklist/schema.json` + `checklist.example.en.json` + `checklist.types.ts` (4 blocks, 9 segments, 76 items, 16 Image items / 18 upload parts), `48` real `.jpeg` photos, and `3` full ~30-min transcripts (`transcript-1..3.json`).
+  - `.gitignore` updated to track unpacked `data/reonic-challenge/` while ignoring raw `*.zip` archives and `.env*` secrets.
+- **Distil Labs Run Log (`distil/run-log.md`):**
+  - Held-out test set `c00a8904-c9fb-4b8c-8d67-9eda42131107` (135 rows, 100% valid JSON), 2x teacher evals `zai.glm-5.3-low-thinking` (mean ref-free **0.7963**), 1,503-row train set `bac708d8-5f94-409a-8bd4-780d31569d25`, parallel `Qwen3.5-0.8B` & `Qwen3.5-2B` training logs.
 
 ---
 
@@ -46,33 +41,37 @@
 
 | Branch / PR | Owner | Scope | Status |
 | :--- | :--- | :--- | :--- |
-| `feat/backend-core` | `@rhaveen-sa` (Engineering) | `contracts/`, `backend/`, `evals/`, `.env.example`, `HANDOVER.md` | Ready for review (open PR) |
-| `feat/frontend-and-ci` | `@rhaveen-sa` (Frontend & CI) | `frontend/` (Vite + React + TS + Tailwind + shadcn/ui), `.github/workflows/`, `scripts/verify_reonic_pack.py`, `docs/DESIGNER_ISSUE_1.md` | In progress — follows immediately after `feat/backend-core` |
-| `design/ui-system` | `@simonlampertcreativellc` | `frontend/src/design-system/` and `/design-preview` (`frontend/src/routes/DesignPreview.tsx`) | Zero-conflict design lane (Issue `#1`: `https://github.com/rhaveen-sa/fieldproof/issues/1`) |
-| `feat/distil-slm-pipeline` | `@rhaveen-sa` (ML / Distil Labs) | `distil/run-log.md`, `distil/scripts/`, SLM training (`Qwen3.5-2B` & `Qwen3.5-0.8B` running on 1,503-row dataset `bac708d8-5f94-409a-8bd4-780d31569d25`; teacher mean `0.7963`) | Open PR (`#2`) |
+| `feat/backend-core` (`PR #3`) | `@rhaveen-sa` | `contracts/`, `backend/`, `evals/`, `.env.example`, `HANDOVER.md` | **Merged into `main`** (`18ee501`) |
+| `feat/design-sandbox-and-ci` | `@rhaveen-sa` | `frontend/` (Phase A + `/design-preview`), `.github/workflows/`, `docs/DESIGNER_ISSUE_1.md`, `scripts/verify_reonic_pack.py`, `data/reonic-challenge/`, `.gitignore`, `distil/run-log.md`, `HANDOVER.md` | Merging into `main` now |
+| `design/ui-system` | `@simonlampertcreativellc` | `frontend/src/design-system/` and `frontend/src/routes/DesignPreview.tsx` | Zero-conflict design lane (Issue `#1`) |
+| `feat/frontend-features` (Phase B) | `@rhaveen-sa` | `frontend/src/features/` (`PlannerView`, `VerifyView`, `SplitStageView`) only — never touches `src/design-system/` | Next PR immediately after Phase A lands |
+| `feat/distil-slm-pipeline` (`PR #2`) | `@rhaveen-sa` | Distil Labs post-training scripts & SLM eval artifacts | Open PR (`#2`) |
 
 ---
 
 ## Next Steps
 
-### For `@rhaveen-sa`
-1. Review and merge `feat/backend-core` (or apply the `automerge` label once CI lands).
-2. Review and merge `feat/frontend-and-ci` as soon as it opens so GitHub Pages deploys and `@simonlampertcreativellc` can pull `frontend/` cleanly.
-3. Drop the official `reonic-challenge/` data pack into `data/reonic-challenge/` when available on Discord `#reonic` and run `uv run python scripts/verify_reonic_pack.py`.
-4. Populate local `.env` (never committed) with `GEMINI_API_KEY` (for `gemini-4-neon`), `TAVILY_API_KEY`, and `GRADIUM_API_KEY`.
-
-### For `@simonlampertcreativellc`
-1. Pull `main` after `feat/frontend-and-ci` merges (or check out `feat/frontend-and-ci` directly) and create branch `design/ui-system`.
-2. Start the self-contained design sandbox with zero backend or API keys:
+### For `@simonlampertcreativellc` (Ready NOW!)
+1. Pull `main` and branch `design/ui-system`:
+   ```bash
+   git checkout main && git pull origin main
+   git checkout -b design/ui-system
+   ```
+2. Run the self-contained design sandbox (zero Python, zero backend, zero API keys):
    ```bash
    cd frontend && npm install && npm run dev
    ```
-   Then open `http://localhost:5173/design-preview`.
-3. Edit only `frontend/src/design-system/` (`tokens.css`, `StatusBadge.tsx`, `EvidenceCard.tsx`, `CaptureButton.tsx`, `SurfaceShell.tsx`) and `frontend/src/routes/DesignPreview.tsx` per Issue `#1` (`https://github.com/rhaveen-sa/fieldproof/issues/1`). Never touch `backend/`, `contracts/`, `distil/`, or `evals/`.
+   Open `http://localhost:5173/design-preview` (or inspect live deploy at `https://rhaveen-sa.github.io/fieldproof/design-preview`).
+3. Own and refine `frontend/src/design-system/` and `frontend/src/routes/DesignPreview.tsx` per `frontend/README.md` and Issue `#1` (`https://github.com/rhaveen-sa/fieldproof/issues/1`). Real Reonic photos are also available in `data/reonic-challenge/images/`.
+
+### For `@rhaveen-sa`
+1. Backend Reonic real-schema adapter (`checklist_engine.py`): parse `parts[].text` options for 23 `Radio`/`Checkbox` items, expand multi-part `Image` slots (16 items -> 18 upload parts), support `conditionalAction` + `h360Installation` display types, and add transcript loader for `transcript-1..3.json`.
+2. Populate local `.env` (never committed) with `GEMINI_API_KEY` (`gemini-4-neon`), `TAVILY_API_KEY`, and `GRADIUM_API_KEY`.
+3. Follow up with Distil Labs on-site team on SkyPilot `max_launching_jobs_per_user` retry bug affecting `Qwen3.5-2B` / `0.8B` eval attach.
 
 ---
 
 ## Coordination Rules
-- Never overwrite files owned by `@simonlampertcreativellc` (`frontend/src/design-system/` and `/design-preview`) once his edits begin.
+- Never overwrite files owned by `@simonlampertcreativellc` (`frontend/src/design-system/` and `/design-preview`).
 - Never commit `.env` files, API keys, or secrets.
-- All changes land via feature branches and Pull Requests; agents **never** merge PRs.
+- Every PR must update `HANDOVER.md` and pass `CI` + `Auto-Review`.
