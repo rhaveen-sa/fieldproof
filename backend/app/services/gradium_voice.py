@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import base64
+import logging
 from typing import Any
 
 import httpx
 
 from backend.app.config import settings
+
+logger = logging.getLogger(__name__)
 
 
 async def transcribe_voice_note(
@@ -31,8 +34,8 @@ async def transcribe_voice_note(
                         "mode": "gradium_live",
                         "provider": "gradium",
                     }
-        except Exception:
-            pass
+        except (httpx.HTTPError, ValueError) as exc:
+            logger.warning("Gradium voice call failed; using offline fallback: %s", exc)
 
     return {
         "text": fallback_text or "ZSK alt, Diazed Schraubsicherungen, kein SLS, HAK noch nicht fotografiert.",
@@ -62,8 +65,8 @@ async def synthesize_spoken_prompt(text: str) -> dict[str, Any]:
                         "mode": "gradium_live",
                         "provider": "gradium-phonon",
                     }
-        except Exception:
-            pass
+        except (httpx.HTTPError, ValueError) as exc:
+            logger.warning("Gradium voice call failed; using offline fallback: %s", exc)
 
     return {
         "text": text,

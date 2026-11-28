@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import time
-from pathlib import Path
 from typing import Literal
 
 import httpx
+from pydantic import ValidationError
 
 from backend.app.config import REPO_ROOT, settings
 from contracts.schemas import (
@@ -82,16 +83,17 @@ def deterministic_offline_audit(payload: OfflineAuditInput) -> OfflineAuditOutpu
     photo_action = PhotoAction.ACCEPT
     if not pc.blur_ok or not pc.glare_ok or not pc.brightness_ok:
         photo_action = PhotoAction.RETAKE_PHOTO
-    elif "closed_cover" in tag or "closed cover" in combined:
-        if any(k in combined for k in ("house_connection", "hak", "meter_cabinet", "zsk")):
-            is_sealed = pc.is_sealed or any(
-                k in combined for k in ("sealed", "verplombt", "plombe")
-            )
-            photo_action = (
-                PhotoAction.ASK_MAIN_FUSE_RATING
-                if is_sealed
-                else PhotoAction.OPEN_COVER_AND_RETAKE
-            )
+    elif ("closed_cover" in tag or "closed cover" in combined) and any(
+        k in combined for k in ("house_connection", "hak", "meter_cabinet", "zsk")
+    ):
+        is_sealed = pc.is_sealed or any(
+            k in combined for k in ("sealed", "verplombt", "plombe")
+        )
+        photo_action = (
+            PhotoAction.ASK_MAIN_FUSE_RATING
+            if is_sealed
+            else PhotoAction.OPEN_COVER_AND_RETAKE
+        )
 
     # 2. Slot assignment from available_slots
     assigned_slot = _pick_slot(pc.visual_tag, payload.available_slots)
@@ -304,8 +306,8 @@ async def run_offline_audit(
                     latency_ms=elapsed,
                     model_name=settings.local_slm_model,
                 )
-    except Exception:
-        pass
+    except (httpx.HTTPError, KeyError, IndexError, ValueError, ValidationError) as exc:
+        logging.getLogger(__name__).debug("Local SLM unavailable; using rule fallback: %s", exc)
 
     fallback = deterministic_offline_audit(payload)
     elapsed = round((time.perf_counter() - t0) * 1000.0, 2)

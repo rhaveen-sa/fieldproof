@@ -57,7 +57,7 @@ def analyze_image_quality(image_bytes: bytes) -> ImageQualityMetrics:
         - 4.0 * arr[1:-1, 1:-1]
     )
     blur_score = float(np.var(lap))
-    glare_ratio = float(np.mean(arr >= 245.0))
+    glare_ratio = float(np.mean(arr >= 250.0))
     brightness_mean = float(np.mean(arr))
 
     return ImageQualityMetrics(
@@ -66,7 +66,7 @@ def analyze_image_quality(image_bytes: bytes) -> ImageQualityMetrics:
         brightness_mean=round(brightness_mean, 2),
         blur_ok=blur_score >= 45.0,
         glare_ok=glare_ratio <= 0.22,
-        brightness_ok=40.0 <= brightness_mean <= 230.0,
+        brightness_ok=30.0 <= brightness_mean <= 230.0,
     )
 
 

@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
-
 
 # ---------------------------------------------------------------------------
 # 1. Offline Edge Audit SLM Contract (Distil Labs Qwen3.5-2B / 0.8B)
@@ -278,7 +277,7 @@ class VisitAuditResult(BaseModel):
     photo_analyses: list[PhotoStage1Result] = Field(default_factory=list)
     transcript_claims: list[TranscriptClaim] = Field(default_factory=list)
     updated_at: str = Field(
-        default_factory=lambda: datetime.now(timezone.utc).isoformat()
+        default_factory=lambda: datetime.now(UTC).isoformat()
     )
 
 
@@ -338,7 +337,7 @@ class EvalRunRecord(BaseModel):
     json_valid_rate: float
     avg_latency_ms: float
     created_at: str = Field(
-        default_factory=lambda: datetime.now(timezone.utc).isoformat()
+        default_factory=lambda: datetime.now(UTC).isoformat()
     )
 
 
@@ -351,5 +350,5 @@ class OverrideDiffRecord(BaseModel):
     new_status: str
     editor: str
     created_at: str = Field(
-        default_factory=lambda: datetime.now(timezone.utc).isoformat()
+        default_factory=lambda: datetime.now(UTC).isoformat()
     )

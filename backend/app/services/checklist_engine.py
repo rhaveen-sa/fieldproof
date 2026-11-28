@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 from typing import Any
+
+from pydantic import ValidationError
 
 from contracts.schemas import (
     ChecklistBlock,
@@ -76,8 +79,8 @@ def load_schema_from_dict(raw: dict[str, Any]) -> ChecklistSchema:
     if "blocks" in raw:
         try:
             return ChecklistSchema.model_validate(raw)
-        except Exception:
-            pass
+        except ValidationError as exc:
+            logging.getLogger(__name__).debug("Adapting non-native schema shape: %s", exc)
 
     raw_blocks = raw.get("blocks") or raw.get("sections") or []
     blocks: list[ChecklistBlock] = []
@@ -154,9 +157,8 @@ def evaluate_conditions(
         return True
     active_trades = {t.value for t in trades_in_scope}
     for cond in conditions:
-        if cond.trade_in is not None:
-            if not (active_trades & set(cond.trade_in)):
-                return False
+        if cond.trade_in is not None and not (active_trades & set(cond.trade_in)):
+            return False
         if cond.item_id is not None:
             val = current_values.get(cond.item_id)
             if cond.equals is not None and val != cond.equals:
