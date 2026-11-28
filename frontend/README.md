@@ -8,7 +8,7 @@ Cowork quickstart for **@simonlampertcreativellc** (zero Python, zero API keys, 
 cd frontend && npm install && npm run dev
 ```
 
-Open **`http://localhost:5173/design-preview`** (live GitHub Pages preview: `https://rhaveen-sa.github.io/fieldproof/design-preview`).
+Open **`http://localhost:5173/design-preview`** (live GitHub Pages preview: `https://rhaveen-sa.github.io/fieldproof-ai/design-preview`).
 
 ## 2. Files You Own (Branch: `design/ui-system`)
 
