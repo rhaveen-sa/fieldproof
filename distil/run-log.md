@@ -5,7 +5,7 @@
 - **Primary Metric:** `llm-as-a-judge-reference-free` (judge `zai.glm-5.3-low-thinking` with strict 6-point rubric)
 - **Teacher Target (uncleaned `c00a8904` 135 rows):** `0.7963` (`0.8000` / `0.7926`, noise `0.0074`)
 - **Teacher Target (cleaned `eb4c797d` 133 rows):** `0.7406` (`0.7368` / `0.7444`, noise `0.0075`)
-- **Account balance (live):** `$348.33` after fresh `2B` (`$0.69`) plus `4B` (`$0.69`) submissions (`$349.71` before)
+- **Account balance (live, 2026-11-28 22:38 CET):** `$345.10` prior to `$5.46` `v2` 300-row top-up (`~$339.64` remaining, well above `$25` alert threshold)
 - **Phase 0 (Start):** **DONE.** Root dataset `91678795-7e63-49db-8677-1820cec01534` uploaded.
 - **Phase 1 (Define the task):** **DONE.** Frozen in `distil/dataset-uploads/v1/job_description.json`.
 - **Phase 2 (Plan the build):** **DONE.** Approved by user. Teacher/judge `zai.glm-5.3-low-thinking`, parallel students `Qwen3.5-0.8B`, `Qwen3.5-2B`, `Qwen3.5-4B`.
@@ -93,3 +93,28 @@
 - **Apple M4 Metal Local Edge Verification (`distil/scripts/merge_and_quantize.py` + `distil/scripts/serve_local_slm.sh`):**
   - Merged & quantized `d29d43b7` into gitignored `distil/models/fieldproof-qwen3.5-0.8b-iter1-q8_0.gguf` (**`774.23 MiB`**, 26.7s total build, `0.58s` Metal load).
   - Verified live via `backend.app.services.local_slm.run_offline_audit` on `127.0.0.1:8080`: `engine_mode: "distil_slm"`, `2,198 tok/s` prefill / `83.2 tok/s` decode, **`2,534.54 ms`** end-to-end with exact 4-key `photo_check` serialization.
+
+---
+
+## Live Status Snapshot (2026-11-28 22:38 CET), 8-Case Local GGUF Suite & `v2` Top-Up (`5b4b723f`)
+- **Active Distil Labs SLM Trainings (live `distil slm status`, zero killed/overwritten):**
+  - `Qwen3.5-2B` Iter 1 (`fe7a2f8f-dab7-4cd0-85fc-4f95fb086bdb` & `f29c00d2-6acb-4178-87b4-8f076224d586`): `JOB_RUNNING`
+  - `Qwen3.5-4B` Iter 1 (`06f71fe1-e9d5-4b39-b1f1-6ecfd503ab2d`): `JOB_RUNNING`
+  - `Qwen3.5-0.8B` Iter 2 (`e4a6aafa-8d41-443f-b85c-35ce4f99746f`): `JOB_RUNNING`
+  - `Qwen3.5-2B` Iter 2 (`f609dded-099e-405f-ad5b-4c4e68eaece6`): `JOB_RUNNING`
+  - `Qwen3.5-4B` Iter 2 (`0f07dac5-8c72-4cfe-bd59-043b73e95379`): `JOB_RUNNING`
+- **Safe Sunday 12:00 Noon CET Demo Backup GGUFs (kept locally, gitignored):**
+  - `distil/models/fieldproof-qwen3.5-0.8b-iter1-q8_0.gguf` (`774.23 MiB`, `d29d43b7` `0.5556` ref-free)
+  - `distil/models/fieldproof-qwen3.5-0.8b-q8_0.gguf` (`763.78 MiB`, `22faf2d8` `0.6090` ref-free on `D1_clean`)
+- **8-Case Local `llama-server` GGUF Verification (`127.0.0.1:8080` -> `backend/app/services/local_slm.py`):**
+  - Model served: `fieldproof-qwen3.5-0.8b-iter1-q8_0.gguf` via `./distil/scripts/serve_local_slm.sh` (Apple M4 Metal)
+  - **`engine_mode == "distil_slm"`:** `8/8 (100%)`
+  - **Strict 6-key raw JSON (zero markdown fences) & Pydantic `OfflineAuditOutput` valid:** `8/8 (100%)`
+  - **`spoken_prompt` strictly `< 18` words:** `8/8 (100%)` (10–17 words)
+  - **Latency:** min `1092.7 ms`, **median `1397.2 ms`**, mean `1621.8 ms`, max `2255.9 ms` (well under `8000 ms` timeout)
+  - Exact detections on `METER_CABINET_REPLACEMENT` (`VDE-AR-N-4100`), `ASBESTOS_SUSPICION` (`TRGS-519`), `HEAT_PUMP_CLEARANCE_OR_TANK` (`TA-LAERM`), `RETAKE_PHOTO` (blur), `OPEN_COVER_AND_RETAKE` (unsealed HAK), `SOURCE_CONFLICT` (boiler vs under-sink heater), and clean modern `ACCEPT`. Note: German `"verplombt"` sealed HAK edge case returned `OPEN_COVER_AND_RETAKE` on Iter 1 `0.8B` and is explicitly included in the `v2` top-up mutators.
+- **`v2` 300-Row Extended Trades & Hazards Top-Up (`5b4b723f-6250-41d6-95c0-b73015231786`):**
+  - Config & rubric committed in `distil/dataset-uploads/v2/{config.yaml,job_description.json}` (keeping `v1/` untouched so `validate_dataset.py` passes cleanly).
+  - Parent dataset: `763a9155-d0be-458e-b78a-03bc3c4345d0` (2,085 train / 135 test).
+  - Covers `HEMS`, `GRID_REGISTRATION`, `CABLE_ROUTING_PENETRATION` (`DIN-18015`, 1200 EUR), `INTERNET_CONTROL_BOX` (`ENWG-14A`, 450 EUR), `EXISTING_SYSTEM_CONFLICT` (`VDE-AR-N-4105`, 900 EUR), plus German `"verplombt"` sealed HAK cases.
+  - Dry-run cost: **`$5.46`** (`272,847` synthetic tokens on `zai.glm-5.3`, well under `$15` threshold) -> launched at 22:38 CET (`https://app.distillabs.ai/datasets/5b4b723f-6250-41d6-95c0-b73015231786`); remaining balance `~$339.64`.
