@@ -1,0 +1,46 @@
+base:
+  task: question-answering
+  student_model_name: Qwen3.5-2B
+  teacher_model_name: zai.glm-5.3-low-thinking
+  llm_num_parallel_requests: 32
+  random_seed: 42
+
+tuning:
+  num_train_epochs: 2
+  per_device_train_batch_size: 4
+  gradient_accumulation_steps: 4
+  learning_rate: 0.0002
+  lora_r: 64
+
+evaluation:
+  llm_as_a_judge_model_name: zai.glm-5.3-low-thinking
+
+synthgen:
+  train_generation_target: 300
+  test_generation_target: 120
+  output_is_json: true
+  teacher_temperature: 0.7
+  validation_instructions: >-
+    Re-derive all 6 JSON fields from the 5-field user input using the task description before reading the assistant answer.
+    Reject the example if: (1) assistant output is not valid JSON or wraps JSON in markdown fences,
+    (2) photo_action breaks the blur/glare/brightness or closed_cover sealed/unsealed rules,
+    (3) assigned_slot is not in available_slots and not "unknown", or does not match photo_check.visual_tag,
+    (4) a triggered VDE-AR-N-4100, TRGS-519, TA-LAERM, DIN-18015, ENWG-14A, VDE-AR-N-4105 hazard or SOURCE_CONFLICT is missing or has wrong risk_eur,
+    (5) missing_slots includes any slot already in captured_slots, omits a required dependent slot for METER_CABINET_REPLACEMENT, ASBESTOS_SUSPICION or CABLE_ROUTING_PENETRATION, or contains unrelated uncaptured slots,
+    (6) spoken_prompt exceeds 15 words (must be 15 words or fewer) or invents facts not in the input.
+  mutators:
+    - name: scenario
+      values:
+        - "a basement or wall capture with no empty conduit (kein Leerrohr), waterproof basement wall (Weisse Wanne), or required core-drilled wall penetration (Kernbohrung) with wall_penetration_inside and wall_penetration_outside in available_slots, triggering CABLE_ROUTING_PENETRATION (DIN-18015, 1200 EUR)"
+        - "a HEMS and GRID_REGISTRATION utility room visit with no LAN, no Wi-Fi, basement dead zone (Funkloch), or missing § 14a EnWG Steuerbox communication, triggering INTERNET_CONTROL_BOX (ENWG-14A, 450 EUR)"
+        - "a PV and GRID_REGISTRATION roof or meter visit where an existing PV system (Bestands-PV), balcony solar (Balkonkraftwerk), or solar thermal panels (Solarthermie) are present, triggering EXISTING_SYSTEM_CONFLICT (VDE-AR-N-4105, 900 EUR)"
+        - "a combined HEMS + PV + GRID_REGISTRATION basement visit with both missing conduit (Weisse Wanne / kein Leerrohr) and missing LAN/Wi-Fi for the § 14a Steuerbox"
+        - "a sharp well-lit sealed house_connection_box cover (blur_ok, glare_ok, brightness_ok all true, verplombt/sealed) that requires ASK_MAIN_FUSE_RATING"
+        - "a clean, sharp, modern compliant HEMS + PV + wallbox utility room with LAN, empty conduit, modern SLS/APZ cabinet and no hazards"
+      target_distribution: [0.25, 0.25, 0.25, 0.10, 0.08, 0.07]
+    - name: note_language
+      values:
+        - "a concise English consultant field note or homeowner quote"
+        - "German electrician shorthand using terms like HAK, SLS, APZ, ZSK, Leerrohr, Weisse Wanne, Kernbohrung, Funkloch, Steuerbox, Balkonkraftwerk or Solarthermie"
+        - "mixed English and German voice dictation from a basement inspection"
+      target_distribution: [0.4, 0.4, 0.2]
