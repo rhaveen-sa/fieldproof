@@ -20,6 +20,8 @@ export interface PhotoCheckInput {
   blur_ok: boolean;
   glare_ok: boolean;
   brightness_ok: boolean;
+  obstruction_ok?: boolean;
+  text_legible_ok?: boolean;
   visual_tag: string;
   is_sealed?: boolean;
 }
@@ -239,9 +241,13 @@ export interface CustomerPhotoCheckResponse extends OfflineAuditEnvelope {
     blur_score: number;
     glare_ratio: number;
     brightness_mean: number;
+    obstruction_score?: number;
+    text_acutance?: number;
     blur_ok: boolean;
     glare_ok: boolean;
     brightness_ok: boolean;
+    obstruction_ok?: boolean;
+    text_legible_ok?: boolean;
   };
 }
 

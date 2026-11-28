@@ -189,6 +189,8 @@ def _deterministic_stage1_photo(
     blur_ok = photo.blur_ok
     glare_ok = photo.glare_ok
     brightness_ok = photo.brightness_ok
+    obstruction_ok = photo.obstruction_ok
+    text_legible_ok = photo.text_legible_ok
 
     if photo.image_base64:
         try:
@@ -197,6 +199,8 @@ def _deterministic_stage1_photo(
             blur_ok = blur_ok and metrics.blur_ok
             glare_ok = glare_ok and metrics.glare_ok
             brightness_ok = brightness_ok and metrics.brightness_ok
+            obstruction_ok = obstruction_ok and metrics.obstruction_ok
+            text_legible_ok = text_legible_ok and metrics.text_legible_ok
         except (ValueError, OSError) as exc:
             logger.debug("Skipping base64 quality decode for %s: %s", photo.filename, exc)
 
@@ -212,6 +216,10 @@ def _deterministic_stage1_photo(
         issues.append("glare")
     if not brightness_ok:
         issues.append("too_dark")
+    if not obstruction_ok:
+        issues.append("lens_obstruction")
+    if not text_legible_ok:
+        issues.append("blurry_text")
     if "closed_cover" in combined or "closed cover" in combined:
         issues.append("closed_cover")
 
@@ -290,6 +298,8 @@ def stage1_analyze_photo(
                     "blur_ok": photo.blur_ok,
                     "glare_ok": photo.glare_ok,
                     "brightness_ok": photo.brightness_ok,
+                    "obstruction_ok": photo.obstruction_ok,
+                    "text_legible_ok": photo.text_legible_ok,
                 },
                 "available_image_slots": [
                     {"id": s.id, "label": s.label, "description": s.description}
@@ -313,11 +323,13 @@ def stage1_analyze_photo(
             )
             parsed = PhotoStage1Result.model_validate_json(raw)
             parsed.filename = photo.filename
-            # Enforce local image quality checks so blurry/glare/dark photos never slip through.
+            # Enforce local image quality checks so blurry/glare/dark/obstructed photos never slip through.
             for ok_flag, issue_name in (
                 (photo.blur_ok, "blur"),
                 (photo.glare_ok, "glare"),
                 (photo.brightness_ok, "too_dark"),
+                (photo.obstruction_ok, "lens_obstruction"),
+                (photo.text_legible_ok, "blurry_text"),
             ):
                 if not ok_flag:
                     parsed.quality.usable = False

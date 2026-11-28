@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
   BarChart3,
@@ -41,10 +41,18 @@ export interface PlannerViewProps {
 }
 
 export function PlannerView({ embedded = false }: PlannerViewProps) {
+  const [searchParams] = useSearchParams();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [tab, setTab] = useState<"cockpit" | "evals">("cockpit");
   const [schema, setSchema] = useState<ChecklistSchema>(MOCK_SCHEMA);
-  const [visitId, setVisitId] = useState("visit_01");
+  const [visitId, setVisitId] = useState(() => searchParams.get("visit") || "visit_01");
+
+  useEffect(() => {
+    const requested = searchParams.get("visit");
+    if (requested) {
+      setVisitId(requested);
+    }
+  }, [searchParams]);
   const [visit, setVisit] = useState<VisitAuditResult | null>(null);
   const [source, setSource] = useState<"live" | "mock_fallback">("live");
   const [loading, setLoading] = useState(true);

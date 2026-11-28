@@ -16,6 +16,7 @@ import type {
   TradeType,
   VisitAuditResult,
   VoiceSpeakResponse,
+  VoiceTranscribeResponse,
 } from "./types";
 
 export const API_BASE =
@@ -150,7 +151,13 @@ function buildOfflineFallbackAudit(
 
   let photo_action: PhotoAction = "ACCEPT";
   let spoken_prompt = "Photo accepted. Move to the next missing slot before leaving site.";
-  if (!quality.usable) {
+  if (!quality.obstruction_ok) {
+    photo_action = "RETAKE_PHOTO";
+    spoken_prompt = "Finger or cover blocks lens corner; clear lens and retake photo.";
+  } else if (!quality.text_legible_ok) {
+    photo_action = "RETAKE_PHOTO";
+    spoken_prompt = "Numbers or label look blurry; move closer and retake crisp photo.";
+  } else if (!quality.usable) {
     photo_action = "RETAKE_PHOTO";
     spoken_prompt = `Photo failed ${quality.issues.join(" and ")} check. Hold steady, add light, and retake now.`;
   } else if (lower.includes("verplombt") || lower.includes("sealed")) {
@@ -206,6 +213,7 @@ export async function postOfflineAuditPhoto(params: {
   availableSlots: string[];
   fieldNote: string;
   visualTag?: string;
+  visitId?: string;
 }): Promise<ApiResult<OfflineAuditEnvelope>> {
   const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
   if (isOffline && !isLoopbackApiBase(API_BASE)) {
@@ -238,6 +246,22 @@ export async function postOfflineAuditPhoto(params: {
       },
       10000
     );
+
+    // Hybrid sync bridge: store photo + note on active visit (default visit_01) without burning Gemini tokens.
+    const activeVisitId = params.visitId ?? "visit_01";
+    const syncForm = new FormData();
+    syncForm.append("file", params.file);
+    syncForm.append("field_note", params.fieldNote);
+    if (params.visualTag) syncForm.append("visual_tag", params.visualTag);
+    if (data.audit.assigned_slot && data.audit.assigned_slot !== "unknown") {
+      syncForm.append("slot_id", data.audit.assigned_slot);
+    }
+    void fetchJson<VisitAuditResult>(
+      `/api/visits/${encodeURIComponent(activeVisitId)}/photos?run_gemini=false`,
+      { method: "POST", body: syncForm },
+      8000
+    ).catch(() => undefined);
+
     return { data, source: "live" };
   } catch {
     return {
@@ -260,6 +284,7 @@ export async function syncQueuedPhotoToBackend(params: {
   availableSlots: string[];
   fieldNote: string;
   visualTag?: string;
+  visitId?: string;
 }): Promise<boolean> {
   if (typeof navigator !== "undefined" && !navigator.onLine && !isLoopbackApiBase(API_BASE)) {
     return false;
@@ -272,7 +297,7 @@ export async function syncQueuedPhotoToBackend(params: {
   form.append("field_note", params.fieldNote);
   if (params.visualTag) form.append("visual_tag", params.visualTag);
   try {
-    await fetchJson<OfflineAuditEnvelope>(
+    const env = await fetchJson<OfflineAuditEnvelope>(
       "/api/offline/audit-photo",
       {
         method: "POST",
@@ -280,6 +305,19 @@ export async function syncQueuedPhotoToBackend(params: {
       },
       10000
     );
+    const activeVisitId = params.visitId ?? "visit_01";
+    const syncForm = new FormData();
+    syncForm.append("file", params.file);
+    syncForm.append("field_note", params.fieldNote);
+    if (params.visualTag) syncForm.append("visual_tag", params.visualTag);
+    if (env.audit.assigned_slot && env.audit.assigned_slot !== "unknown") {
+      syncForm.append("slot_id", env.audit.assigned_slot);
+    }
+    await fetchJson<VisitAuditResult>(
+      `/api/visits/${encodeURIComponent(activeVisitId)}/photos?run_gemini=false`,
+      { method: "POST", body: syncForm },
+      8000
+    ).catch(() => undefined);
     return true;
   } catch {
     return false;
@@ -470,6 +508,54 @@ export async function submitCustomerCheck(
     visit.conflict_count = 0;
     visit.needs_human_count = 0;
     return { data: visit, source: "mock_fallback" };
+  }
+}
+
+export async function transcribeVoiceNoteAudio(
+  audio: Blob,
+  filename: string,
+  fallbackText = ""
+): Promise<VoiceTranscribeResponse> {
+  const form = new FormData();
+  form.append("file", audio, filename);
+  form.append("fallback_text", fallbackText);
+  try {
+    return await fetchJson<VoiceTranscribeResponse>(
+      "/api/voice/transcribe",
+      { method: "POST", body: form },
+      15000
+    );
+  } catch {
+    return {
+      text:
+        fallbackText ||
+        "ZSK alt, Diazed Schraubsicherungen, kein SLS, HAK noch nicht fotografiert.",
+      mode: "offline_fallback",
+      provider: "browser-offline-fallback",
+    };
+  }
+}
+
+export async function finishVisitAndReconcile(
+  visitId: string,
+  params?: { voiceNotes?: string[]; emailNotes?: string[] }
+): Promise<ApiResult<VisitAuditResult>> {
+  try {
+    const data = await fetchJson<VisitAuditResult>(
+      `/api/visits/${encodeURIComponent(visitId)}/reconcile`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          voice_notes: params?.voiceNotes ?? [],
+          email_notes: params?.emailNotes ?? [],
+        }),
+      },
+      30000
+    );
+    return { data, source: "live" };
+  } catch {
+    return { data: getMockVisit(visitId), source: "mock_fallback" };
   }
 }
 

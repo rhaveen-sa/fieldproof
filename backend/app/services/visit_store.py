@@ -368,6 +368,57 @@ class VisitStore:
         )
         return visit
 
+    def reconcile_stored_visit(
+        self,
+        visit_id: str,
+        extra_voice_notes: list[str] | None = None,
+        extra_email_notes: list[str] | None = None,
+    ) -> VisitAuditResult:
+        """Run full 4-stage Gemini verification ONCE across all stored photos, transcripts, voice notes and emails."""
+        visit = self.get_visit(visit_id, auto_load_demo=True)
+        if visit is None:
+            raise KeyError(f"Visit '{visit_id}' not found")
+
+        schema = self._schemas.get(visit_id) or self.get_active_schema()
+        req = self._requests.get(visit_id)
+        if req is None:
+            req = VisitReconcileRequest(
+                visit_id=visit.visit_id,
+                customer_name=visit.customer_name,
+                address=visit.address,
+                trades_in_scope=list(visit.trades_in_scope),
+                checklist_schema=schema,
+                photos=[],
+                transcript=[],
+                voice_notes=[],
+            )
+        else:
+            req = req.model_copy(deep=True)
+
+        for note in extra_voice_notes or []:
+            cleaned = note.strip()
+            if cleaned and cleaned not in req.voice_notes:
+                req.voice_notes.append(cleaned)
+        for email_note in extra_email_notes or []:
+            cleaned = email_note.strip()
+            if cleaned:
+                tagged = cleaned if cleaned.lower().startswith("email:") else f"Email: {cleaned}"
+                if tagged not in req.voice_notes:
+                    req.voice_notes.append(tagged)
+
+        locked_items = {iid: it for iid, it in visit.items.items() if it.human_locked}
+        result = reconcile_visit(req, schema=schema)
+        if locked_items:
+            for iid, locked in locked_items.items():
+                if iid in result.items:
+                    result.items[iid] = locked
+            _recompute_visit_visibility(result, schema)
+
+        self._visits[visit_id] = result
+        self._requests[visit_id] = req
+        self._schemas[visit_id] = schema
+        return result
+
     def add_photo(
         self,
         visit_id: str,
@@ -376,6 +427,7 @@ class VisitStore:
         field_note: str = "",
         visual_tag_override: str | None = None,
         slot_hint: str | None = None,
+        run_gemini: bool = False,
     ) -> VisitAuditResult:
         visit = self.get_visit(visit_id, auto_load_demo=True)
         if visit is None:
@@ -397,6 +449,8 @@ class VisitStore:
             blur_ok=photo_check.blur_ok,
             glare_ok=photo_check.glare_ok,
             brightness_ok=photo_check.brightness_ok,
+            obstruction_ok=photo_check.obstruction_ok,
+            text_legible_ok=photo_check.text_legible_ok,
         )
 
         all_trade_image_slots = [
@@ -407,7 +461,12 @@ class VisitStore:
             for it in segment.items
             if it.type == ItemType.IMAGE
         ]
-        stage1_res, used_live = stage1_analyze_photo(photo_input, all_trade_image_slots)
+        use_live = bool(run_gemini and settings.gemini_api_key.strip())
+        stage1_res, used_live = stage1_analyze_photo(
+            photo_input,
+            all_trade_image_slots,
+            use_live_gemini=use_live,
+        )
         if (
             slot_hint
             and slot_hint not in stage1_res.matched_image_slots
@@ -418,7 +477,7 @@ class VisitStore:
         updated_photos = [*visit.photo_analyses, stage1_res]
         req = self._requests.get(visit_id)
         voice_notes = list(req.voice_notes) if req else []
-        if field_note.strip():
+        if field_note.strip() and field_note.strip() not in voice_notes:
             voice_notes.append(field_note.strip())
         if req is not None:
             req.photos.append(photo_input)
@@ -435,7 +494,7 @@ class VisitStore:
             voice_notes=voice_notes,
             existing_items=visit.items,
             pipeline_mode="gemini_live" if (used_live or visit.pipeline_mode == "gemini_live") else "deterministic_fallback",
-            use_live_gemini=bool(settings.gemini_api_key.strip()),
+            use_live_gemini=use_live,
         )
         self._visits[visit_id] = updated
         return updated
@@ -566,9 +625,13 @@ class VisitStore:
             "blur_score": metrics.blur_score,
             "glare_ratio": metrics.glare_ratio,
             "brightness_mean": metrics.brightness_mean,
+            "obstruction_score": metrics.obstruction_score,
+            "text_acutance": metrics.text_acutance,
             "blur_ok": metrics.blur_ok,
             "glare_ok": metrics.glare_ok,
             "brightness_ok": metrics.brightness_ok,
+            "obstruction_ok": metrics.obstruction_ok,
+            "text_legible_ok": metrics.text_legible_ok,
         }
         return payload
 

@@ -1,20 +1,26 @@
 /**
  * Real in-browser HTML5 <canvas> photo quality analyzer.
  * Matches backend/app/services/vision_tagger.py thresholds:
- *   - 320x240 grayscale resize
+ *   - 320x240 RGB -> luma conversion
  *   - 3x3 discrete Laplacian variance (blur_ok >= 45.0)
  *   - Blown highlight glare ratio (% pixels >= 250, glare_ok <= 0.22)
  *   - Mean brightness (30.0 <= brightness_mean <= 230.0)
- * Typically executes in 3-15 ms (< 30 ms budget).
+ *   - 4-corner finger / lens-cover obstruction detector (obstruction_ok)
+ *   - 24x24 inner nameplate/number stroke acutance check (text_legible_ok)
+ * Typically executes in 4-18 ms (< 30 ms budget).
  */
 
 export interface CanvasQualityResult {
   blur_score: number;
   glare_ratio: number;
   brightness_mean: number;
+  obstruction_score: number;
+  text_acutance: number;
   blur_ok: boolean;
   glare_ok: boolean;
   brightness_ok: boolean;
+  obstruction_ok: boolean;
+  text_legible_ok: boolean;
   usable: boolean;
   issues: string[];
   duration_ms: number;
@@ -68,16 +74,35 @@ export async function analyzePhotoQualityInBrowser(
 
   const totalPixels = TARGET_WIDTH * TARGET_HEIGHT;
   const gray = new Float32Array(totalPixels);
+  const skinMask = new Uint8Array(totalPixels);
 
   let brightSum = 0;
   let glareCount = 0;
 
   for (let i = 0, p = 0; i < totalPixels; i++, p += 4) {
-    const y = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+    const r = data[p];
+    const g = data[p + 1];
+    const b = data[p + 2];
+    const y = 0.299 * r + 0.587 * g + 0.114 * b;
     gray[i] = y;
     brightSum += y;
     if (y >= GLARE_PIXEL_LEVEL) {
       glareCount++;
+    }
+    const cb = 128.0 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+    const cr = 128.0 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+    if (
+      r > 110 &&
+      g > 50 &&
+      b > 30 &&
+      r - g >= 28 &&
+      r - b >= 45 &&
+      cb >= 80 &&
+      cb <= 122 &&
+      cr >= 142 &&
+      cr <= 175
+    ) {
+      skinMask[i] = 1;
     }
   }
 
@@ -106,6 +131,122 @@ export async function analyzePhotoQualityInBrowser(
   const glareRatio = glareCount / totalPixels;
   const brightnessMean = brightSum / totalPixels;
 
+  // 4-corner finger / dark lens-cover heuristic (44x56 corner patches)
+  const ch = 44;
+  const cw = 56;
+  const corners: ReadonlyArray<[number, number, number, number]> = [
+    [0, ch, 0, cw],
+    [0, ch, TARGET_WIDTH - cw, TARGET_WIDTH],
+    [TARGET_HEIGHT - ch, TARGET_HEIGHT, 0, cw],
+    [TARGET_HEIGHT - ch, TARGET_HEIGHT, TARGET_WIDTH - cw, TARGET_WIDTH],
+  ];
+  let maxObs = 0;
+  let obstructionOk = true;
+  const cornerTotal = ch * cw;
+  const cornerInner = (ch - 2) * (cw - 2);
+  for (const [y0, y1, x0, x1] of corners) {
+    let cSum = 0;
+    let cSkin = 0;
+    for (let row = y0; row < y1; row++) {
+      const ro = row * TARGET_WIDTH;
+      for (let col = x0; col < x1; col++) {
+        cSum += gray[ro + col];
+        cSkin += skinMask[ro + col];
+      }
+    }
+    let cLapSum = 0;
+    let cLapSq = 0;
+    for (let row = y0 + 1; row < y1 - 1; row++) {
+      const ro = row * TARGET_WIDTH;
+      for (let col = x0 + 1; col < x1 - 1; col++) {
+        const idx = ro + col;
+        const cl =
+          gray[idx - TARGET_WIDTH] +
+          gray[idx + TARGET_WIDTH] +
+          gray[idx - 1] +
+          gray[idx + 1] -
+          4.0 * gray[idx];
+        cLapSum += cl;
+        cLapSq += cl * cl;
+      }
+    }
+    const cMean = cSum / cornerTotal;
+    const cLapMean = cLapSum / cornerInner;
+    const cLapVar = Math.max(0, cLapSq / cornerInner - cLapMean * cLapMean);
+    const skinRatio = cSkin / cornerTotal;
+    const darkBlock = cMean < 12.0 && cLapVar < 5.0 && brightnessMean >= 55.0 ? 1.0 : 0.0;
+    const fingerBlock = skinRatio >= 0.72 && cLapVar < 5.5 ? skinRatio : 0.0;
+    const score = Math.max(darkBlock, fingerBlock);
+    if (score > maxObs) maxObs = score;
+    if (darkBlock > 0 || fingerBlock >= 0.72) {
+      obstructionOk = false;
+    }
+  }
+
+  // Nameplate / serial-number text legibility gate (24x24 inner grid)
+  let minAcutance = 1.0;
+  let smearedCells = 0;
+  const cellPixels = 24 * 24;
+  const cellInner = 22 * 22;
+  for (let gy = 0; gy < 6; gy++) {
+    const y0 = 36 + gy * 24;
+    for (let gx = 0; gx < 9; gx++) {
+      const x0 = 44 + gx * 24;
+      let sum = 0;
+      let sqSum = 0;
+      let dxSum = 0;
+      let dySum = 0;
+      let flipRowsSum = 0;
+      for (let r = 0; r < 24; r++) {
+        const ro = (y0 + r) * TARGET_WIDTH + x0;
+        let rowFlips = 0;
+        for (let c = 0; c < 24; c++) {
+          const val = gray[ro + c];
+          sum += val;
+          sqSum += val * val;
+          if (c > 0) dxSum += Math.abs(val - gray[ro + c - 1]);
+          if (r > 0) dySum += Math.abs(val - gray[ro - TARGET_WIDTH + c]);
+          if (c >= 6) {
+            const d3Left = gray[ro + c - 3] - gray[ro + c - 6];
+            const d3Right = val - gray[ro + c - 3];
+            if (d3Left * d3Right < -25.0) {
+              rowFlips++;
+            }
+          }
+        }
+        flipRowsSum += rowFlips;
+      }
+      const mean = sum / cellPixels;
+      const cStd = Math.sqrt(Math.max(0, sqSum / cellPixels - mean * mean));
+      if (cStd < 14.0) continue;
+      const meanDx = dxSum / (24 * 23);
+      const meanDy = dySum / (23 * 24);
+      if (meanDx < 2.0 || meanDx <= meanDy * 1.2) continue;
+      const flips = flipRowsSum / 24;
+      if (flips < 1.2) continue;
+
+      let lapSq = 0;
+      for (let r = 1; r < 23; r++) {
+        const ro = (y0 + r) * TARGET_WIDTH + x0;
+        for (let c = 1; c < 23; c++) {
+          const idx = ro + c;
+          const lap =
+            gray[idx - TARGET_WIDTH] +
+            gray[idx + TARGET_WIDTH] +
+            gray[idx - 1] +
+            gray[idx + 1] -
+            4.0 * gray[idx];
+          lapSq += lap * lap;
+        }
+      }
+      const lapRms = Math.sqrt(lapSq / cellInner);
+      const acutance = lapRms / (cStd + 1e-5);
+      if (acutance < minAcutance) minAcutance = acutance;
+      if (acutance < 0.22) smearedCells++;
+    }
+  }
+  const textLegibleOk = smearedCells < 3;
+
   const blur_ok = blurVariance >= BLUR_THRESHOLD;
   const glare_ok = glareRatio <= GLARE_RATIO_MAX;
   const brightness_ok =
@@ -117,6 +258,8 @@ export async function analyzePhotoQualityInBrowser(
   if (!brightness_ok) {
     issues.push(brightnessMean < BRIGHTNESS_MIN ? "too_dark" : "overexposed");
   }
+  if (!obstructionOk) issues.push("lens_obstruction");
+  if (!textLegibleOk) issues.push("blurry_text");
 
   const duration_ms = Math.round((performance.now() - t0) * 100) / 100;
   const preview_data_url = canvas.toDataURL("image/jpeg", 0.82);
@@ -125,10 +268,14 @@ export async function analyzePhotoQualityInBrowser(
     blur_score: Math.round(blurVariance * 100) / 100,
     glare_ratio: Math.round(glareRatio * 10000) / 10000,
     brightness_mean: Math.round(brightnessMean * 100) / 100,
+    obstruction_score: Math.round(maxObs * 1000) / 1000,
+    text_acutance: Math.round(minAcutance * 1000) / 1000,
     blur_ok,
     glare_ok,
     brightness_ok,
-    usable: blur_ok && glare_ok && brightness_ok,
+    obstruction_ok: obstructionOk,
+    text_legible_ok: textLegibleOk,
+    usable: blur_ok && glare_ok && brightness_ok && obstructionOk && textLegibleOk,
     issues,
     duration_ms,
     preview_data_url,
@@ -140,6 +287,8 @@ export type SyntheticSampleKind =
   | "cabinet_blurry"
   | "hak_glare"
   | "basement_dark"
+  | "finger_lens"
+  | "blurred_plate"
   | "eternit_roof"
   | "gas_boiler_tank";
 
@@ -222,6 +371,43 @@ export async function createSyntheticDemoPhoto(
     ctx.fillRect(0, 0, 480, 360);
     ctx.fillStyle = "#161920";
     ctx.fillRect(100, 70, 280, 210);
+  } else if (kind === "finger_lens") {
+    ctx.fillStyle = "#2b2d34";
+    ctx.fillRect(0, 0, 480, 360);
+    ctx.fillStyle = "#475569";
+    ctx.fillRect(60, 30, 360, 300);
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(60, 30, 360, 300);
+    for (let x = 100; x < 380; x += 28) {
+      ctx.beginPath();
+      ctx.moveTo(x, 80);
+      ctx.lineTo(x, 280);
+      ctx.stroke();
+    }
+    ctx.save();
+    ctx.filter = "blur(10px)";
+    ctx.fillStyle = "rgb(214, 152, 124)";
+    ctx.beginPath();
+    ctx.ellipse(38, 34, 108, 92, 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  } else if (kind === "blurred_plate") {
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(0, 0, 480, 360);
+    ctx.strokeStyle = "#f8fafc";
+    ctx.lineWidth = 5;
+    ctx.strokeRect(28, 22, 424, 316);
+    ctx.fillStyle = "#f1f5f9";
+    ctx.fillRect(88, 92, 304, 172);
+    ctx.save();
+    ctx.filter = "blur(4.5px)";
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "bold 26px monospace";
+    ctx.fillText("SLS 3x63A 400V", 112, 148);
+    ctx.fillText("ZSK NR 489201-82", 104, 198);
+    ctx.fillText("VDE-AR-N-4100", 118, 242);
+    ctx.restore();
   } else if (kind === "eternit_roof") {
     ctx.fillStyle = "#64748b";
     ctx.fillRect(0, 0, 480, 360);
@@ -286,6 +472,16 @@ export async function createSyntheticDemoPhoto(
       filename: "09_basement_too_dark.jpg",
       suggestedNote: "Keller Beleuchtung defekt, zu dunkel",
       visualTag: "unknown",
+    },
+    finger_lens: {
+      filename: "10_finger_on_lens.jpg",
+      suggestedNote: "ZSK Schrank Foto, Finger vor der Linse",
+      visualTag: "meter_cabinet_modern_sls",
+    },
+    blurred_plate: {
+      filename: "11_blurred_serial_plate.jpg",
+      suggestedNote: "Typenschild und Zaehlernummer leider unscharf",
+      visualTag: "meter_cabinet_modern_sls",
     },
     eternit_roof: {
       filename: "06_roof_corrugated_eternit_1984.jpg",
