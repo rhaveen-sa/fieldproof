@@ -4,6 +4,7 @@ import { SplitStageView } from "@/features/stage/SplitStageView";
 import { VerifyView } from "@/features/verify/VerifyView";
 import { WorkerView } from "@/features/worker/WorkerView";
 import { DesignPreview } from "@/routes/DesignPreview";
+import { ChecklistPreview } from "@/features/checklist/ChecklistPreview";
 
 export function App() {
   return (
@@ -14,6 +15,7 @@ export function App() {
         <Route path="/planner" element={<PlannerView />} />
         <Route path="/verify/:token" element={<VerifyView />} />
         <Route path="/stage" element={<SplitStageView />} />
+        <Route path="/checklist-preview" element={<ChecklistPreview />} />
         <Route path="/design-preview" element={<DesignPreview />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

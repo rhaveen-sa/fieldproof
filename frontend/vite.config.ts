@@ -58,5 +58,7 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
+    // Allow importing the shared Reonic fixtures from ../data
+    fs: { allow: [".."] },
   },
 });
