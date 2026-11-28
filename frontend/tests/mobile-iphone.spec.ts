@@ -117,7 +117,25 @@ async function saveIphoneScreenshot(page: Page, projectName: string, filename: s
   fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
   await page.evaluate(() => window.scrollTo(0, 0));
   const target = path.join(SCREENSHOT_DIR, filename);
-  await page.screenshot({ path: target, fullPage: true });
+
+  // WebKit (especially on Linux CI at deviceScaleFactor=3) caps PNG dimensions at 32767px.
+  const scaledHeight = await page.evaluate(() =>
+    Math.ceil(document.documentElement.scrollHeight * (window.devicePixelRatio || 1))
+  );
+  if (scaledHeight > 30_000) {
+    await page.screenshot({ path: target, fullPage: false });
+    return;
+  }
+
+  try {
+    await page.screenshot({ path: target, fullPage: true });
+  } catch (err) {
+    if (String(err).includes("32767")) {
+      await page.screenshot({ path: target, fullPage: false });
+    } else {
+      throw err;
+    }
+  }
 }
 
 test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
