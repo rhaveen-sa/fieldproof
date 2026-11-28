@@ -1,13 +1,5 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import {
-  ClipboardCheck,
-  Columns2,
-  Palette,
-  ShieldCheck,
-  Smartphone,
-  UserCheck,
-} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { StatusBadge, type StatusBadgeStatus } from "./StatusBadge";
 
@@ -25,19 +17,18 @@ export interface SurfaceShellProps {
   className?: string;
 }
 
-const NAV_ITEMS: Array<{
-  mode: SurfaceMode;
-  label: string;
-  to: string;
-  Icon: typeof Smartphone;
-}> = [
-  { mode: "worker", label: "Worker Queue", to: "/worker", Icon: Smartphone },
-  { mode: "planner", label: "Planner Cockpit", to: "/planner", Icon: ClipboardCheck },
-  { mode: "verify", label: "Customer Pass", to: "/verify/demo", Icon: UserCheck },
-  { mode: "stage", label: "Split Stage", to: "/stage", Icon: Columns2 },
-  { mode: "design-preview", label: "Design Preview", to: "/design-preview", Icon: Palette },
+const NAV_ITEMS: Array<{ mode: SurfaceMode; label: string; to: string }> = [
+  { mode: "worker", label: "Worker", to: "/worker" },
+  { mode: "planner", label: "Planner", to: "/planner" },
+  { mode: "verify", label: "Customer", to: "/verify/demo" },
+  { mode: "stage", label: "Stage", to: "/stage" },
+  { mode: "design-preview", label: "Design", to: "/design-preview" },
 ];
 
+/**
+ * DESIGN.md §6 SurfaceShell: wordmark left, mono status right, 1px ink rule below.
+ * Worker = dark basement surface, mobile-first column. Others = light paper, wide grid.
+ */
 export function SurfaceShell({
   mode,
   title,
@@ -50,65 +41,63 @@ export function SurfaceShell({
   className,
 }: SurfaceShellProps) {
   const surface = surfaceOverride ?? (mode === "worker" ? "dark" : "light");
+  const isWorker = mode === "worker";
+  const width = isWorker ? "max-w-md" : "max-w-7xl";
 
   return (
     <div
       data-surface={surface}
-      className={cn(
-        "min-h-screen bg-surface text-ink transition-colors",
-        className
-      )}
+      className={cn("min-h-screen bg-surface font-sans text-ink", className)}
     >
-      <header className="sticky top-0 z-30 border-b border-border bg-surface-elevated/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5">
-          <div className="flex items-center gap-3 min-w-0">
-            <Link to="/" className="flex items-center gap-2 text-ink no-underline">
-              <span className="flex h-8 w-8 items-center justify-center rounded-fp bg-accent text-accent-foreground">
-                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <div className="leading-tight">
-                <div className="text-sm font-semibold tracking-tight">FieldProof AI</div>
-                <div className="text-[11px] text-ink-muted">Offline Site-Visit Audit Agent</div>
-              </div>
-            </Link>
+      <header className="sticky top-0 z-30 border-b border-border bg-surface">
+        <div className={cn("mx-auto flex items-center justify-between gap-3 px-4 py-3", width)}>
+          <Link to="/" className="flex items-baseline gap-2 text-ink no-underline">
+            <span className="text-lg font-bold uppercase leading-none tracking-[-0.03em]">
+              FieldProof
+            </span>
+            <span className="fp-micro text-ink-muted">[FP-01]</span>
+          </Link>
+          <div className="flex items-center gap-2">
+            {headerActions}
             {status && <StatusBadge status={status} label={statusLabel} />}
           </div>
+        </div>
 
-          <nav
-            aria-label="FieldProof modes"
-            className="flex flex-wrap items-center gap-1 rounded-fp border border-border bg-surface-muted p-1"
-          >
-            {NAV_ITEMS.map(({ mode: itemMode, label, to, Icon }) => {
+        <nav
+          aria-label="FieldProof modes"
+          className="border-t border-border-subtle"
+        >
+          <div className={cn("mx-auto flex overflow-x-auto px-4", width)}>
+            {NAV_ITEMS.map(({ mode: itemMode, label, to }, i) => {
               const active = mode === itemMode;
               return (
                 <Link
                   key={itemMode}
                   to={to}
+                  aria-current={active ? "page" : undefined}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors no-underline",
+                    "fp-micro flex shrink-0 items-center gap-1.5 border-b-2 px-2 py-2 no-underline first:pl-0",
                     active
-                      ? "bg-surface-elevated text-ink shadow-sm"
-                      : "text-ink-muted hover:text-ink"
+                      ? "border-accent text-ink"
+                      : "border-transparent text-ink-muted hover:text-ink"
                   )}
                 >
-                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="tabular-nums">{String(i + 1).padStart(2, "0")}</span>
                   <span>{label}</span>
                 </Link>
               );
             })}
-          </nav>
-
-          {headerActions && <div className="flex items-center gap-2">{headerActions}</div>}
-        </div>
+          </div>
+        </nav>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-5">
+      <main className={cn("mx-auto px-4 pb-8 pt-6", width)}>
         {(title || subtitle) && (
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-2 border-b border-border pb-3">
-            <div>
-              {title && <h1 className="text-xl font-semibold tracking-tight text-ink">{title}</h1>}
-              {subtitle && <p className="mt-0.5 text-sm text-ink-muted">{subtitle}</p>}
-            </div>
+          <div className="mb-6 border-b border-border pb-4">
+            {title && (
+              <h1 className="fp-display text-[2.5rem] text-ink">{title}</h1>
+            )}
+            {subtitle && <p className="fp-label mt-3 text-ink-muted">{subtitle}</p>}
           </div>
         )}
         {children}

@@ -12,8 +12,10 @@ const config: Config = {
         ink: "var(--fp-ink)",
         "ink-muted": "var(--fp-ink-muted)",
         border: "var(--fp-border)",
+        "border-subtle": "var(--fp-border-subtle)",
         accent: "var(--fp-accent)",
         "accent-foreground": "var(--fp-accent-fg)",
+        "accent-text": "var(--fp-accent-text)",
         status: {
           filled: "var(--fp-status-filled)",
           missing: "var(--fp-status-missing)",
@@ -24,6 +26,10 @@ const config: Config = {
           offline: "var(--fp-status-offline)",
           live: "var(--fp-status-live)",
         },
+      },
+      fontFamily: {
+        sans: "var(--fp-font-sans)",
+        mono: "var(--fp-font-mono)",
       },
       borderRadius: {
         fp: "var(--fp-radius-md)",

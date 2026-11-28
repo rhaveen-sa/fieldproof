@@ -1,14 +1,4 @@
 import type { CSSProperties } from "react";
-import {
-  AlertTriangle,
-  Check,
-  CheckCircle2,
-  CircleDashed,
-  Radio,
-  ShieldAlert,
-  UserCheck,
-  WifiOff,
-} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type StatusBadgeStatus =
@@ -27,28 +17,27 @@ export interface StatusBadgeProps {
   className?: string;
 }
 
+/**
+ * DESIGN.md §2: every status = glyph + mono label, never color alone.
+ */
 const STATUS_META: Record<
   StatusBadgeStatus,
-  {
-    defaultLabel: string;
-    tokenKey: string;
-    Icon: typeof CheckCircle2;
-  }
+  { defaultLabel: string; tokenKey: string; glyph: string }
 > = {
-  filled: { defaultLabel: "Filled", tokenKey: "filled", Icon: CheckCircle2 },
-  missing: { defaultLabel: "Missing", tokenKey: "missing", Icon: CircleDashed },
-  conflict: { defaultLabel: "Conflict", tokenKey: "conflict", Icon: AlertTriangle },
-  needs_human: { defaultLabel: "Needs Human", tokenKey: "human", Icon: UserCheck },
-  hazard: { defaultLabel: "Hazard", tokenKey: "hazard", Icon: ShieldAlert },
-  ok: { defaultLabel: "OK", tokenKey: "ok", Icon: Check },
-  offline: { defaultLabel: "Offline", tokenKey: "offline", Icon: WifiOff },
-  live: { defaultLabel: "Live", tokenKey: "live", Icon: Radio },
+  filled: { defaultLabel: "Filled", tokenKey: "filled", glyph: "■" },
+  missing: { defaultLabel: "Missing", tokenKey: "missing", glyph: "□" },
+  conflict: { defaultLabel: "Conflict", tokenKey: "conflict", glyph: "≠" },
+  needs_human: { defaultLabel: "Needs Human", tokenKey: "human", glyph: "●" },
+  hazard: { defaultLabel: "Hazard", tokenKey: "hazard", glyph: "▲" },
+  ok: { defaultLabel: "OK", tokenKey: "ok", glyph: "✓" },
+  offline: { defaultLabel: "Offline", tokenKey: "offline", glyph: "○" },
+  live: { defaultLabel: "Live", tokenKey: "live", glyph: "●" },
 };
 
 export function StatusBadge({ status, label, className }: StatusBadgeProps) {
-  const { defaultLabel, tokenKey, Icon } = STATUS_META[status];
+  const { defaultLabel, tokenKey, glyph } = STATUS_META[status];
   const style: CSSProperties = {
-    color: `var(--fp-status-${tokenKey})`,
+    color: `var(--fp-status-${tokenKey}-fg)`,
     backgroundColor: `var(--fp-status-${tokenKey}-bg)`,
     borderColor: `var(--fp-status-${tokenKey}-border)`,
   };
@@ -58,11 +47,14 @@ export function StatusBadge({ status, label, className }: StatusBadgeProps) {
       style={style}
       data-status={status}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium leading-5 whitespace-nowrap",
+        "fp-label inline-flex h-6 items-center gap-1.5 whitespace-nowrap border px-2",
+        status === "missing" && "border-dashed",
         className
       )}
     >
-      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <span aria-hidden="true" className={cn("leading-none", status === "live" && "fp-pulse")}>
+        {glyph}
+      </span>
       <span>{label ?? defaultLabel}</span>
     </span>
   );
