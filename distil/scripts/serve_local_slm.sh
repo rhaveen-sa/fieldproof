@@ -8,7 +8,7 @@ set -euo pipefail
 #   ./distil/scripts/serve_local_slm.sh [path/to/model.gguf] [extra llama-server args...]
 #
 # Environment overrides:
-#   SLM_GGUF          Path to GGUF file (default: distil/models/fieldproof-qwen3.5-0.8b-iter1-q8_0.gguf)
+#   SLM_GGUF          Path to GGUF file (default: distil/models/fieldproof-qwen3.5-0.8b-iter2-q8_0.gguf)
 #   LLAMA_SERVER_BIN  Explicit path to llama-server binary
 #   SLM_HOST          Bind host (default: 127.0.0.1)
 #   SLM_PORT          Bind port (default: 8080)
@@ -19,7 +19,10 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 
-DEFAULT_GGUF="${REPO_ROOT}/distil/models/fieldproof-qwen3.5-0.8b-iter1-q8_0.gguf"
+DEFAULT_GGUF="${REPO_ROOT}/distil/models/fieldproof-qwen3.5-0.8b-iter2-q8_0.gguf"
+if [[ ! -f "${DEFAULT_GGUF}" && -f "${REPO_ROOT}/distil/models/fieldproof-qwen3.5-0.8b-iter1-q8_0.gguf" ]]; then
+  DEFAULT_GGUF="${REPO_ROOT}/distil/models/fieldproof-qwen3.5-0.8b-iter1-q8_0.gguf"
+fi
 MODEL_PATH="${SLM_GGUF:-$DEFAULT_GGUF}"
 if [[ $# -gt 0 && "${1}" != -* ]]; then
   MODEL_PATH="$1"

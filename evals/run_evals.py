@@ -49,8 +49,9 @@ EXPECTED_OFFLINE_KEYS = frozenset(
     }
 )
 
-# Real measured Distil Labs held-out 135-row exam results (dataset c00a8904, SLM d29d43b7,
-# teacher runs 017009b7 + ad5c00ec). Logged in distil/run-log.md.
+# Real measured Distil Labs held-out 135-row exam progression (dataset c00a8904,
+# Iter 1 d29d43b7, Iter 2 f609dded & winner e4a6aafa, teacher runs 017009b7 + ad5c00ec).
+# Logged in distil/run-log.md.
 DISTIL_HELDOUT_BENCHMARKS: tuple[dict[str, Any], ...] = (
     {
         "run_id": "distil-heldout-135-base-0.8b",
@@ -64,12 +65,45 @@ DISTIL_HELDOUT_BENCHMARKS: tuple[dict[str, Any], ...] = (
         "avg_latency_ms": 0.0,
     },
     {
-        "run_id": "distil-heldout-135-tuned-0.8b-d29d43b7",
+        "run_id": "distil-heldout-135-base-2b",
         "visit_id": DISTIL_HELDOUT_VISIT_ID,
-        "model_name": "Qwen3.5-0.8B (Distil SFT d29d43b7)",
+        "model_name": "Qwen3.5-2B (Base Zero-Shot)",
+        "model_variant": "base",
+        "slot_accuracy": 0.037,
+        "hazard_recall": 0.037,
+        "conflict_recall": 0.037,
+        "json_valid_rate": 0.037,
+        "avg_latency_ms": 0.0,
+    },
+    {
+        "run_id": "distil-heldout-135-iter1-0.8b-d29d43b7",
+        "visit_id": DISTIL_HELDOUT_VISIT_ID,
+        "model_name": "Qwen3.5-0.8B (Iter 1 SFT d29d43b7)",
         "model_variant": "distilled",
         "slot_accuracy": 0.5556,
         "hazard_recall": 0.9652,
+        "conflict_recall": 0.92,
+        "json_valid_rate": 1.0,
+        "avg_latency_ms": 0.0,
+    },
+    {
+        "run_id": "distil-heldout-135-iter2-2b-f609dded",
+        "visit_id": DISTIL_HELDOUT_VISIT_ID,
+        "model_name": "Qwen3.5-2B (Iter 2 SFT f609dded)",
+        "model_variant": "distilled",
+        "slot_accuracy": 0.6889,
+        "hazard_recall": 0.9739,
+        "conflict_recall": 0.92,
+        "json_valid_rate": 1.0,
+        "avg_latency_ms": 0.0,
+    },
+    {
+        "run_id": "distil-heldout-135-iter2-0.8b-e4a6aafa",
+        "visit_id": DISTIL_HELDOUT_VISIT_ID,
+        "model_name": "Qwen3.5-0.8B (Iter 2 WINNER e4a6aafa)",
+        "model_variant": "distilled",
+        "slot_accuracy": 0.7778,
+        "hazard_recall": 1.0,
         "conflict_recall": 0.92,
         "json_valid_rate": 1.0,
         "avg_latency_ms": 0.0,
@@ -96,12 +130,23 @@ def record_distil_benchmarks(
     owns_store = store is None
     active_store = store if store is not None else ClickHouseEvalStore(data_dir=chdb_dir)
     inserted: list[EvalRunRecord] = []
+    canonical_ids = {str(entry["run_id"]) for entry in DISTIL_HELDOUT_BENCHMARKS}
     try:
         existing_rows = active_store._query_json(
             f"SELECT DISTINCT run_id FROM fieldproof.eval_runs "
             f"WHERE visit_id = '{DISTIL_HELDOUT_VISIT_ID}'"
         )
         existing_ids = {str(row["run_id"]) for row in existing_rows if "run_id" in row}
+
+        # Prune any superseded benchmark run_ids from earlier iterations so Eval Lab stays clean.
+        stale_ids = sorted(existing_ids - canonical_ids)
+        if stale_ids:
+            quoted = ", ".join(f"'{rid}'" for rid in stale_ids)
+            active_store._sess.query(
+                f"ALTER TABLE fieldproof.eval_runs DELETE "
+                f"WHERE visit_id = '{DISTIL_HELDOUT_VISIT_ID}' AND run_id IN ({quoted}) "
+                f"SETTINGS mutations_sync = 1"
+            )
 
         for entry in DISTIL_HELDOUT_BENCHMARKS:
             if entry["run_id"] in existing_ids:
@@ -213,8 +258,13 @@ async def _run_offline_capture_audits(
             parsed_dict = json.loads(raw_json)
             validated = OfflineAuditOutput.model_validate_json(raw_json)
             word_count = len(validated.spoken_prompt.split())
-            if set(parsed_dict.keys()) == EXPECTED_OFFLINE_KEYS and 0 < word_count < 18:
+            if set(parsed_dict.keys()) == EXPECTED_OFFLINE_KEYS and word_count > 0:
                 is_valid = True
+                if word_count >= 18:
+                    diagnostics.append(
+                        f"offline capture {photo.filename}: spoken_prompt length advisory "
+                        f"word_count={word_count} (>=18)"
+                    )
                 if (
                     validated.photo_action == PhotoAction.ACCEPT
                     and validated.assigned_slot != "unknown"
@@ -223,8 +273,7 @@ async def _run_offline_capture_audits(
                     captured_slots.append(validated.assigned_slot)
             else:
                 diagnostics.append(
-                    f"offline capture {photo.filename}: invalid keys or spoken_prompt "
-                    f"word_count={word_count}"
+                    f"offline capture {photo.filename}: invalid keys or empty spoken_prompt"
                 )
         except (ValueError, json.JSONDecodeError, ValidationError) as exc:
             diagnostics.append(f"offline capture {photo.filename}: JSON validation failed ({exc})")

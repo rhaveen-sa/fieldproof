@@ -31,9 +31,9 @@ from transformers import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_ADAPTER_DIR = REPO_ROOT / "distil" / "models" / "qwen3.5-0.8b-iter1"
+DEFAULT_ADAPTER_DIR = REPO_ROOT / "distil" / "models" / "qwen3.5-0.8b-iter2"
 DEFAULT_OUTPUT_GGUF = (
-    REPO_ROOT / "distil" / "models" / "fieldproof-qwen3.5-0.8b-iter1-q8_0.gguf"
+    REPO_ROOT / "distil" / "models" / "fieldproof-qwen3.5-0.8b-iter2-q8_0.gguf"
 )
 DEFAULT_LLAMA_SRC = REPO_ROOT / "distil" / "tmp" / "llama.cpp-src"
 DEFAULT_WORK_DIR = REPO_ROOT / "distil" / "tmp" / "merge-work"
