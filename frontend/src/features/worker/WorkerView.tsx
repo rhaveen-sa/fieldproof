@@ -1,17 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  AlertTriangle,
-  Camera,
-  CheckCircle2,
-  CloudUpload,
-  PenTool,
-  RotateCcw,
-  ShieldAlert,
-  Volume2,
-  Wifi,
-  WifiOff,
-} from "lucide-react";
+import { Volume2 } from "lucide-react";
 import { CaptureButton, StatusBadge, SurfaceShell } from "@/design-system";
 import { ReonicHqExportBar } from "@/features/shared/ReonicHqExportBar";
 import { isLoopbackApiBase, postOfflineAuditPhoto, speakAlert, syncQueuedPhotoToBackend } from "@/lib/api";
@@ -29,7 +18,8 @@ import {
   type QueuedCapture,
 } from "@/lib/offlineQueue";
 import { ALL_TRADES, getHazardMeta, TRADE_META } from "@/lib/tradeHazardMeta";
-import type { OfflineAuditEnvelope, TradeType } from "@/lib/types";
+import type { OfflineAuditEnvelope, PhotoAction, TradeType } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 const REQUIRED_SLOTS_BY_TRADE: Record<TradeType, string[]> = {
   PV: [
@@ -323,8 +313,35 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
     }
   };
 
+  const progressPct = Math.round((capturedCount / Math.max(1, requiredSlots.length)) * 100);
+  const firstMissing = missingSlots[0];
+  const latestAudit = latest?.envelope.audit;
+
+  const qualityRows = latest
+    ? [
+        {
+          label: "Blur var",
+          value: String(latest.quality.blur_score),
+          ok: latest.quality.blur_ok,
+          fail: "BLUR",
+        },
+        {
+          label: "Glare",
+          value: `${(latest.quality.glare_ratio * 100).toFixed(1)}%`,
+          ok: latest.quality.glare_ok,
+          fail: "GLARE",
+        },
+        {
+          label: "Bright",
+          value: String(latest.quality.brightness_mean),
+          ok: latest.quality.brightness_ok,
+          fail: "DARK",
+        },
+      ]
+    : [];
+
   const content = (
-    <div className="mx-auto max-w-md space-y-4">
+    <div className="space-y-10">
       {!embedded && (
         <ReonicHqExportBar
           activeStep={1}
@@ -337,72 +354,84 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           optionalFollowUpAction={
             <Link
               to="/verify/demo"
-              className="rounded border border-border bg-surface-elevated px-2.5 py-1 font-medium text-ink no-underline hover:bg-surface-muted"
+              className="fp-label border border-border px-2.5 py-1 text-ink no-underline transition-colors duration-150 hover:border-ink"
             >
-              Optional Customer Link →
+              Customer link →
             </Link>
           }
         />
       )}
 
-      {/* Live Offline / Online Pill + Queued Sync Bar */}
-      <section className="rounded-fp-lg border border-border bg-surface-elevated p-3 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs">
-            {isOnline ? (
-              <Wifi className="h-4 w-4 text-status-live" />
-            ) : (
-              <WifiOff className="h-4 w-4 text-status-missing" />
-            )}
+      {/* Connectivity + offline sync queue */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-2">
+        <StatusBadge
+          status={isOnline ? "live" : "offline"}
+          label={isOnline ? "Online · ready to sync" : "Offline · local queue"}
+        />
+        {queued.length > 0 && (
+          <button
+            type="button"
+            disabled={syncing || (!isOnline && !isLoopbackApiBase())}
+            onClick={() => void handleSyncQueue()}
+            className="fp-label h-10 border border-ink bg-ink px-3 text-surface transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
+          >
+            {syncing ? "Syncing…" : `Sync queue · ${queued.length}`}
+          </button>
+        )}
+        {syncNotice && <p className="fp-micro w-full text-ink-muted">{syncNotice}</p>}
+      </div>
+      {/* 01 — Exit gate */}
+      <section aria-labelledby="fp-exit-gate">
+        <SectionHeader
+          index={1}
+          id="fp-exit-gate"
+          label="Basement exit gate"
+          aside={
             <StatusBadge
-              status={isOnline ? "live" : "offline"}
-              label={isOnline ? "Online • Ready to Sync" : "Offline • Basement PWA Queue"}
+              status={exitReady ? "ok" : "missing"}
+              label={exitReady ? "Cleared" : `${missingSlots.length} missing`}
             />
-          </div>
-          {queued.length > 0 && (
-            <button
-              type="button"
-              disabled={syncing || (!isOnline && !isLoopbackApiBase())}
-              onClick={() => void handleSyncQueue()}
-              className="inline-flex items-center gap-1.5 rounded-fp border border-border bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground hover:opacity-90 disabled:opacity-50"
-            >
-              <CloudUpload className="h-3.5 w-3.5" />
-              <span>
-                {syncing ? "Syncing..." : `Sync Queued Captures (${queued.length})`}
-              </span>
-            </button>
-          )}
-        </div>
-        {syncNotice && <p className="text-[11px] text-ink-muted">{syncNotice}</p>}
-      </section>
+          }
+        />
 
-      {/* Exit Gate Counter */}
-      <section className="rounded-fp-lg border border-border bg-surface-elevated p-4 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <p className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
-              Basement Exit Gate
-            </p>
-            <h2 className="text-lg font-semibold text-ink">
-              {capturedCount} / {requiredSlots.length} Required Slots
-            </h2>
-          </div>
-          <StatusBadge
-            status={exitReady ? "ok" : "missing"}
-            label={exitReady ? "Cleared to Leave" : `${missingSlots.length} Missing`}
-          />
+        <div className="flex items-end justify-between gap-4 pt-4">
+          <p className="fp-display text-[5.5rem] text-ink">
+            {capturedCount}
+            <span className="text-ink-muted">/{requiredSlots.length}</span>
+          </p>
+          <p className="fp-label pb-2 text-right text-ink-muted">
+            Required
+            <br />
+            slots · {progressPct}%
+          </p>
         </div>
 
-        <div className="h-2 w-full overflow-hidden rounded-full bg-surface-muted">
-          <div
-            className="h-full rounded-full bg-status-ok transition-all"
-            style={{
-              width: `${Math.round((capturedCount / Math.max(1, requiredSlots.length)) * 100)}%`,
-            }}
-          />
+        {/* Segmented readiness bar: ink = captured, orange = next, hairline = open */}
+        <div
+          className="mt-3 flex gap-1"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={requiredSlots.length}
+          aria-valuenow={capturedCount}
+          aria-label="Required slots captured"
+        >
+          {requiredSlots.map((slot) => (
+            <span
+              key={slot}
+              className={cn(
+                "h-3 flex-1",
+                capturedSlots.includes(slot)
+                  ? "bg-ink"
+                  : slot === firstMissing
+                    ? "bg-accent"
+                    : "border border-border-subtle"
+              )}
+            />
+          ))}
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        {/* Trades */}
+        <div className="mt-6 flex flex-wrap gap-2">
           {ALL_TRADES.map((trade) => {
             const active = trades.includes(trade);
             const meta = TRADE_META[trade];
@@ -410,13 +439,15 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
               <button
                 key={trade}
                 type="button"
+                aria-pressed={active}
                 title={`${trade}: ${meta.description}`}
                 onClick={() => toggleTrade(trade)}
-                className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors ${
+                className={cn(
+                  "fp-label h-10 border px-3 transition-colors duration-150",
                   active
-                    ? "border-accent bg-accent text-accent-foreground"
-                    : "border-border bg-surface text-ink-muted hover:text-ink"
-                }`}
+                    ? "border-ink bg-ink text-surface"
+                    : "border-border-subtle text-ink-muted hover:border-ink hover:text-ink"
+                )}
               >
                 {meta.label}
               </button>
@@ -424,54 +455,71 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           })}
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
-          {requiredSlots.map((slot) => {
+        {/* Slot list */}
+        <ol className="mt-6 border-t border-border">
+          {requiredSlots.map((slot, i) => {
             const done = capturedSlots.includes(slot);
+            const next = slot === firstMissing;
             return (
-              <span
+              <li
                 key={slot}
-                className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-[11px] ${
-                  done
-                    ? "border-status-filled/40 bg-surface text-status-filled"
-                    : "border-border bg-surface-muted text-ink-muted"
-                }`}
+                className="grid grid-cols-[2.5rem_1fr_auto] items-center gap-2 border-b border-border-subtle py-3"
               >
-                {done && <CheckCircle2 className="h-3 w-3" />}
-                {slot}
-              </span>
+                <span className="fp-label tabular-nums text-ink-muted">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <span
+                  className={cn(
+                    "truncate font-mono text-[13px]",
+                    done ? "text-ink-muted line-through decoration-1" : "text-ink"
+                  )}
+                >
+                  {slot}
+                </span>
+                <span
+                  className={cn(
+                    "fp-label",
+                    done ? "text-status-filled" : next ? "text-accent-text" : "text-ink-muted"
+                  )}
+                >
+                  {done ? "■ Filled" : next ? "→ Next" : "□ Open"}
+                </span>
+              </li>
             );
           })}
-        </div>
+        </ol>
       </section>
 
-      {/* Field Note + German Shorthand Quick Chips */}
-      <section className="rounded-fp-lg border border-border bg-surface-elevated p-4 space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-ink">Field Note & German Shorthand</h3>
-          {fieldNote && (
-            <button
-              type="button"
-              onClick={() => setFieldNote("")}
-              className="inline-flex items-center gap-1 text-xs text-ink-muted hover:text-ink"
-            >
-              <RotateCcw className="h-3 w-3" />
-              Clear
-            </button>
-          )}
-        </div>
+      {/* 02 — Field note */}
+      <section aria-labelledby="fp-field-note">
+        <SectionHeader
+          index={2}
+          id="fp-field-note"
+          label="Field note · shorthand"
+          aside={
+            fieldNote ? (
+              <button
+                type="button"
+                onClick={() => setFieldNote("")}
+                className="fp-label text-ink-muted underline-offset-4 hover:text-ink hover:underline"
+              >
+                Clear ×
+              </button>
+            ) : null
+          }
+        />
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="mt-4 flex flex-wrap gap-2">
           {SHORTHAND_CHIPS.map((chip) => (
             <button
               key={chip.code}
               type="button"
               title={chip.snippet}
               onClick={() => appendChip(chip.snippet)}
-              className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 font-mono text-xs font-medium transition-colors ${
-                chip.ruleBadge
-                  ? "border-status-hazard/40 bg-surface text-ink hover:bg-surface-muted"
-                  : "border-border bg-surface text-ink hover:bg-surface-muted"
-              }`}
+              className={cn(
+                "fp-label inline-flex h-10 items-center gap-2 border px-3 text-ink transition-colors duration-150 hover:border-ink active:bg-ink active:text-surface",
+                chip.ruleBadge ? "border-[var(--fp-status-hazard)]" : "border-border-subtle"
+              )}
             >
               <span>+{chip.code}</span>
               {chip.ruleBadge && (
@@ -483,12 +531,16 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           ))}
         </div>
 
+        <label htmlFor="fp-note" className="fp-micro mt-4 block text-ink-muted">
+          Note
+        </label>
         <textarea
-          rows={2}
+          id="fp-note"
+          rows={3}
           value={fieldNote}
           onChange={(e) => setFieldNote(e.target.value)}
-          placeholder="Tap chips above or type basement note (e.g. ZSK alt, kein SLS, HAK verplombt)..."
-          className="w-full rounded-fp border border-border bg-surface px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-accent"
+          placeholder="ZSK alt, kein SLS, HAK verplombt…"
+          className="mt-1 w-full resize-none border border-border bg-transparent px-3 py-2 font-mono text-sm text-ink placeholder:text-ink-muted focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-[var(--fp-accent)]"
         />
 
         <input
@@ -500,217 +552,237 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           className="hidden"
         />
 
-        <CaptureButton
-          label={busy ? "Checking Canvas + Auditing..." : "Capture / Upload Site Photo"}
-          busy={busy}
-          onClick={() => fileInputRef.current?.click()}
-          className="w-full"
-        />
-
-        <div className="space-y-1.5 pt-1">
-          <p className="text-[11px] font-medium text-ink-muted">
-            Instant synthetic site test photos (runs real HTML5 Canvas blur/glare/brightness check):
-          </p>
-          <div className="grid grid-cols-2 gap-1.5">
-            {DEMO_SAMPLES.map((sample) => (
-              <button
-                key={sample.kind}
-                type="button"
-                disabled={busy}
-                onClick={() => handleDemoSample(sample.kind)}
-                className="flex items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1.5 text-left text-xs text-ink hover:bg-surface-muted disabled:opacity-50"
-              >
-                <Camera className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
-                <span className="truncate">{sample.label}</span>
-              </button>
-            ))}
-          </div>
+        <p className="fp-micro mt-6 text-ink-muted">Test photos · runs on-device blur / glare / brightness QA</p>
+        <div className="mt-2 grid grid-cols-2 gap-px border border-border-subtle bg-border-subtle">
+          {DEMO_SAMPLES.map((sample, i) => (
+            <button
+              key={sample.kind}
+              type="button"
+              disabled={busy}
+              onClick={() => handleDemoSample(sample.kind)}
+              className="flex min-h-[48px] items-center gap-2 bg-surface px-3 py-2 text-left text-sm text-ink transition-colors duration-150 hover:bg-surface-muted disabled:text-ink-muted"
+            >
+              <span className="fp-micro tabular-nums text-ink-muted">
+                {String.fromCharCode(65 + i)}
+              </span>
+              <span className="truncate">{sample.label}</span>
+            </button>
+          ))}
         </div>
       </section>
 
-      {/* Latest Live Canvas + Offline Audit Result */}
-      {latest && (
-        <section className="rounded-fp-lg border border-border bg-surface-elevated p-4 space-y-3">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
+      {/* 03 — Audit result */}
+      {latest && latestAudit && (
+        <section aria-labelledby="fp-result">
+          <SectionHeader
+            index={3}
+            id="fp-result"
+            label="Audit result"
+            aside={
+              <span className="fp-micro text-ink-muted">
+                {latest.envelope.engine_mode === "distil_slm" ? "Edge SLM" : "Rule engine"} ·{" "}
+                {latest.envelope.latency_ms}ms
+              </span>
+            }
+          />
+
+          <div className="mt-5 grid grid-cols-[7rem_1fr] gap-4">
+            <div className="fp-crop" data-tone={latest.quality.usable ? undefined : "alert"}>
               <img
                 src={latest.previewUrl}
                 alt={latest.filename}
-                className="h-14 w-16 shrink-0 rounded-md border border-border object-cover"
+                className="h-28 w-28 object-cover"
               />
-              <div className="min-w-0">
-                <p className="truncate text-xs font-semibold text-ink">{latest.filename}</p>
-                <p className="font-mono text-[11px] text-ink-muted">
-                  Slot: {latest.envelope.audit.assigned_slot}
-                </p>
-                <p className="text-[11px] text-ink-muted">
-                  {latest.envelope.engine_mode} • {latest.envelope.latency_ms}ms (canvas{" "}
-                  {latest.quality.duration_ms}ms)
-                </p>
-              </div>
             </div>
-            <StatusBadge
-              status={latest.envelope.audit.photo_action === "ACCEPT" ? "ok" : "conflict"}
-              label={latest.envelope.audit.photo_action}
-            />
+            <div className="min-w-0 space-y-2">
+              <p className="fp-micro text-ink-muted">Slot</p>
+              <p className="truncate font-mono text-[13px] text-ink">{latestAudit.assigned_slot}</p>
+              <h2 className="text-[1.75rem] font-bold leading-[1.05] tracking-[-0.03em] text-ink">
+                {ACTION_COPY[latestAudit.photo_action]}
+              </h2>
+              <StatusBadge
+                status={latestAudit.photo_action === "ACCEPT" ? "ok" : "conflict"}
+                label={latestAudit.photo_action.replace(/_/g, " ")}
+              />
+            </div>
           </div>
 
-          {/* Canvas Quality Telemetry */}
-          <div className="grid grid-cols-3 gap-2 font-mono text-xs">
-            <div className="rounded border border-border bg-surface p-2">
-              <div className="text-[10px] text-ink-muted">Blur Var</div>
-              <div className={latest.quality.blur_ok ? "text-status-ok" : "text-status-conflict"}>
-                {latest.quality.blur_score} ({latest.quality.blur_ok ? "OK" : "BLUR"})
-              </div>
-            </div>
-            <div className="rounded border border-border bg-surface p-2">
-              <div className="text-[10px] text-ink-muted">Glare %</div>
-              <div className={latest.quality.glare_ok ? "text-status-ok" : "text-status-conflict"}>
-                {(latest.quality.glare_ratio * 100).toFixed(1)}% ({latest.quality.glare_ok ? "OK" : "GLARE"})
-              </div>
-            </div>
-            <div className="rounded border border-border bg-surface p-2">
-              <div className="text-[10px] text-ink-muted">Brightness</div>
-              <div
-                className={latest.quality.brightness_ok ? "text-status-ok" : "text-status-conflict"}
-              >
-                {latest.quality.brightness_mean} ({latest.quality.brightness_ok ? "OK" : "BAD"})
-              </div>
-            </div>
-          </div>
+          {/* Photo QA — spec-sheet table */}
+          <table className="mt-6 w-full border-collapse">
+            <thead>
+              <tr className="bg-ink text-surface">
+                <th className="fp-micro px-2 py-1.5 text-left font-medium">Check</th>
+                <th className="fp-micro px-2 py-1.5 text-right font-medium">Value</th>
+                <th className="fp-micro px-2 py-1.5 text-right font-medium">Result</th>
+              </tr>
+            </thead>
+            <tbody>
+              {qualityRows.map((row) => (
+                <tr key={row.label} className="border-b border-border-subtle">
+                  <td className="fp-label px-2 py-2 text-ink-muted">{row.label}</td>
+                  <td className="px-2 py-2 text-right font-mono text-[13px] tabular-nums text-ink">
+                    {row.value}
+                  </td>
+                  <td
+                    className={cn(
+                      "fp-label px-2 py-2 text-right",
+                      row.ok ? "text-status-ok" : "text-status-conflict"
+                    )}
+                  >
+                    {row.ok ? "✓ OK" : `≠ ${row.fail}`}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
 
           {/* Hazards */}
-          {latest.envelope.audit.hazards.length > 0 && (
-            <div className="space-y-2">
-              {latest.envelope.audit.hazards.map((h) => {
+          {latestAudit.hazards.length > 0 && (
+            <div className="mt-6 space-y-3">
+              {latestAudit.hazards.map((h) => {
                 const meta = getHazardMeta(h.code, h.rule);
                 return (
-                  <div
-                    key={h.code}
-                    className="flex items-start justify-between gap-2 rounded-fp border border-border bg-surface p-2.5"
-                  >
-                    <div className="flex items-start gap-2 min-w-0">
-                      <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-status-hazard" />
-                      <div className="min-w-0 space-y-1 text-xs">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="rounded border border-status-hazard/40 bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-status-hazard">
-                            {meta.ruleBadge}
-                          </span>
-                          <span className="rounded bg-surface-muted px-1.5 py-0.5 text-[10px] font-medium text-ink-muted">
-                            {meta.category}
-                          </span>
-                          <span className="font-semibold text-ink">{meta.shortTitle}</span>
-                        </div>
-                        <p className="text-ink-muted">{h.reason}</p>
-                        <p className="font-mono text-[10px] text-ink-muted">{h.code}</p>
-                      </div>
+                  <div key={h.code} className="flex border border-border">
+                    <span aria-hidden="true" className="fp-hazard-stripes w-3 shrink-0" />
+                    <div className="min-w-0 flex-1 space-y-1 p-3">
+                      <p className="fp-label text-ink">
+                        ▲ {meta.ruleBadge} — {meta.shortTitle}
+                      </p>
+                      <p className="fp-micro text-ink-muted">
+                        {meta.category} · {h.code}
+                      </p>
+                      <p className="text-sm leading-snug text-ink-muted">{h.reason}</p>
                     </div>
-                    <StatusBadge status="hazard" label={`EUR ${h.risk_eur.toLocaleString()}`} />
+                    <div className="flex shrink-0 flex-col items-end justify-between border-l border-border-subtle p-3">
+                      <span className="fp-micro text-ink-muted">Risk</span>
+                      <span className="font-mono text-sm tabular-nums text-ink">
+                        €{h.risk_eur.toLocaleString()}
+                      </span>
+                    </div>
                   </div>
                 );
               })}
             </div>
           )}
 
-          {/* Source Conflict */}
-          {latest.envelope.audit.source_conflict.has_conflict && (
-            <div className="flex items-start justify-between gap-2 rounded-fp border border-border bg-surface p-2.5 text-xs">
-              <div className="flex items-start gap-2">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-status-conflict" />
-                <div>
-                  <div className="font-semibold text-status-conflict">Source Conflict Flagged</div>
-                  <p className="text-ink-muted">{latest.envelope.audit.source_conflict.detail}</p>
-                </div>
+          {/* Source conflict — Said vs Shows */}
+          {latestAudit.source_conflict.has_conflict && (
+            <div className="mt-6 border-2 border-[var(--fp-status-conflict)]">
+              <div
+                className="fp-label flex items-center justify-between px-3 py-2"
+                style={{
+                  backgroundColor: "var(--fp-status-conflict)",
+                  color: "var(--fp-status-conflict-fg)",
+                }}
+              >
+                <span>Said</span>
+                <span aria-hidden="true">≠</span>
+                <span>Shows</span>
               </div>
-              {!resolvedConflicts.includes(latest.id) ? (
-                <button
-                  type="button"
-                  onClick={() => setResolvedConflicts((prev) => [...prev, latest.id])}
-                  className="shrink-0 rounded border border-border bg-surface-elevated px-2 py-1 text-[11px] font-medium text-ink hover:bg-surface-muted"
-                >
-                  Confirm Photo Fact
-                </button>
-              ) : (
-                <StatusBadge status="filled" label="Resolved" />
-              )}
+              <p className="p-3 text-sm leading-snug text-ink">
+                {latestAudit.source_conflict.detail}
+              </p>
+              <div className="flex justify-end border-t border-border-subtle p-3">
+                {!resolvedConflicts.includes(latest.id) ? (
+                  <button
+                    type="button"
+                    onClick={() => setResolvedConflicts((prev) => [...prev, latest.id])}
+                    className="fp-label h-10 border border-ink px-3 text-ink transition-colors duration-150 active:bg-ink active:text-surface"
+                  >
+                    Confirm photo fact
+                  </button>
+                ) : (
+                  <StatusBadge status="filled" label="Resolved" />
+                )}
+              </div>
             </div>
           )}
 
-          {/* Spoken Alert */}
-          <div className="flex items-center justify-between gap-2 rounded-fp border border-border bg-surface p-3">
-            <p className="text-xs leading-relaxed text-ink">
-              &ldquo;{latest.envelope.audit.spoken_prompt}&rdquo;
-            </p>
-            <button
-              type="button"
-              disabled={speaking}
-              onClick={() => handleSpeak(latest.envelope.audit.spoken_prompt)}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-fp border border-border bg-surface-elevated px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface-muted disabled:opacity-50"
-            >
-              <Volume2 className="h-3.5 w-3.5" />
-              <span>{speaking ? "Speaking..." : "Speak Alert"}</span>
-            </button>
-          </div>
+          {/* Spoken prompt */}
+          <figure className="mt-6 border-l-2 border-ink pl-4">
+            <blockquote className="text-xl font-medium leading-tight tracking-[-0.01em] text-ink">
+              “{latestAudit.spoken_prompt}”
+            </blockquote>
+            <figcaption className="mt-3">
+              <button
+                type="button"
+                disabled={speaking}
+                onClick={() => handleSpeak(latestAudit.spoken_prompt)}
+                className="fp-label inline-flex h-10 items-center gap-2 border border-border px-3 text-ink transition-colors duration-150 active:bg-ink active:text-surface disabled:text-ink-muted"
+              >
+                <Volume2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                {speaking ? "Speaking…" : "Speak alert"}
+              </button>
+            </figcaption>
+          </figure>
         </section>
       )}
 
-      {/* On-Site Customer Sign-Off & Pre-Departure Footer */}
-      <section className="rounded-fp-lg border border-border bg-surface-elevated p-3.5 space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-ink">
-            <PenTool className="h-3.5 w-3.5 text-status-human" />
-            <span>On-Site Homeowner Confirmation</span>
-          </div>
-          <StatusBadge
-            status={onSiteSigned ? "filled" : "needs_human"}
-            label={onSiteSigned ? "Signed On Site" : "Signature Pending"}
-          />
-        </div>
-        <label className="flex cursor-pointer items-center gap-2 rounded-fp border border-border bg-surface px-3 py-2 text-xs text-ink">
+      {/* 04 — Homeowner sign-off */}
+      <section aria-labelledby="fp-signoff">
+        <SectionHeader
+          index={4}
+          id="fp-signoff"
+          label="Homeowner sign-off"
+          aside={
+            <StatusBadge
+              status={onSiteSigned ? "filled" : "needs_human"}
+              label={onSiteSigned ? "Signed" : "Pending"}
+            />
+          }
+        />
+        <label className="mt-4 flex min-h-[48px] cursor-pointer items-center gap-3 border border-border-subtle px-3 py-2 text-sm text-ink">
           <input
             type="checkbox"
             checked={onSiteSigned}
             onChange={(e) => setOnSiteSigned(e.target.checked)}
-            className="h-4 w-4 accent-current"
+            className="h-5 w-5 accent-[var(--fp-accent)]"
           />
-          <span>Homeowner verified findings & signed on tablet before departure</span>
+          <span>Homeowner verified findings and signed before departure</span>
         </label>
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
-          <span>Ready for full Reonic checklist reconciliation?</span>
-          <Link
-            to="/planner"
-            className="font-medium text-ink underline hover:opacity-80"
-          >
-            Open Checklist Review & Reonic HQ Export →
-          </Link>
-        </div>
+        <Link
+          to="/planner"
+          className="fp-label mt-3 inline-block text-ink underline-offset-4 hover:underline"
+        >
+          Checklist review & Reonic export →
+        </Link>
       </section>
 
-      {/* Recent Captures */}
+      {/* 05 — Capture queue */}
       {history.length > 1 && (
-        <section className="rounded-fp-lg border border-border bg-surface-elevated p-3.5 space-y-2">
-          <div className="flex items-center justify-between text-xs text-ink-muted">
-            <span className="font-medium">Capture Queue History ({history.length})</span>
-            <span className="inline-flex items-center gap-1">
-              <WifiOff className="h-3 w-3" /> Offline-ready
-            </span>
-          </div>
-          <div className="space-y-1.5">
+        <section aria-labelledby="fp-queue">
+          <SectionHeader
+            index={5}
+            id="fp-queue"
+            label={`Capture queue · ${history.length}`}
+            aside={<span className="fp-micro text-ink-muted">○ Offline-ready</span>}
+          />
+          <ul className="mt-2">
             {history.slice(1).map((item) => (
-              <div
+              <li
                 key={item.id}
-                className="flex items-center justify-between rounded border border-border bg-surface px-2.5 py-1.5 text-xs"
+                className="flex items-center justify-between gap-3 border-b border-border-subtle py-2.5"
               >
-                <span className="truncate text-ink">{item.filename}</span>
+                <span className="truncate font-mono text-[13px] text-ink">{item.filename}</span>
                 <StatusBadge
                   status={item.envelope.audit.photo_action === "ACCEPT" ? "ok" : "missing"}
-                  label={item.envelope.audit.photo_action}
+                  label={item.envelope.audit.photo_action === "ACCEPT" ? "Accepted" : "Retake"}
                 />
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
       )}
+
+      {/* Pinned capture action */}
+      <div className="sticky bottom-0 -mx-4 border-t border-border bg-surface px-4 py-3">
+        <CaptureButton
+          label={busy ? "Auditing" : "Capture photo"}
+          busy={busy}
+          onClick={() => fileInputRef.current?.click()}
+          className="min-h-[64px] w-full text-sm"
+        />
+      </div>
     </div>
   );
 
@@ -719,18 +791,48 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   return (
     <SurfaceShell
       mode="worker"
-      title="On-Site Consultant Checklist Copilot"
-      subtitle="Auto-fill Reonic's checklist on site, catch blurry photos & compliance hazards offline, and pass the Pre-Departure Gate before leaving."
+      surfaceOverride="light"
+      title="Site capture"
+      subtitle="Zero-signal · on-device photo QA · edge audit"
       status={isOnline && latest?.source === "live" ? "live" : "offline"}
       statusLabel={
         !isOnline
-          ? `Offline PWA (${queued.length} queued)`
+          ? `Offline · ${queued.length} queued`
           : latest?.source === "live"
-          ? "Edge API Live"
-          : `Online • ${queued.length} Queued`
+            ? "Live"
+            : `Online · ${queued.length} queued`
       }
     >
       {content}
     </SurfaceShell>
+  );
+}
+
+const ACTION_COPY: Record<PhotoAction, string> = {
+  ACCEPT: "Photo accepted",
+  RETAKE_PHOTO: "Retake photo",
+  OPEN_COVER_AND_RETAKE: "Open cover, retake",
+  ASK_MAIN_FUSE_RATING: "Ask main fuse rating",
+};
+
+function SectionHeader({
+  index,
+  id,
+  label,
+  aside,
+}: {
+  index: number;
+  id: string;
+  label: string;
+  aside?: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-b border-border pb-2">
+      <h2 id={id} className="fp-label flex items-baseline gap-3 text-ink">
+        <span className="tabular-nums text-ink-muted">{String(index).padStart(2, "0")}</span>
+        <span>{label}</span>
+      </h2>
+      {aside}
+    </div>
   );
 }

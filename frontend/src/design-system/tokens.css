@@ -1,118 +1,249 @@
-/* FieldProof AI — Neutral Design System Tokens
+/* FieldProof AI — Industrial Swiss design tokens (see /DESIGN.md)
  * Owned by @simonlampertcreativellc — restyle freely while preserving variable names.
+ *
+ * Status tokens:
+ *   --fp-status-X         signal color, readable as text on the current surface
+ *   --fp-status-X-fg      text color when X is used as a solid fill
+ *   --fp-status-X-bg      chip fill (transparent for outline statuses)
+ *   --fp-status-X-border  chip border
  */
 
 :root,
 [data-surface="light"] {
-  /* Neutral daylight surfaces */
-  --fp-surface: #f8fafc;
+  /* Paper + ink */
+  --fp-surface: #ffffff;
   --fp-surface-elevated: #ffffff;
-  --fp-surface-muted: #f1f5f9;
-  --fp-ink: #0f172a;
-  --fp-ink-muted: #475569;
-  --fp-border: #e2e8f0;
+  --fp-surface-muted: #f2f1ee;
+  --fp-ink: #0a0a0a;
+  --fp-ink-muted: #5c5c5c;
+  --fp-border: #0a0a0a;
+  --fp-border-subtle: #d9d7d2;
 
-  /* Primary interactive accent */
-  --fp-accent: #18181b;
-  --fp-accent-fg: #ffffff;
-  --fp-danger: #dc2626;
+  /* Safety orange — primary action + hazards only */
+  --fp-accent: #ff4f00;
+  --fp-accent-fg: #0a0a0a;
+  --fp-accent-text: #c73e00;
+  --fp-danger: #d7141a;
   --fp-danger-fg: #ffffff;
 
-  /* Semantic status palette */
-  --fp-status-filled: #15803d;
-  --fp-status-filled-bg: #dcfce7;
-  --fp-status-filled-border: #bbf7d0;
+  /* Status */
+  --fp-status-filled: #0f7b3f;
+  --fp-status-filled-fg: #ffffff;
+  --fp-status-filled-bg: #0f7b3f;
+  --fp-status-filled-border: #0f7b3f;
 
-  --fp-status-missing: #b45309;
-  --fp-status-missing-bg: #fef3c7;
-  --fp-status-missing-border: #fde68a;
+  --fp-status-missing: #0a0a0a;
+  --fp-status-missing-fg: #0a0a0a;
+  --fp-status-missing-bg: transparent;
+  --fp-status-missing-border: #0a0a0a;
 
-  --fp-status-conflict: #b91c1c;
-  --fp-status-conflict-bg: #fee2e2;
-  --fp-status-conflict-border: #fecaca;
+  --fp-status-conflict: #d7141a;
+  --fp-status-conflict-fg: #ffffff;
+  --fp-status-conflict-bg: #d7141a;
+  --fp-status-conflict-border: #d7141a;
 
-  --fp-status-human: #6d28d9;
-  --fp-status-human-bg: #ede9fe;
-  --fp-status-human-border: #ddd6fe;
+  --fp-status-human: #0a0a0a;
+  --fp-status-human-fg: #ffffff;
+  --fp-status-human-bg: #0a0a0a;
+  --fp-status-human-border: #0a0a0a;
 
-  --fp-status-hazard: #c2410c;
-  --fp-status-hazard-bg: #ffedd5;
-  --fp-status-hazard-border: #fed7aa;
+  --fp-status-hazard: #ff4f00;
+  --fp-status-hazard-fg: #0a0a0a;
+  --fp-status-hazard-bg: #ff4f00;
+  --fp-status-hazard-border: #0a0a0a;
 
-  --fp-status-ok: #0f766e;
-  --fp-status-ok-bg: #ccfbf1;
-  --fp-status-ok-border: #99f6e4;
+  --fp-status-ok: #0f7b3f;
+  --fp-status-ok-fg: #0f7b3f;
+  --fp-status-ok-bg: transparent;
+  --fp-status-ok-border: #0f7b3f;
 
-  --fp-status-offline: #475569;
-  --fp-status-offline-bg: #e2e8f0;
-  --fp-status-offline-border: #cbd5e1;
+  --fp-status-offline: #5c5c5c;
+  --fp-status-offline-fg: #5c5c5c;
+  --fp-status-offline-bg: transparent;
+  --fp-status-offline-border: #5c5c5c;
 
-  --fp-status-live: #0369a1;
-  --fp-status-live-bg: #e0f2fe;
-  --fp-status-live-border: #bae6fd;
+  --fp-status-live: #0050d8;
+  --fp-status-live-fg: #0050d8;
+  --fp-status-live-bg: transparent;
+  --fp-status-live-border: #0050d8;
 
-  /* Spacing scale */
+  /* Spacing — 8px baseline */
   --fp-space-1: 0.25rem;
   --fp-space-2: 0.5rem;
-  --fp-space-3: 0.75rem;
-  --fp-space-4: 1rem;
-  --fp-space-5: 1.5rem;
-  --fp-space-6: 2rem;
+  --fp-space-3: 1rem;
+  --fp-space-4: 1.5rem;
+  --fp-space-5: 2rem;
+  --fp-space-6: 3rem;
+  --fp-space-7: 4rem;
+  --fp-space-8: 6rem;
 
-  /* Radii */
-  --fp-radius-sm: 0.375rem;
-  --fp-radius-md: 0.5rem;
-  --fp-radius-lg: 0.75rem;
+  /* Radii — square by default */
+  --fp-radius-sm: 0;
+  --fp-radius-md: 0;
+  --fp-radius-lg: 0;
   --fp-radius-full: 9999px;
 
   /* Typography */
-  --fp-font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --fp-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --fp-font-sans: "Helvetica Neue", Helvetica, "Inter Tight", Arial, sans-serif;
+  --fp-font-mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Motion */
+  --fp-ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
 [data-surface="dark"] {
-  /* Neutral basement dark surfaces */
-  --fp-surface: #0f172a;
-  --fp-surface-elevated: #1e293b;
-  --fp-surface-muted: #172033;
-  --fp-ink: #f8fafc;
-  --fp-ink-muted: #94a3b8;
-  --fp-border: #334155;
+  /* Basement: black + paper */
+  --fp-surface: #0a0a0a;
+  --fp-surface-elevated: #161616;
+  --fp-surface-muted: #1f1f1f;
+  --fp-ink: #f5f4f0;
+  --fp-ink-muted: #9a9a9a;
+  --fp-border: #f5f4f0;
+  --fp-border-subtle: #2e2e2e;
 
-  --fp-accent: #f8fafc;
-  --fp-accent-fg: #0f172a;
-  --fp-danger: #ef4444;
-  --fp-danger-fg: #ffffff;
+  --fp-accent: #ff4f00;
+  --fp-accent-fg: #0a0a0a;
+  --fp-accent-text: #ff6a26;
+  --fp-danger: #ff3b30;
+  --fp-danger-fg: #0a0a0a;
 
-  --fp-status-filled: #4ade80;
-  --fp-status-filled-bg: rgba(21, 128, 61, 0.22);
-  --fp-status-filled-border: rgba(74, 222, 128, 0.35);
+  --fp-status-filled: #2fb867;
+  --fp-status-filled-fg: #0a0a0a;
+  --fp-status-filled-bg: #2fb867;
+  --fp-status-filled-border: #2fb867;
 
-  --fp-status-missing: #fbbf24;
-  --fp-status-missing-bg: rgba(180, 83, 9, 0.24);
-  --fp-status-missing-border: rgba(251, 191, 36, 0.35);
+  --fp-status-missing: #f5f4f0;
+  --fp-status-missing-fg: #f5f4f0;
+  --fp-status-missing-bg: transparent;
+  --fp-status-missing-border: #f5f4f0;
 
-  --fp-status-conflict: #f87171;
-  --fp-status-conflict-bg: rgba(185, 28, 28, 0.26);
-  --fp-status-conflict-border: rgba(248, 113, 113, 0.4);
+  --fp-status-conflict: #ff3b30;
+  --fp-status-conflict-fg: #0a0a0a;
+  --fp-status-conflict-bg: #ff3b30;
+  --fp-status-conflict-border: #ff3b30;
 
-  --fp-status-human: #c4b5fd;
-  --fp-status-human-bg: rgba(109, 40, 217, 0.26);
-  --fp-status-human-border: rgba(196, 181, 253, 0.35);
+  --fp-status-human: #f5f4f0;
+  --fp-status-human-fg: #0a0a0a;
+  --fp-status-human-bg: #f5f4f0;
+  --fp-status-human-border: #f5f4f0;
 
-  --fp-status-hazard: #fb923c;
-  --fp-status-hazard-bg: rgba(194, 65, 12, 0.28);
-  --fp-status-hazard-border: rgba(251, 146, 60, 0.4);
+  --fp-status-hazard: #ff4f00;
+  --fp-status-hazard-fg: #0a0a0a;
+  --fp-status-hazard-bg: #ff4f00;
+  --fp-status-hazard-border: #ff4f00;
 
-  --fp-status-ok: #2dd4bf;
-  --fp-status-ok-bg: rgba(15, 118, 110, 0.25);
-  --fp-status-ok-border: rgba(45, 212, 191, 0.35);
+  --fp-status-ok: #2fb867;
+  --fp-status-ok-fg: #2fb867;
+  --fp-status-ok-bg: transparent;
+  --fp-status-ok-border: #2fb867;
 
-  --fp-status-offline: #cbd5e1;
-  --fp-status-offline-bg: rgba(71, 85, 105, 0.35);
-  --fp-status-offline-border: rgba(148, 163, 184, 0.35);
+  --fp-status-offline: #9a9a9a;
+  --fp-status-offline-fg: #9a9a9a;
+  --fp-status-offline-bg: transparent;
+  --fp-status-offline-border: #9a9a9a;
 
-  --fp-status-live: #38bdf8;
-  --fp-status-live-bg: rgba(3, 105, 161, 0.28);
-  --fp-status-live-border: rgba(56, 189, 248, 0.4);
+  --fp-status-live: #4d8dff;
+  --fp-status-live-fg: #4d8dff;
+  --fp-status-live-bg: transparent;
+  --fp-status-live-border: #4d8dff;
+}
+
+/* ---------- Graphic devices (DESIGN.md §4) ---------- */
+
+/* Mono equipment label: 12px caps, loose tracking */
+.fp-label {
+  font-family: var(--fp-font-mono);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* 10px mono annotation */
+.fp-micro {
+  font-family: var(--fp-font-mono);
+  font-size: 0.625rem;
+  line-height: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* Tight Helvetica display */
+.fp-display {
+  font-family: var(--fp-font-sans);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 45° ink + orange hazard stripes */
+.fp-hazard-stripes {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--fp-accent) 0 8px,
+    #0a0a0a 8px 16px
+  );
+}
+
+/* Visible column hairlines (4-col mobile, 12-col desktop) */
+.fp-grid-bg {
+  --fp-grid-cols: 4;
+  background-image: linear-gradient(
+    to right,
+    var(--fp-border-subtle) 1px,
+    transparent 1px
+  );
+  background-size: calc(100% / var(--fp-grid-cols)) 100%;
+}
+@media (min-width: 1024px) {
+  .fp-grid-bg {
+    --fp-grid-cols: 12;
+  }
+}
+
+/* Corner crop brackets around the active item */
+.fp-crop {
+  position: relative;
+  --fp-crop-color: var(--fp-ink);
+}
+.fp-crop::before,
+.fp-crop::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+}
+.fp-crop::before {
+  top: -6px;
+  left: -6px;
+  border-top: 2px solid var(--fp-crop-color);
+  border-left: 2px solid var(--fp-crop-color);
+}
+.fp-crop::after {
+  bottom: -6px;
+  right: -6px;
+  border-bottom: 2px solid var(--fp-crop-color);
+  border-right: 2px solid var(--fp-crop-color);
+}
+.fp-crop[data-tone="alert"] {
+  --fp-crop-color: var(--fp-accent);
+}
+
+/* Live dot pulse */
+@keyframes fp-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+.fp-pulse {
+  animation: fp-pulse 1.2s steps(2, jump-none) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fp-pulse {
+    animation: none;
+  }
 }
