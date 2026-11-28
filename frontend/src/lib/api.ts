@@ -22,6 +22,15 @@ export const API_BASE =
   (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "") ??
   "http://localhost:8000";
 
+export function isLoopbackApiBase(base = API_BASE): boolean {
+  try {
+    const { hostname } = new URL(base);
+    return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1" || hostname === "[::1]";
+  } catch {
+    return /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?/i.test(base);
+  }
+}
+
 export function resolveImageUrl(filename: string, isRealReonic = false): string {
   if (filename.startsWith("http") || filename.startsWith("data:")) return filename;
   const prefix = isRealReonic ? "/reonic-images" : "/images";
@@ -59,8 +68,8 @@ function buildOfflineFallbackAudit(
   const hazards: HazardFlag[] = [];
   if (lower.includes("diazed") || lower.includes("zsk") || lower.includes("kein sls")) {
     hazards.push({
-      code: "METER_CABINET_UPGRADE",
-      rule: "VDE-AR-N 4100",
+      code: "METER_CABINET_REPLACEMENT",
+      rule: "VDE-AR-N-4100",
       risk_eur: 2500,
       reason: "Legacy meter cabinet without SLS/APZ requires VDE-AR-N 4100 upgrade.",
     });
@@ -76,9 +85,66 @@ function buildOfflineFallbackAudit(
   if (lower.includes("wp") && lower.includes("<5")) {
     hazards.push({
       code: "HEAT_PUMP_NOISE_CLEARANCE",
-      rule: "TA Laerm",
+      rule: "TA-LAERM",
       risk_eur: 1800,
       reason: "Outdoor heat pump unit under 5m to neighbor boundary risks TA Laerm breach.",
+    });
+  }
+  if (
+    lower.includes("no conduit") ||
+    lower.includes("no empty conduit") ||
+    lower.includes("kein leerrohr") ||
+    lower.includes("weisse wanne") ||
+    lower.includes("weiße wanne") ||
+    lower.includes("waterproof basement") ||
+    lower.includes("kernbohrung") ||
+    lower.includes("core drill") ||
+    lower.includes("blocked cable path") ||
+    lower.includes("no cable path")
+  ) {
+    hazards.push({
+      code: "CABLE_ROUTING_PENETRATION",
+      rule: "DIN-18015",
+      risk_eur: 1200,
+      reason: "Missing empty conduit or waterproof basement wall requires core-drilled sealed penetration.",
+    });
+  }
+  if (
+    lower.includes("no lan") ||
+    lower.includes("no ethernet") ||
+    lower.includes("no wifi") ||
+    lower.includes("no wi-fi") ||
+    lower.includes("no internet") ||
+    lower.includes("kein wlan") ||
+    lower.includes("kein lan") ||
+    lower.includes("kein internet") ||
+    lower.includes("funkloch") ||
+    lower.includes("dead zone") ||
+    lower.includes("no control box") ||
+    lower.includes("keine steuerbox") ||
+    lower.includes("steuerbox")
+  ) {
+    hazards.push({
+      code: "INTERNET_CONTROL_BOX",
+      rule: "ENWG-14A",
+      risk_eur: 450,
+      reason: "Missing basement LAN or signal blocks inverter, HEMS and § 14a EnWG control box setup.",
+    });
+  }
+  if (
+    lower.includes("balcony solar") ||
+    lower.includes("balkonkraftwerk") ||
+    lower.includes("existing pv") ||
+    lower.includes("bestands-pv") ||
+    lower.includes("bestandsanlage") ||
+    lower.includes("solar thermal") ||
+    lower.includes("solarthermie")
+  ) {
+    hazards.push({
+      code: "EXISTING_SYSTEM_CONFLICT",
+      rule: "VDE-AR-N-4105",
+      risk_eur: 900,
+      reason: "Existing PV, balcony solar or solar thermal system requires grid registration and roof check.",
     });
   }
 
@@ -95,7 +161,11 @@ function buildOfflineFallbackAudit(
     spoken_prompt = "Cover is closed. Open cabinet cover safely and retake photo.";
   }
 
-  const assigned_slot = lower.includes("hak")
+  const assigned_slot = lower.includes("wall_penetration_outside") || lower.includes("penetration_outside")
+    ? "wall_penetration_outside"
+    : lower.includes("wall_penetration") || lower.includes("kernbohrung") || lower.includes("leerrohr")
+    ? "wall_penetration_inside"
+    : lower.includes("hak")
     ? "photo_house_connection_box"
     : lower.includes("pas")
     ? "photo_equipotential_bonding"
@@ -138,7 +208,7 @@ export async function postOfflineAuditPhoto(params: {
   visualTag?: string;
 }): Promise<ApiResult<OfflineAuditEnvelope>> {
   const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
-  if (isOffline) {
+  if (isOffline && !isLoopbackApiBase(API_BASE)) {
     return {
       data: buildOfflineFallbackAudit(
         params.quality,
@@ -160,10 +230,14 @@ export async function postOfflineAuditPhoto(params: {
   if (params.visualTag) form.append("visual_tag", params.visualTag);
 
   try {
-    const data = await fetchJson<OfflineAuditEnvelope>("/api/offline/audit-photo", {
-      method: "POST",
-      body: form,
-    });
+    const data = await fetchJson<OfflineAuditEnvelope>(
+      "/api/offline/audit-photo",
+      {
+        method: "POST",
+        body: form,
+      },
+      10000
+    );
     return { data, source: "live" };
   } catch {
     return {
@@ -187,7 +261,9 @@ export async function syncQueuedPhotoToBackend(params: {
   fieldNote: string;
   visualTag?: string;
 }): Promise<boolean> {
-  if (typeof navigator !== "undefined" && !navigator.onLine) return false;
+  if (typeof navigator !== "undefined" && !navigator.onLine && !isLoopbackApiBase(API_BASE)) {
+    return false;
+  }
   const form = new FormData();
   form.append("file", params.file);
   form.append("trades_in_scope", params.trades.join(","));
@@ -196,10 +272,14 @@ export async function syncQueuedPhotoToBackend(params: {
   form.append("field_note", params.fieldNote);
   if (params.visualTag) form.append("visual_tag", params.visualTag);
   try {
-    await fetchJson<OfflineAuditEnvelope>("/api/offline/audit-photo", {
-      method: "POST",
-      body: form,
-    });
+    await fetchJson<OfflineAuditEnvelope>(
+      "/api/offline/audit-photo",
+      {
+        method: "POST",
+        body: form,
+      },
+      10000
+    );
     return true;
   } catch {
     return false;

@@ -2,7 +2,13 @@
  * TypeScript contracts mirroring contracts/schemas.py and FastAPI routes in backend/app/main.py.
  */
 
-export type TradeType = "PV" | "BATTERY" | "HEAT_PUMP" | "WALLBOX";
+export type TradeType =
+  | "PV"
+  | "BATTERY"
+  | "HEAT_PUMP"
+  | "WALLBOX"
+  | "HEMS"
+  | "GRID_REGISTRATION";
 
 export type PhotoAction =
   | "ACCEPT"
