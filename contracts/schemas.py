@@ -18,6 +18,8 @@ class TradeType(str, Enum):
     BATTERY = "BATTERY"
     HEAT_PUMP = "HEAT_PUMP"
     WALLBOX = "WALLBOX"
+    HEMS = "HEMS"
+    GRID_REGISTRATION = "GRID_REGISTRATION"
 
 
 class PhotoAction(str, Enum):

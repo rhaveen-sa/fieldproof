@@ -50,6 +50,9 @@ def _pick_slot(visual_tag: str, available_slots: list[str]) -> str:
         (("boiler", "tank", "heating", "instantaneous", "heater"), ("photo_heating_system", "heating")),
         (("heat_pump", "outdoor"), ("photo_heat_pump_location", "heat_pump")),
         (("wallbox", "garage", "charger"), ("photo_wallbox_location", "wallbox")),
+        (("wall_penetration_inside", "penetration_inside", "core_drill_inside"), ("wall_penetration_inside", "penetration_inside")),
+        (("wall_penetration_outside", "penetration_outside", "conduit", "leerrohr"), ("wall_penetration_outside", "penetration_outside", "wall_penetration")),
+        (("solar_thermal", "solarthermie"), ("solar_thermal", "solarthermie")),
     ]
     for tag_keys, slot_keys in slot_candidates:
         if any(k in tag for k in tag_keys):
@@ -199,6 +202,77 @@ def deterministic_offline_audit(payload: OfflineAuditInput) -> OfflineAuditOutpu
                     reason=" ".join(hp_reasons),
                 )
             )
+
+    # 5b. CABLE_ROUTING_PENETRATION (DIN-18015, 1200 EUR)
+    cable_triggers = (
+        "no conduit",
+        "no empty conduit",
+        "kein leerrohr",
+        "weisse wanne",
+        "weiße wanne",
+        "waterproof basement",
+        "kernbohrung",
+        "core drill",
+        "blocked cable path",
+        "no cable path",
+    )
+    if any(t in combined for t in cable_triggers):
+        hazards.append(
+            HazardFlag(
+                code="CABLE_ROUTING_PENETRATION",
+                rule="DIN-18015",
+                risk_eur=1200,
+                reason="Missing empty conduit or waterproof basement wall requires core-drilled sealed penetration.",
+            )
+        )
+        for slot in payload.available_slots:
+            if "penetration" in slot.lower():
+                require_slot(slot)
+
+    # 5c. INTERNET_CONTROL_BOX (ENWG-14A, 450 EUR)
+    internet_triggers = (
+        "no lan",
+        "no ethernet",
+        "no wifi",
+        "no wi-fi",
+        "no internet",
+        "kein wlan",
+        "kein lan",
+        "kein internet",
+        "funkloch",
+        "dead zone",
+        "no control box",
+        "keine steuerbox",
+    )
+    if any(t in combined for t in internet_triggers):
+        hazards.append(
+            HazardFlag(
+                code="INTERNET_CONTROL_BOX",
+                rule="ENWG-14A",
+                risk_eur=450,
+                reason="Missing basement LAN or signal blocks inverter, HEMS and § 14a EnWG control box setup.",
+            )
+        )
+
+    # 5d. EXISTING_SYSTEM_CONFLICT (VDE-AR-N-4105, 900 EUR)
+    existing_triggers = (
+        "balcony solar",
+        "balkonkraftwerk",
+        "existing pv",
+        "bestands-pv",
+        "bestandsanlage",
+        "solar thermal",
+        "solarthermie",
+    )
+    if any(t in combined for t in existing_triggers):
+        hazards.append(
+            HazardFlag(
+                code="EXISTING_SYSTEM_CONFLICT",
+                rule="VDE-AR-N-4105",
+                risk_eur=900,
+                reason="Existing PV, balcony solar or solar thermal system requires grid registration and roof check.",
+            )
+        )
 
     # 6. SOURCE_CONFLICT detection (homeowner speech disagrees with visual_tag)
     source_conflict = SourceConflict(has_conflict=False, detail=None)

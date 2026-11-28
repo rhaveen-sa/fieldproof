@@ -1,7 +1,7 @@
 # FieldProof AI — Handover and Shared Cowork Log
 
 **Product:** **FieldProof AI** (*Offline Site-Visit Audit Agent*)  
-**Last updated:** 2026-11-28 22:41 CET  
+**Last updated:** 2026-11-28 22:43 CET  
 **Hard deadline:** Sunday, Nov 29, 2026 at 12:00 noon CET  
 **Primary track:** Reonic: Site Visit Copilot (EUR 2,500 + EUR 10,000 Finals)  
 **Repository:** `https://github.com/rhaveen-sa/fieldproof`  
@@ -18,10 +18,11 @@
 - **PR `#5` (`feat/frontend-features`, merged `a39369e`):** Full Phase B views (`/worker`, `/planner`, `/verify/:token`, `/stage`) with 0 edits to `src/design-system/`.
 - **PR `#6` (`feat/reonic-real-pack-adapter`, merged `49ed769`):** Native real Reonic schema (`parts[].text`, 18 expanded multi-part `Image` slots, `conditionalAction`, `h360Installation`), `transcript-1..3.json` loader, `/api/visits/reonic/{1..3}`, and idempotent ClickHouse Distil Labs benchmarks (`25/25` pytest passing).
 - **PR `#7` (`feat/pwa-capacitor-reonic-ui`, merged `b4c1ff4`):** True Offline PWA (`vite-plugin-pwa`, live `sw.js` + `manifest.webmanifest` verified `HTTP/2 200`), IndexedDB basement capture queue (`offlineQueue.ts`), Capacitor iOS/Android shell (`ai.fieldproof.app`), and Real Reonic `#1/#2/#3` switcher in `PlannerView.tsx` (0 edits to `src/design-system/`).
-- **PR `#8` (`feat/local-slm-metal-and-payload-fix`):**
+- **PR `#8` (`feat/local-slm-metal-and-payload-fix`, merged `05ac40c`):**
   - `backend/app/services/local_slm.py`: Added `_serialize_slm_payload()` emitting Distil Labs' exact 4-key `photo_check` shape (`blur_ok`, `glare_ok`, `brightness_ok`, `visual_tag`), preventing `is_sealed: false` drift on live local GGUF inference, and raised `httpx.AsyncClient(timeout=8.0)` for Apple M4 Metal cold starts and 2B/4B GGUF models.
   - `distil/scripts/merge_and_quantize.py` & `distil/scripts/serve_local_slm.sh`: Reusable Apple M4 Metal merge/f16/`Q8_0` (`774.23 MiB`, 26.7s) + `llama-server` deployment scripts verified live (`engine_mode: "distil_slm"`, `2,198 tok/s` prefill / `83.2 tok/s` decode, `2,534 ms` end-to-end).
   - `distil/run-log.md`: Merged full Iter 1 (`d29d43b7` `0.5556` / 96.5% hazard recall / 99.1% precision / 100% JSON valid) error analysis + Iter 2 500-row strict top-up (`763a9155`, 2,085 train rows) + 3 parallel Iter 2 trainings (`Qwen3.5-0.8B` `e4a6aafa`, `Qwen3.5-2B` `f609dded`, `Qwen3.5-4B` `0f07dac5`).
+- **PR `#9` (`feat/reonic-trades-and-hazards`, automerge):** Added `HEMS` and `GRID_REGISTRATION` trades to `TradeType`, plus `CABLE_ROUTING_PENETRATION` (`DIN-18015`), `INTERNET_CONTROL_BOX` (`ENWG-14A`) and `EXISTING_SYSTEM_CONFLICT` (`VDE-AR-N-4105`) detectors and Tavily citations across `local_slm.py`, `gemini_pipeline.py`, `checklist_engine.py`, and `tavily_rules.py` (27/27 `pytest` passed, `evals/run_evals.py` 100% PASS).
 
 ---
 
@@ -30,8 +31,9 @@
 | Branch / PR | Owner | Scope | Status |
 | :--- | :--- | :--- | :--- |
 | `feat/local-slm-metal-and-payload-fix` (`PR #8`) | `@rhaveen-sa` | `local_slm.py` 4-key payload & 8s timeout, M4 Metal merge/serve scripts, unified `distil/run-log.md` | Merged (`05ac40c`) |
+| `feat/reonic-trades-and-hazards` (`PR #9`) | `@rhaveen-sa` | `HEMS` & `GRID_REGISTRATION` trades + `DIN-18015` / `ENWG-14A` / `VDE-AR-N-4105` detectors & Tavily citations (rebased onto `main`) | Open (`automerge`) |
 | `feat/ui-extended-trades-hazards` (`PR #10`) | `@rhaveen-sa` | Surface `HEMS` & `GRID_REGISTRATION` trades, `DIN-18015` / `ENWG-14A` / `VDE-AR-N-4105` infrastructure hazard badges & shorthand chips in `WorkerView` & `PlannerView`, loopback Airplane-Mode fix + 10s SLM timeout in `api.ts` (0 edits to `src/design-system/`) | Merged (`ed2b666`) |
-| `docs/demo-runbook-and-qa` | `@rhaveen-sa` | Sunday 12:00 noon CET live demo runbook (`docs/DEMO_RUNBOOK.md`), one-command reset (`scripts/demo_reset.sh`), E2E QA & secret/SAST hygiene verification | Open (`automerge`) |
+| `docs/demo-runbook-and-qa` (`PR #12`) | `@rhaveen-sa` | Sunday 12:00 noon CET live demo runbook (`docs/DEMO_RUNBOOK.md`), one-command reset (`scripts/demo_reset.sh`), E2E QA & secret/SAST hygiene verification | Merged (`8f5605f`) |
 | `design/ui-system` | `@simonlampertcreativellc` | `frontend/src/design-system/` and `frontend/src/routes/DesignPreview.tsx` | Active zero-conflict design lane (Issue `#1`) |
 
 ---
