@@ -272,6 +272,20 @@ def _strip_code_fences(raw: str) -> str:
     return cleaned.strip()
 
 
+def _serialize_slm_payload(payload: OfflineAuditInput) -> str:
+    """Serialize OfflineAuditInput to Distil Labs' exact 4-key photo_check training format."""
+    data = payload.model_dump(mode="json")
+    photo_check = data["photo_check"]
+    visual_tag = str(photo_check.get("visual_tag") or "").lower()
+    is_closed_cover = "closed_cover" in visual_tag or "closed cover" in visual_tag
+    is_sealed = bool(photo_check.pop("is_sealed", False))
+    if is_closed_cover and is_sealed:
+        note = str(data.get("field_note") or "")
+        if not any(tok in note.lower() for tok in ("sealed", "verplombt", "plombe")):
+            data["field_note"] = f"{note}; utility cover sealed".lstrip("; ").strip()
+    return json.dumps(data, ensure_ascii=False)
+
+
 async def run_offline_audit(
     payload: OfflineAuditInput,
     vision_mode: Literal["clip", "heuristic", "caller_supplied"] = "caller_supplied",
@@ -279,10 +293,10 @@ async def run_offline_audit(
     """Call local Distil Labs llama-server when reachable, otherwise run deterministic rule engine."""
     t0 = time.perf_counter()
     system_prompt = _load_system_prompt()
-    user_json = payload.model_dump_json()
+    user_json = _serialize_slm_payload(payload)
 
     try:
-        async with httpx.AsyncClient(timeout=4.0) as client:
+        async with httpx.AsyncClient(timeout=8.0) as client:
             resp = await client.post(
                 settings.local_slm_url,
                 json={
