@@ -57,8 +57,9 @@
 | 2026-11-28 20:42 | `SFT-4B` on `f3ed46d6` | `55fb24aa-7628-49ac-b56c-e8dc48bfb45b` | https://app.distillabs.ai/slms/55fb24aa-7628-49ac-b56c-e8dc48bfb45b | `$0.72` (refunded) | `JOB_FAILURE` (`max_launching_jobs_per_user`) |
 | 2026-11-28 20:48 | `SFT-2B` on `bac708d8` | `25d6d683-16cc-494b-973e-63ff9b38fbc3` | https://app.distillabs.ai/slms/25d6d683-16cc-494b-973e-63ff9b38fbc3 | `$0.69` (refunded) | `JOB_FAILURE` (`max_launching_jobs_per_user`) |
 | 2026-11-28 20:48 | `SFT-0.8B` on `bac708d8` | `71ce8329-7cfa-42a2-832a-1daf85518b0d` | https://app.distillabs.ai/slms/71ce8329-7cfa-42a2-832a-1daf85518b0d | `$0.28` | `JOB_FAILURE` (`max_launching_jobs_per_user` on retry) |
-| 2026-11-28 21:28 | Fresh `SFT-2B` on `bac708d8` | `fe7a2f8f-dab7-4cd0-85fc-4f95fb086bdb` | https://app.distillabs.ai/slms/fe7a2f8f-dab7-4cd0-85fc-4f95fb086bdb | `$0.69` | `JOB_RUNNING` |
-| 2026-11-28 21:28 | Fresh `SFT-4B` on `bac708d8` | `06f71fe1-e9d5-4b39-b1f1-6ecfd503ab2d` | https://app.distillabs.ai/slms/06f71fe1-e9d5-4b39-b1f1-6ecfd503ab2d | `$0.69` | `JOB_RUNNING` |
+| 2026-11-28 21:28 | Fresh `SFT-2B` on `bac708d8` | `fe7a2f8f-dab7-4cd0-85fc-4f95fb086bdb` | https://app.distillabs.ai/slms/fe7a2f8f-dab7-4cd0-85fc-4f95fb086bdb | `$0.69` | **`JOB_SUCCESS`** (`ref-free 0.6889` / `rouge 0.7750`) |
+| 2026-11-28 21:28 | Fresh `SFT-4B` on `bac708d8` | `06f71fe1-e9d5-4b39-b1f1-6ecfd503ab2d` | https://app.distillabs.ai/slms/06f71fe1-e9d5-4b39-b1f1-6ecfd503ab2d | `$0.69` | **`JOB_SUCCESS`** (`ref-free 0.8148` / `judge 0.6815`) |
+| 2026-11-28 21:29 | Parallel `SFT-2B` on `bac708d8` | `f29c00d2-6acb-4178-87b4-8f076224d586` | https://app.distillabs.ai/slms/f29c00d2-6acb-4178-87b4-8f076224d586 | `$0.69` | **`JOB_SUCCESS`** (`ref-free 0.6667` / `rouge 0.7740`) |
 
 ## Winning Completed Model (`22faf2d8` Qwen3.5-0.8B) & Local GGUF Verification
 - **Evaluation on `D1_clean` (133 test rows):**
@@ -158,3 +159,8 @@
   - Quantized to gitignored `distil/models/fieldproof-qwen3.5-4b-iter2-q4_k_m.gguf` (**`2,583.32 MiB`**, `Q4_K_M`, 5.13 BPW, built in 83.0s with subprocess-isolated merge & 2 GB sharding; intermediates deleted).
   - Hardened `distil/scripts/serve_local_slm.sh` for 16 GB Apple Silicon: keeps fast `0.8B` (`774.23 MiB`, `~2.5s`) as safe default (`SLM_TIER=0.8b`), enforces `SLM_CTX_SIZE=2048` + `SLM_PARALLEL=1` + single-instance guard, and caps opt-in `SLM_TIER=4b` strictly at `SLM_GPU_LAYERS=20` (`1,800 MiB` Metal VRAM).
   - Direct 4B smoke test (`-ngl 20`): **3/3 exact hazard/action/conflict/missing_slots & valid 6-key Pydantic JSON** (`11.2–12.5s` per audit; safe default remains `0.8B` at `~2.5s` inside backend `8.0s` timeout).
+
+## Local GGUF Smoke Verification (`127.0.0.1:8089`)
+- `distil/models/fieldproof-qwen3.5-4b-q4_k_m.gguf` (`06f71fe1`, `2.6 GB`, gitignored): Verified 5/5 valid `OfflineAuditOutput` JSON (`7,709.9 ms` to `7,915.5 ms` warm; `9,972.8 ms` mean).
+- `distil/models/fieldproof-qwen3.5-2b-q4_k_m.gguf` (`fe7a2f8f`, `1.2 GB`, gitignored): Verified 5/5 valid `OfflineAuditOutput` JSON (`2,807.4 ms` to `6,471.5 ms`; `4,003.2 ms` mean).
+- `distil/models/fieldproof-qwen3.5-0.8b-q8_0.gguf` (`22faf2d8`, `774 MB`, gitignored): Verified 5/5 valid `OfflineAuditOutput` JSON (`1,364.9 ms` to `2,694.9 ms`; `2,213.8 ms` mean).
