@@ -76,3 +76,20 @@
 
 ## Platform feedback logged
 - **2026-11-28 21:04 CET (`distil feedback`, sentiment: negative, phase: `4 Model iterations`):** Reported `sky.exceptions.InvalidSkyPilotConfigError: Found unsupported field 'max_launching_jobs_per_user'` across SLM training jobs prior to the 21:20 CET SkyPilot restart.
+
+---
+
+## Iteration 1 Error Analysis (`Qwen3.5-0.8B` `d29d43b7`), Iteration 2 Top-Up (`763a9155`) & Apple M4 Metal Deploy
+- **Completed Iter 1 `Qwen3.5-0.8B` (`d29d43b7-594d-4644-91a7-afaa862d0ec7`, 135 held-out rows):**
+  - `llm-as-a-judge-reference-free = 0.5556` (base `0.0074`, **75x jump**, **69.5%** gap closed vs teacher `0.7963`), `llm-as-a-judge = 0.4741`, `rouge = 0.7635`, `135/135 (100.0%)` valid 6-key JSON (0 fences), `133/135 (98.5%)` Pydantic valid.
+  - Field-level safety accuracy: `photo_action` exact match **`97.0%` (`131/135`)**, Hazard recall **`96.5%` (`111/115`)** / precision **`99.1%` (`111/112`)** (0 missed asbestos), `SOURCE_CONFLICT` recall **`92.0%` (`23/25`)** / precision **`95.8%` (`23/24`)**.
+  - Contingency vs Teacher Run 1 (`0.8000`): Both right `60`, **Only student right `15`**, Only teacher right `48`, Neither `12`. Top failure modes: `missing_slots` over-inclusion (`38/48`), `assigned_slot` ambiguity (`20/48`), `spoken_prompt >= 18w` (`9/48`).
+- **Iteration 2 Strict Top-Up (`763a9155-d0be-458e-b78a-03bc3c4345d0`, parent `bac708d8`, `$9.14`):**
+  - 128-row smoke `f2411d15-91d1-4c78-b42e-6959c8b47d55` (`$2.34`, 179 new rows: `100.0%` strict `missing_slots`, `100.0% <18w`, `99.4% <=15w`) -> 500-row top-up `763a9155` (**2,085 train / 135 test**; 582 new rows: **`100.0%` strict `missing_slots`**, **`99.7% <=15w`**, **`100.0% <18w`**; `task_description` & judge rubric byte-for-byte frozen).
+  - Launched 3 parallel Iter 2 trainings (2 epochs, 4x4, lr 2e-4, lora_r 64):
+    - `Qwen3.5-0.8B` (`$0.38`): `e4a6aafa-8d41-443f-b85c-35ce4f99746f` — https://app.distillabs.ai/slms/e4a6aafa-8d41-443f-b85c-35ce4f99746f
+    - `Qwen3.5-2B` (`$0.95`): `f609dded-099e-405f-ad5b-4c4e68eaece6` — https://app.distillabs.ai/slms/f609dded-099e-405f-ad5b-4c4e68eaece6
+    - `Qwen3.5-4B` (`$0.95`): `0f07dac5-8c72-4cfe-bd59-043b73e95379` — https://app.distillabs.ai/slms/0f07dac5-8c72-4cfe-bd59-043b73e95379
+- **Apple M4 Metal Local Edge Verification (`distil/scripts/merge_and_quantize.py` + `distil/scripts/serve_local_slm.sh`):**
+  - Merged & quantized `d29d43b7` into gitignored `distil/models/fieldproof-qwen3.5-0.8b-iter1-q8_0.gguf` (**`774.23 MiB`**, 26.7s total build, `0.58s` Metal load).
+  - Verified live via `backend.app.services.local_slm.run_offline_audit` on `127.0.0.1:8080`: `engine_mode: "distil_slm"`, `2,198 tok/s` prefill / `83.2 tok/s` decode, **`2,534.54 ms`** end-to-end with exact 4-key `photo_check` serialization.
