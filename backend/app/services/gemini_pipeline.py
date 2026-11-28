@@ -12,7 +12,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from backend.app.config import settings
+from backend.app.config import REPO_ROOT, settings
 from backend.app.services.checklist_engine import (
     build_empty_filled_items,
     collect_active_items,
@@ -130,9 +130,10 @@ def _call_gemini_interaction(
 def _resolve_photo_base64(photo: SiteVisitPhotoInput) -> str | None:
     if photo.image_base64:
         return photo.image_base64
-    candidate = settings.resolved_reonic_dir / "images" / photo.filename
-    if candidate.is_file():
-        return base64.b64encode(candidate.read_bytes()).decode("ascii")
+    for base in (settings.resolved_reonic_dir / "images", REPO_ROOT / "data" / "reonic-challenge" / "images"):
+        candidate = base / photo.filename
+        if candidate.is_file():
+            return base64.b64encode(candidate.read_bytes()).decode("ascii")
     return None
 
 
@@ -141,13 +142,13 @@ def _match_image_slots(tag_text: str, image_slots: list[ChecklistItem]) -> list[
     if not image_slots:
         return []
     slot_rules: list[tuple[tuple[str, ...], tuple[str, ...]]] = [
-        (("meter_cabinet", "diazed", "neozed", "zsk", "zaehlerschrank", "fuse"), ("photos_meter_cabinet", "meter_cabinet")),
-        (("house_connection", "hak", "hausanschluss"), ("photo_house_connection_box", "house_connection")),
+        (("meter_cabinet", "diazed", "neozed", "zsk", "zaehlerschrank", "fuse"), ("photos_meter_cabinet", "meter_cabinet", "meter cabinet")),
+        (("house_connection", "hak", "hausanschluss"), ("photo_house_connection_box", "house_connection", "service connection")),
         (("equipotential", "bonding", "pas", "potentialausgleich"), ("photo_equipotential_bonding", "equipotential")),
-        (("tile_closeup", "closeup", "nahaufnahme"), ("photo_roof_tile_closeup", "closeup")),
-        (("roof", "eternit", "corrugated", "fibre_cement", "fiber_cement", "frankfurt", "tile", "dach"), ("photos_roof_surfaces", "roof_surface", "roof")),
-        (("gas_boiler", "boiler", "heating", "instantaneous", "heater", "speicher", "tank"), ("photo_heating_system", "heating")),
-        (("heat_pump", "outdoor", "waermepumpe", "clearance"), ("photo_heat_pump_location", "heat_pump")),
+        (("tile_closeup", "closeup", "nahaufnahme"), ("photo_roof_tile_closeup", "closeup", "roof tile")),
+        (("roof", "eternit", "corrugated", "fibre_cement", "fiber_cement", "frankfurt", "tile", "dach"), ("photos_roof_surfaces", "roof_surface", "roof surfaces", "roof")),
+        (("gas_boiler", "boiler", "heating", "instantaneous", "heater", "speicher", "tank"), ("photo_heating_system", "heating system", "heating")),
+        (("heat_pump", "outdoor", "waermepumpe", "clearance"), ("photo_heat_pump_location", "heat_pump", "heat pump location outdoors")),
         (("wallbox", "garage", "charger"), ("photo_wallbox_location", "wallbox")),
     ]
     matched: list[str] = []
@@ -566,15 +567,62 @@ def stage2_extract_claims(
 # ---------------------------------------------------------------------------
 
 
+_OPTION_SYNONYMS: dict[str, tuple[str, ...]] = {
+    "asap": ("as soon as possible",),
+    "owner": ("owner and primary residence", "owner only"),
+    "tenant": ("not the owner",),
+    "hot water tank": ("hot water storage tank",),
+    "<5 m": ("< 5 m",),
+    ">50 m": ("detached (> 50 m)",),
+    "in 3-6 months": ("in 4-6 months",),
+    "later": ("in 6-12 months",),
+    "corrugated fibre cement": ("other",),
+}
+
+_SEMANTIC_LABEL_RULES: dict[str, tuple[str, ...]] = {
+    "roof_tile_type": ("tile type", "roof tile"),
+    "roof_build_year": ("roof build year", "roof age"),
+    "meter_cabinet_replacement_needed": ("meter cabinet replacement",),
+    "hot_water_supply": ("hot water supplied", "hot water supply"),
+    "indoor_access_width": ("narrowest", "indoor access width"),
+    "distance_to_neighbors": ("neighbouring buildings", "neighboring buildings", "distance to neighbors"),
+    "property_ownership": ("ownership",),
+    "project_timeline": ("project be carried out", "project timeline"),
+    "listed_building_status": ("building listed", "listed building", "heritage protection"),
+    "can_scaffolding_be_set_up": ("scaffolding be put up", "scaffolding be set up"),
+    "battery_location_notes": ("battery location",),
+}
+
+
+def _resolve_semantic_item_id(
+    canonical_id: str,
+    spec_by_id: dict[str, ChecklistItem],
+) -> str | None:
+    if canonical_id in spec_by_id:
+        return canonical_id
+    keywords = _SEMANTIC_LABEL_RULES.get(canonical_id, ())
+    for item_id, spec in spec_by_id.items():
+        if spec.type in {ItemType.TITLE, ItemType.DESCRIPTION, ItemType.SIGNATURE}:
+            continue
+        label_low = spec.label.lower()
+        if any(kw in label_low for kw in keywords):
+            return item_id
+    return None
+
+
 def _match_option(candidate: str, options: list[str]) -> str | None:
     if not options:
         return candidate
     if candidate in options:
         return candidate
-    low = candidate.lower()
+    low = candidate.lower().strip()
     for opt in options:
-        if opt.lower() == low:
+        if opt.lower().strip() == low:
             return opt
+    for synonym in _OPTION_SYNONYMS.get(low, ()):
+        for opt in options:
+            if opt.lower().strip() == synonym:
+                return opt
     return None
 
 
@@ -726,6 +774,9 @@ def _extract_candidate_facts(
         "battery_evidence": [],
         "asbestos_flagged": False,
         "meter_hazard_flagged": False,
+        "cable_routing_flagged": False,
+        "internet_control_box_flagged": False,
+        "existing_system_flagged": False,
     }
 
     # Usable photo facts (highest trust)
@@ -845,6 +896,56 @@ def _extract_candidate_facts(
                 signals["roof_tile_type"] = "Corrugated fibre cement"
                 signals["roof_tile_evidence"].append(vref)
 
+    all_text_lower = " ".join(
+        [voice_lower]
+        + [c.quote.lower() for c in claims]
+        + [" ".join(p.hazard_clues).lower() for p in usable_photos]
+    )
+    if any(
+        k in all_text_lower
+        for k in (
+            "no conduit",
+            "no empty conduit",
+            "kein leerrohr",
+            "weisse wanne",
+            "weiße wanne",
+            "kernbohrung",
+            "core drill",
+            "blocked cable path",
+        )
+    ):
+        signals["cable_routing_flagged"] = True
+    if any(
+        k in all_text_lower
+        for k in (
+            "no lan",
+            "no ethernet",
+            "no wifi",
+            "no wi-fi",
+            "no internet",
+            "kein wlan",
+            "kein lan",
+            "kein internet",
+            "funkloch",
+            "dead zone",
+            "keine steuerbox",
+        )
+    ):
+        signals["internet_control_box_flagged"] = True
+    if any(
+        k in all_text_lower
+        for k in (
+            "balcony solar",
+            "balkonkraftwerk",
+            "existing pv",
+            "bestands-pv",
+            "bestandsanlage",
+            "solar thermal",
+            "solarthermie",
+        )
+    ):
+        signals["existing_system_flagged"] = True
+
     return signals
 
 
@@ -904,6 +1005,42 @@ def _build_flags(
                     citations=lookup_rule_citations("TA-LAERM"),
                 )
             )
+
+    if signals.get("cable_routing_flagged"):
+        flags.append(
+            VisitFlag(
+                level="medium",
+                code="CABLE_ROUTING_PENETRATION",
+                rule="DIN-18015",
+                risk_eur=1200,
+                text="Missing empty conduit or waterproof basement wall requires core-drilled sealed wall penetration.",
+                citations=lookup_rule_citations("DIN-18015"),
+            )
+        )
+
+    if signals.get("internet_control_box_flagged"):
+        flags.append(
+            VisitFlag(
+                level="medium",
+                code="INTERNET_CONTROL_BOX",
+                rule="ENWG-14A",
+                risk_eur=450,
+                text="Missing basement LAN or signal blocks inverter, HEMS and § 14a EnWG control box communication.",
+                citations=lookup_rule_citations("ENWG-14A"),
+            )
+        )
+
+    if signals.get("existing_system_flagged"):
+        flags.append(
+            VisitFlag(
+                level="medium",
+                code="EXISTING_SYSTEM_CONFLICT",
+                rule="VDE-AR-N-4105",
+                risk_eur=900,
+                text="Existing PV, balcony solar or solar thermal system requires grid registration and roof layout check.",
+                citations=lookup_rule_citations("VDE-AR-N-4105"),
+            )
+        )
 
     if conflicts:
         summaries = [
@@ -1084,10 +1221,11 @@ def stage4_assemble_checklist(
             _items: dict[str, FilledChecklistItem] = items,
             _spec_by_id: dict[str, ChecklistItem] = spec_by_id,
         ) -> None:
-            if item_id not in _items or item_id not in _spec_by_id:
+            resolved_id = _resolve_semantic_item_id(item_id, _spec_by_id)
+            if not resolved_id or resolved_id not in _items:
                 return
-            target = _items[item_id]
-            spec = _spec_by_id[item_id]
+            target = _items[resolved_id]
+            spec = _spec_by_id[resolved_id]
             if target.human_locked or spec.type in {ItemType.TITLE, ItemType.DESCRIPTION, ItemType.SIGNATURE}:
                 return
             if val is None or val == [] or val == "":
@@ -1130,10 +1268,11 @@ def stage4_assemble_checklist(
         )
         assign_item("hot_water_supply", signals["hot_water_supply"], signals["hot_water_evidence"], 0.90)
         assign_item("indoor_access_width", signals["indoor_access_width"], signals["indoor_access_evidence"], 0.92)
-        if signals["neighbor_distance_m"] is not None and "distance_to_neighbors" in spec_by_id:
-            bucket = _distance_to_bucket(signals["neighbor_distance_m"], spec_by_id["distance_to_neighbors"].options)
+        dist_item_id = _resolve_semantic_item_id("distance_to_neighbors", spec_by_id)
+        if signals["neighbor_distance_m"] is not None and dist_item_id:
+            bucket = _distance_to_bucket(signals["neighbor_distance_m"], spec_by_id[dist_item_id].options)
             assign_item(
-                "distance_to_neighbors",
+                dist_item_id,
                 bucket,
                 signals["neighbor_distance_evidence"],
                 0.93,
@@ -1163,9 +1302,10 @@ def stage4_assemble_checklist(
 
         # Apply Stage 3 photo-vs-speech conflicts (photo fact beats homeowner guess, status="conflict")
         for conflict_item_id, info in conflicts.items():
-            if conflict_item_id in items and not items[conflict_item_id].human_locked:
-                target = items[conflict_item_id]
-                spec = spec_by_id[conflict_item_id]
+            resolved_conflict_id = _resolve_semantic_item_id(conflict_item_id, spec_by_id)
+            if resolved_conflict_id and resolved_conflict_id in items and not items[resolved_conflict_id].human_locked:
+                target = items[resolved_conflict_id]
+                spec = spec_by_id[resolved_conflict_id]
                 win_val = info["winning_value"]
                 if spec.type == ItemType.CHECKBOX:
                     target.value = [m for v in win_val if (m := _match_option(str(v), spec.options))]

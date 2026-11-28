@@ -19,6 +19,12 @@ export const DEMO_VISITS: DemoVisitMeta[] = [
   { id: "visit_05", label: "Visit 05", summary: "PV + Battery: Clean modern SLS cabinet" },
 ];
 
+export const REAL_REONIC_VISITS: Array<{ idx: number; id: string; label: string; summary: string }> = [
+  { idx: 1, id: "reonic_1", label: "Reonic #1", summary: "Real Reonic 324-seg transcript + 48-photo pack (HP + PV)" },
+  { idx: 2, id: "reonic_2", label: "Reonic #2", summary: "Real Reonic 334-seg transcript + 48-photo pack (PV + Battery + HP)" },
+  { idx: 3, id: "reonic_3", label: "Reonic #3", summary: "Real Reonic 292-seg transcript + 48-photo pack (Oil -> HP)" },
+];
+
 const NOW = "2026-11-28T12:00:00Z";
 
 function makeBaseVisit(
@@ -189,8 +195,8 @@ function makeBaseVisit(
     flags: [
       {
         level: "high",
-        code: "METER_CABINET_UPGRADE",
-        rule: "VDE-AR-N 4100",
+        code: "METER_CABINET_REPLACEMENT",
+        rule: "VDE-AR-N-4100",
         risk_eur: 2500,
         text: "Legacy Diazed cabinet without SLS/APZ requires full VDE-AR-N 4100 upgrade.",
         citations: [
@@ -217,6 +223,61 @@ function makeBaseVisit(
                   title: "BAuA TRGS 519 Asbestos Demolition & Maintenance",
                   summary: "PV mounting on asbestos-containing fibre cement roofs is prohibited without certified remediation.",
                   url: "https://www.baua.de/DE/Angebote/Regelwerk/TRGS/TRGS-519.html",
+                  source_mode: "offline_reference" as const,
+                },
+              ],
+            },
+          ]
+        : []),
+      ...(visit_id === "visit_03"
+        ? [
+            {
+              level: "medium" as const,
+              code: "CABLE_ROUTING_PENETRATION",
+              rule: "DIN-18015",
+              risk_eur: 1200,
+              text: "Missing empty conduit or waterproof basement wall requires core-drilled sealed penetration.",
+              citations: [
+                {
+                  rule_code: "DIN-18015",
+                  title: "DIN 18015 Cable Conduits and Sealed Building Wall Penetrations",
+                  summary:
+                    "Defines protected DC/AC cable routing, reserve conduits (Leerrohr) and waterproof core-drilled wall penetrations.",
+                  url: "https://www.din.de/de/mitwirken/normenausschuesse/dke",
+                  source_mode: "offline_reference" as const,
+                },
+              ],
+            },
+            {
+              level: "medium" as const,
+              code: "INTERNET_CONTROL_BOX",
+              rule: "ENWG-14A",
+              risk_eur: 450,
+              text: "Missing basement LAN or signal blocks inverter, HEMS and § 14a EnWG control box communication.",
+              citations: [
+                {
+                  rule_code: "ENWG-14A",
+                  title: "§ 14a EnWG Controllable Consumption Devices and Control Box (Steuerbox)",
+                  summary:
+                    "Heat pumps, wallboxes and home batteries above 4.2 kW require controllable grid integration (Steuerbox / HEMS) and reliable LAN/gateway signal.",
+                  url: "https://www.bundesnetzagentur.de/DE/Vportal/Energie/SteuerbareVerbrauchseinrichtungen/start.html",
+                  source_mode: "offline_reference" as const,
+                },
+              ],
+            },
+            {
+              level: "medium" as const,
+              code: "EXISTING_SYSTEM_CONFLICT",
+              rule: "VDE-AR-N-4105",
+              risk_eur: 900,
+              text: "Existing PV, balcony solar or solar thermal system requires grid registration and roof layout check.",
+              citations: [
+                {
+                  rule_code: "VDE-AR-N-4105",
+                  title: "VDE-AR-N 4105 Generators Connected to the Low-Voltage Distribution Network",
+                  summary:
+                    "Existing PV or balcony solar units must be reconciled with total feed-in limits, inverter protection and VNB grid registration.",
+                  url: "https://www.vde.com/de/fnn/arbeitsgebiete/tar/tar-erzeugung-niederspannung-vde-ar-n-4105",
                   source_mode: "offline_reference" as const,
                 },
               ],
@@ -255,11 +316,20 @@ function makeBaseVisit(
 
 export function getMockVisit(visitId: string): VisitAuditResult {
   const map: Record<string, VisitAuditResult> = {
-    visit_01: makeBaseVisit("visit_01", "Markus Weber", "Lindenstrasse 14, 86150 Augsburg", ["PV", "HEAT_PUMP"]),
+    visit_01: makeBaseVisit("visit_01", "Markus Weber", "Lindenstrasse 14, 86150 Augsburg", ["PV", "HEAT_PUMP", "HEMS"]),
     visit_02: makeBaseVisit("visit_02", "Sabine Keller", "Am Hang 8, 89075 Ulm", ["PV"]),
-    visit_03: makeBaseVisit("visit_03", "Thomas Brandt", "Bergweg 22, 80331 Muenchen", ["PV", "WALLBOX"]),
+    visit_03: makeBaseVisit("visit_03", "Thomas Brandt", "Bergweg 22, 80331 Muenchen", [
+      "PV",
+      "WALLBOX",
+      "HEMS",
+      "GRID_REGISTRATION",
+    ]),
     visit_04: makeBaseVisit("visit_04", "Elena Hoffmann", "Gartenallee 5, 70173 Stuttgart", ["HEAT_PUMP"]),
-    visit_05: makeBaseVisit("visit_05", "Jonas Richter", "Sonnenring 19, 90402 Nuernberg", ["PV", "BATTERY"]),
+    visit_05: makeBaseVisit("visit_05", "Jonas Richter", "Sonnenring 19, 90402 Nuernberg", [
+      "PV",
+      "BATTERY",
+      "GRID_REGISTRATION",
+    ]),
   };
   return structuredClone(map[visitId] ?? map.visit_01);
 }

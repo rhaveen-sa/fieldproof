@@ -1,17 +1,25 @@
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { Volume2 } from "lucide-react";
 import { CaptureButton, StatusBadge, SurfaceShell } from "@/design-system";
-import { postOfflineAuditPhoto, speakAlert } from "@/lib/api";
+import { ReonicHqExportBar } from "@/features/shared/ReonicHqExportBar";
+import { isLoopbackApiBase, postOfflineAuditPhoto, speakAlert, syncQueuedPhotoToBackend } from "@/lib/api";
 import {
   analyzePhotoQualityInBrowser,
   createSyntheticDemoPhoto,
   type CanvasQualityResult,
   type SyntheticSampleKind,
 } from "@/lib/canvasQuality";
+import {
+  dataUrlToFile,
+  enqueueCapture,
+  flushOfflineQueue,
+  listQueuedCaptures,
+  type QueuedCapture,
+} from "@/lib/offlineQueue";
+import { ALL_TRADES, getHazardMeta, TRADE_META } from "@/lib/tradeHazardMeta";
 import type { OfflineAuditEnvelope, PhotoAction, TradeType } from "@/lib/types";
 import { cn } from "@/lib/utils";
-
-const ALL_TRADES: TradeType[] = ["PV", "BATTERY", "HEAT_PUMP", "WALLBOX"];
 
 const REQUIRED_SLOTS_BY_TRADE: Record<TradeType, string[]> = {
   PV: [
@@ -24,9 +32,11 @@ const REQUIRED_SLOTS_BY_TRADE: Record<TradeType, string[]> = {
   BATTERY: ["photos_meter_cabinet"],
   HEAT_PUMP: ["photo_heating_system", "photo_heat_pump_location"],
   WALLBOX: ["photo_wallbox_location"],
+  HEMS: ["photos_meter_cabinet", "wall_penetration_inside"],
+  GRID_REGISTRATION: ["photos_meter_cabinet", "photo_house_connection_box"],
 };
 
-const SHORTHAND_CHIPS: Array<{ code: string; snippet: string }> = [
+const SHORTHAND_CHIPS: Array<{ code: string; snippet: string; ruleBadge?: string }> = [
   { code: "HAK", snippet: "HAK verplombt, Hauptanschlusskasten" },
   { code: "SLS", snippet: "kein SLS Schalter vorhanden" },
   { code: "APZ", snippet: "kein APZ Feld im Schrank" },
@@ -34,6 +44,21 @@ const SHORTHAND_CHIPS: Array<{ code: string; snippet: string }> = [
   { code: "PAS", snippet: "PAS Potentialausgleichsschiene geprueft" },
   { code: "WP", snippet: "WP Aussengeraet Abstand <5m zum Nachbarn" },
   { code: "Eternit", snippet: "Eternit Wellplatten Baujahr 1984" },
+  {
+    code: "Leerrohr",
+    ruleBadge: "DIN-18015",
+    snippet: "Weisse Wanne Keller, kein Leerrohr, Kernbohrung noetig",
+  },
+  {
+    code: "Steuerbox",
+    ruleBadge: "ENWG-14A",
+    snippet: "Kein LAN / kein WLAN im Keller fuer HEMS & § 14a Steuerbox",
+  },
+  {
+    code: "Bestands-PV",
+    ruleBadge: "VDE-AR-N-4105",
+    snippet: "Bestands-PV / Balkonkraftwerk / Solarthermie vorhanden",
+  },
 ];
 
 const DEMO_SAMPLES: Array<{ kind: SyntheticSampleKind; label: string }> = [
@@ -67,6 +92,26 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   const [speaking, setSpeaking] = useState(false);
   const [latest, setLatest] = useState<AuditLogEntry | null>(null);
   const [history, setHistory] = useState<AuditLogEntry[]>([]);
+  const [isOnline, setIsOnline] = useState<boolean>(
+    typeof navigator !== "undefined" ? navigator.onLine : true
+  );
+  const [queued, setQueued] = useState<QueuedCapture[]>([]);
+  const [syncing, setSyncing] = useState(false);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const [resolvedConflicts, setResolvedConflicts] = useState<string[]>([]);
+  const [onSiteSigned, setOnSiteSigned] = useState(false);
+
+  useEffect(() => {
+    void listQueuedCaptures().then(setQueued);
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
 
   const requiredSlots = useMemo(() => {
     const set = new Set<string>();
@@ -81,6 +126,76 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
 
   const exitReady = missingSlots.length === 0;
   const capturedCount = requiredSlots.length - missingSlots.length;
+
+  const activeConflicts = useMemo(
+    () =>
+      history.filter(
+        (h) =>
+          h.envelope.audit.source_conflict.has_conflict && !resolvedConflicts.includes(h.id)
+      ),
+    [history, resolvedConflicts]
+  );
+
+  const collectedHazards = useMemo(() => {
+    const byCode = new Map<string, OfflineAuditEnvelope["audit"]["hazards"][number]>();
+    history.forEach((h) => {
+      h.envelope.audit.hazards.forEach((haz) => byCode.set(haz.code, haz));
+    });
+    return Array.from(byCode.values());
+  }, [history]);
+
+  const buildOnSiteReonicPayload = useCallback(() => {
+    const entryBySlot = new Map<string, AuditLogEntry>();
+    history.forEach((h) => {
+      if (h.envelope.audit.photo_action === "ACCEPT" && !entryBySlot.has(h.envelope.audit.assigned_slot)) {
+        entryBySlot.set(h.envelope.audit.assigned_slot, h);
+      }
+    });
+    return {
+      format: "reonic-h360-site-visit-report-v1",
+      source: "on_site_consultant_copilot",
+      exported_at: new Date().toISOString(),
+      trades_in_scope: trades,
+      pre_departure_gate: {
+        passed: missingSlots.length === 0 && activeConflicts.length === 0 && onSiteSigned,
+        missing_items: missingSlots,
+        unresolved_conflicts: activeConflicts.length,
+        signatures_pending: onSiteSigned ? 0 : 1,
+      },
+      checklist_answers: requiredSlots.map((slot) => {
+        const entry = entryBySlot.get(slot);
+        const done = capturedSlots.includes(slot);
+        return {
+          item_id: slot,
+          type: "Image",
+          status: done ? "filled" : "missing",
+          value: entry?.filename ?? (done ? "captured_on_site.jpg" : null),
+          evidence: entry
+            ? [
+                {
+                  type: "photo",
+                  file: entry.filename,
+                  quality: {
+                    blur_score: entry.quality.blur_score,
+                    glare_ratio: entry.quality.glare_ratio,
+                    brightness_mean: entry.quality.brightness_mean,
+                  },
+                  engine_mode: entry.envelope.engine_mode,
+                },
+              ]
+            : [],
+        };
+      }),
+      field_note: fieldNote || null,
+      compliance_flags: collectedHazards,
+      total_compliance_risk_eur: collectedHazards.reduce((s, h) => s + (h.risk_eur || 0), 0),
+      customer_signature: {
+        item_id: "customer_signature",
+        status: onSiteSigned ? "filled" : "needs_human",
+        mode: onSiteSigned ? "on_site_tablet_confirmation" : "pending_human_signature",
+      },
+    };
+  }, [trades, missingSlots, activeConflicts.length, onSiteSigned, requiredSlots, capturedSlots, history, fieldNote, collectedHazards]);
 
   const toggleTrade = (trade: TradeType) => {
     setTrades((prev) => {
@@ -121,6 +236,23 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
       setLatest(entry);
       setHistory((prev) => [entry, ...prev].slice(0, 6));
 
+      if (source === "mock_fallback") {
+        await enqueueCapture({
+          filename: file.name,
+          mime_type: file.type || "image/jpeg",
+          data_url: quality.preview_data_url,
+          trades,
+          captured_slots: capturedSlots,
+          available_slots: requiredSlots,
+          field_note: effectiveNote,
+          visual_tag: visualTag,
+          assigned_slot: envelope.audit.assigned_slot,
+          photo_action: envelope.audit.photo_action,
+        });
+        setQueued(await listQueuedCaptures());
+        setSyncNotice("Saved locally to IndexedDB queue for sync when back online.");
+      }
+
       if (envelope.audit.photo_action === "ACCEPT" && envelope.audit.assigned_slot !== "unknown") {
         setCapturedSlots((prev) =>
           prev.includes(envelope.audit.assigned_slot)
@@ -130,6 +262,32 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
       }
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleSyncQueue = async () => {
+    setSyncing(true);
+    setSyncNotice(null);
+    try {
+      const result = await flushOfflineQueue(async (item) => {
+        const file = dataUrlToFile(item.data_url, item.filename, item.mime_type);
+        return syncQueuedPhotoToBackend({
+          file,
+          trades: item.trades,
+          capturedSlots: item.captured_slots,
+          availableSlots: item.available_slots,
+          fieldNote: item.field_note,
+          visualTag: item.visual_tag,
+        });
+      });
+      setQueued(await listQueuedCaptures());
+      setSyncNotice(
+        result.synced > 0
+          ? `Synced ${result.synced} queued capture(s) to FastAPI (${result.remaining} remaining).`
+          : `Backend unreachable or offline — ${result.remaining} capture(s) safely kept in local queue.`
+      );
+    } finally {
+      setSyncing(false);
     }
   };
 
@@ -184,6 +342,44 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
 
   const content = (
     <div className="space-y-10">
+      {!embedded && (
+        <ReonicHqExportBar
+          activeStep={1}
+          compact
+          missingCount={missingSlots.length}
+          conflictCount={activeConflicts.length}
+          signaturePendingCount={onSiteSigned ? 0 : 1}
+          reportFilename="fieldproof-onsite-reonic-report.json"
+          buildReportPayload={buildOnSiteReonicPayload}
+          optionalFollowUpAction={
+            <Link
+              to="/verify/demo"
+              className="fp-label border border-border px-2.5 py-1 text-ink no-underline transition-colors duration-150 hover:border-ink"
+            >
+              Customer link →
+            </Link>
+          }
+        />
+      )}
+
+      {/* Connectivity + offline sync queue */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-2">
+        <StatusBadge
+          status={isOnline ? "live" : "offline"}
+          label={isOnline ? "Online · ready to sync" : "Offline · local queue"}
+        />
+        {queued.length > 0 && (
+          <button
+            type="button"
+            disabled={syncing || (!isOnline && !isLoopbackApiBase())}
+            onClick={() => void handleSyncQueue()}
+            className="fp-label h-10 border border-ink bg-ink px-3 text-surface transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
+          >
+            {syncing ? "Syncing…" : `Sync queue · ${queued.length}`}
+          </button>
+        )}
+        {syncNotice && <p className="fp-micro w-full text-ink-muted">{syncNotice}</p>}
+      </div>
       {/* 01 — Exit gate */}
       <section aria-labelledby="fp-exit-gate">
         <SectionHeader
@@ -238,11 +434,13 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         <div className="mt-6 flex flex-wrap gap-2">
           {ALL_TRADES.map((trade) => {
             const active = trades.includes(trade);
+            const meta = TRADE_META[trade];
             return (
               <button
                 key={trade}
                 type="button"
                 aria-pressed={active}
+                title={`${trade}: ${meta.description}`}
                 onClick={() => toggleTrade(trade)}
                 className={cn(
                   "fp-label h-10 border px-3 transition-colors duration-150",
@@ -251,7 +449,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
                     : "border-border-subtle text-ink-muted hover:border-ink hover:text-ink"
                 )}
               >
-                {trade.replace("_", " ")}
+                {meta.label}
               </button>
             );
           })}
@@ -316,11 +514,19 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
             <button
               key={chip.code}
               type="button"
-              onClick={() => appendChip(chip.snippet)}
               title={chip.snippet}
-              className="fp-label h-10 border border-border-subtle px-3 text-ink transition-colors duration-150 hover:border-ink active:bg-ink active:text-surface"
+              onClick={() => appendChip(chip.snippet)}
+              className={cn(
+                "fp-label inline-flex h-10 items-center gap-2 border px-3 text-ink transition-colors duration-150 hover:border-ink active:bg-ink active:text-surface",
+                chip.ruleBadge ? "border-[var(--fp-status-hazard)]" : "border-border-subtle"
+              )}
             >
-              +{chip.code}
+              <span>+{chip.code}</span>
+              {chip.ruleBadge && (
+                <span className="rounded bg-surface-muted px-1 py-0.5 text-[10px] font-semibold text-status-hazard">
+                  {chip.ruleBadge}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -433,23 +639,29 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           {/* Hazards */}
           {latestAudit.hazards.length > 0 && (
             <div className="mt-6 space-y-3">
-              {latestAudit.hazards.map((h) => (
-                <div key={h.code} className="flex border border-border">
-                  <span aria-hidden="true" className="fp-hazard-stripes w-3 shrink-0" />
-                  <div className="min-w-0 flex-1 space-y-1 p-3">
-                    <p className="fp-label text-ink">
-                      ▲ {h.rule} — {h.code}
-                    </p>
-                    <p className="text-sm leading-snug text-ink-muted">{h.reason}</p>
+              {latestAudit.hazards.map((h) => {
+                const meta = getHazardMeta(h.code, h.rule);
+                return (
+                  <div key={h.code} className="flex border border-border">
+                    <span aria-hidden="true" className="fp-hazard-stripes w-3 shrink-0" />
+                    <div className="min-w-0 flex-1 space-y-1 p-3">
+                      <p className="fp-label text-ink">
+                        ▲ {meta.ruleBadge} — {meta.shortTitle}
+                      </p>
+                      <p className="fp-micro text-ink-muted">
+                        {meta.category} · {h.code}
+                      </p>
+                      <p className="text-sm leading-snug text-ink-muted">{h.reason}</p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end justify-between border-l border-border-subtle p-3">
+                      <span className="fp-micro text-ink-muted">Risk</span>
+                      <span className="font-mono text-sm tabular-nums text-ink">
+                        €{h.risk_eur.toLocaleString()}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex shrink-0 flex-col items-end justify-between border-l border-border-subtle p-3">
-                    <span className="fp-micro text-ink-muted">Risk</span>
-                    <span className="font-mono text-sm tabular-nums text-ink">
-                      €{h.risk_eur.toLocaleString()}
-                    </span>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
 
@@ -470,6 +682,19 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
               <p className="p-3 text-sm leading-snug text-ink">
                 {latestAudit.source_conflict.detail}
               </p>
+              <div className="flex justify-end border-t border-border-subtle p-3">
+                {!resolvedConflicts.includes(latest.id) ? (
+                  <button
+                    type="button"
+                    onClick={() => setResolvedConflicts((prev) => [...prev, latest.id])}
+                    className="fp-label h-10 border border-ink px-3 text-ink transition-colors duration-150 active:bg-ink active:text-surface"
+                  >
+                    Confirm photo fact
+                  </button>
+                ) : (
+                  <StatusBadge status="filled" label="Resolved" />
+                )}
+              </div>
             </div>
           )}
 
@@ -493,11 +718,41 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         </section>
       )}
 
-      {/* 04 — Capture queue */}
+      {/* 04 — Homeowner sign-off */}
+      <section aria-labelledby="fp-signoff">
+        <SectionHeader
+          index={4}
+          id="fp-signoff"
+          label="Homeowner sign-off"
+          aside={
+            <StatusBadge
+              status={onSiteSigned ? "filled" : "needs_human"}
+              label={onSiteSigned ? "Signed" : "Pending"}
+            />
+          }
+        />
+        <label className="mt-4 flex min-h-[48px] cursor-pointer items-center gap-3 border border-border-subtle px-3 py-2 text-sm text-ink">
+          <input
+            type="checkbox"
+            checked={onSiteSigned}
+            onChange={(e) => setOnSiteSigned(e.target.checked)}
+            className="h-5 w-5 accent-[var(--fp-accent)]"
+          />
+          <span>Homeowner verified findings and signed before departure</span>
+        </label>
+        <Link
+          to="/planner"
+          className="fp-label mt-3 inline-block text-ink underline-offset-4 hover:underline"
+        >
+          Checklist review & Reonic export →
+        </Link>
+      </section>
+
+      {/* 05 — Capture queue */}
       {history.length > 1 && (
         <section aria-labelledby="fp-queue">
           <SectionHeader
-            index={4}
+            index={5}
             id="fp-queue"
             label={`Capture queue · ${history.length}`}
             aside={<span className="fp-micro text-ink-muted">○ Offline-ready</span>}
@@ -539,8 +794,14 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
       surfaceOverride="light"
       title="Site capture"
       subtitle="Zero-signal · on-device photo QA · edge audit"
-      status={latest?.source === "live" ? "live" : "offline"}
-      statusLabel={latest?.source === "live" ? "Live" : "Offline"}
+      status={isOnline && latest?.source === "live" ? "live" : "offline"}
+      statusLabel={
+        !isOnline
+          ? `Offline · ${queued.length} queued`
+          : latest?.source === "live"
+            ? "Live"
+            : `Online · ${queued.length} queued`
+      }
     >
       {content}
     </SurfaceShell>

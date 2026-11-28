@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { StatusBadge, type StatusBadgeStatus } from "./StatusBadge";
 
-export type SurfaceMode = "worker" | "planner" | "verify" | "stage" | "design-preview";
+export type SurfaceMode = "worker" | "planner" | "verify" | "stage" | "checklist" | "design-preview";
 
 export interface SurfaceShellProps {
   mode: SurfaceMode;
@@ -22,6 +22,7 @@ const NAV_ITEMS: Array<{ mode: SurfaceMode; label: string; to: string }> = [
   { mode: "planner", label: "Planner", to: "/planner" },
   { mode: "verify", label: "Customer", to: "/verify/demo" },
   { mode: "stage", label: "Stage", to: "/stage" },
+  { mode: "checklist", label: "Checklist", to: "/checklist-preview" },
   { mode: "design-preview", label: "Design", to: "/design-preview" },
 ];
 

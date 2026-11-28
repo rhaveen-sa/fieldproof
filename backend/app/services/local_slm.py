@@ -50,6 +50,9 @@ def _pick_slot(visual_tag: str, available_slots: list[str]) -> str:
         (("boiler", "tank", "heating", "instantaneous", "heater"), ("photo_heating_system", "heating")),
         (("heat_pump", "outdoor"), ("photo_heat_pump_location", "heat_pump")),
         (("wallbox", "garage", "charger"), ("photo_wallbox_location", "wallbox")),
+        (("wall_penetration_inside", "penetration_inside", "core_drill_inside"), ("wall_penetration_inside", "penetration_inside")),
+        (("wall_penetration_outside", "penetration_outside", "conduit", "leerrohr"), ("wall_penetration_outside", "penetration_outside", "wall_penetration")),
+        (("solar_thermal", "solarthermie"), ("solar_thermal", "solarthermie")),
     ]
     for tag_keys, slot_keys in slot_candidates:
         if any(k in tag for k in tag_keys):
@@ -200,6 +203,77 @@ def deterministic_offline_audit(payload: OfflineAuditInput) -> OfflineAuditOutpu
                 )
             )
 
+    # 5b. CABLE_ROUTING_PENETRATION (DIN-18015, 1200 EUR)
+    cable_triggers = (
+        "no conduit",
+        "no empty conduit",
+        "kein leerrohr",
+        "weisse wanne",
+        "weiße wanne",
+        "waterproof basement",
+        "kernbohrung",
+        "core drill",
+        "blocked cable path",
+        "no cable path",
+    )
+    if any(t in combined for t in cable_triggers):
+        hazards.append(
+            HazardFlag(
+                code="CABLE_ROUTING_PENETRATION",
+                rule="DIN-18015",
+                risk_eur=1200,
+                reason="Missing empty conduit or waterproof basement wall requires core-drilled sealed penetration.",
+            )
+        )
+        for slot in payload.available_slots:
+            if "penetration" in slot.lower():
+                require_slot(slot)
+
+    # 5c. INTERNET_CONTROL_BOX (ENWG-14A, 450 EUR)
+    internet_triggers = (
+        "no lan",
+        "no ethernet",
+        "no wifi",
+        "no wi-fi",
+        "no internet",
+        "kein wlan",
+        "kein lan",
+        "kein internet",
+        "funkloch",
+        "dead zone",
+        "no control box",
+        "keine steuerbox",
+    )
+    if any(t in combined for t in internet_triggers):
+        hazards.append(
+            HazardFlag(
+                code="INTERNET_CONTROL_BOX",
+                rule="ENWG-14A",
+                risk_eur=450,
+                reason="Missing basement LAN or signal blocks inverter, HEMS and § 14a EnWG control box setup.",
+            )
+        )
+
+    # 5d. EXISTING_SYSTEM_CONFLICT (VDE-AR-N-4105, 900 EUR)
+    existing_triggers = (
+        "balcony solar",
+        "balkonkraftwerk",
+        "existing pv",
+        "bestands-pv",
+        "bestandsanlage",
+        "solar thermal",
+        "solarthermie",
+    )
+    if any(t in combined for t in existing_triggers):
+        hazards.append(
+            HazardFlag(
+                code="EXISTING_SYSTEM_CONFLICT",
+                rule="VDE-AR-N-4105",
+                risk_eur=900,
+                reason="Existing PV, balcony solar or solar thermal system requires grid registration and roof check.",
+            )
+        )
+
     # 6. SOURCE_CONFLICT detection (homeowner speech disagrees with visual_tag)
     source_conflict = SourceConflict(has_conflict=False, detail=None)
     if (
@@ -272,6 +346,20 @@ def _strip_code_fences(raw: str) -> str:
     return cleaned.strip()
 
 
+def _serialize_slm_payload(payload: OfflineAuditInput) -> str:
+    """Serialize OfflineAuditInput to Distil Labs' exact 4-key photo_check training format."""
+    data = payload.model_dump(mode="json")
+    photo_check = data["photo_check"]
+    visual_tag = str(photo_check.get("visual_tag") or "").lower()
+    is_closed_cover = "closed_cover" in visual_tag or "closed cover" in visual_tag
+    is_sealed = bool(photo_check.pop("is_sealed", False))
+    if is_closed_cover and is_sealed:
+        note = str(data.get("field_note") or "")
+        if not any(tok in note.lower() for tok in ("sealed", "verplombt", "plombe")):
+            data["field_note"] = f"{note}; utility cover sealed".lstrip("; ").strip()
+    return json.dumps(data, ensure_ascii=False)
+
+
 async def run_offline_audit(
     payload: OfflineAuditInput,
     vision_mode: Literal["clip", "heuristic", "caller_supplied"] = "caller_supplied",
@@ -279,10 +367,10 @@ async def run_offline_audit(
     """Call local Distil Labs llama-server when reachable, otherwise run deterministic rule engine."""
     t0 = time.perf_counter()
     system_prompt = _load_system_prompt()
-    user_json = payload.model_dump_json()
+    user_json = _serialize_slm_payload(payload)
 
     try:
-        async with httpx.AsyncClient(timeout=4.0) as client:
+        async with httpx.AsyncClient(timeout=8.0) as client:
             resp = await client.post(
                 settings.local_slm_url,
                 json={

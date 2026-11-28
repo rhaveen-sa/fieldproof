@@ -20,6 +20,7 @@ from backend.app.services.checklist_engine import (
     collect_active_items,
     compute_readiness_metrics,
     list_fillable_slot_ids,
+    load_reonic_transcript,
     load_schema_from_dir,
 )
 from backend.app.services.gemini_pipeline import (
@@ -48,6 +49,7 @@ from contracts.schemas import (
 
 logger = logging.getLogger(__name__)
 DEMO_VISITS_DIR = REPO_ROOT / "evals" / "synthetic_visits"
+REAL_REONIC_DIR = REPO_ROOT / "data" / "reonic-challenge"
 
 
 def _stringify_value(value: Any) -> str:
@@ -114,6 +116,103 @@ class VisitStore:
 
     def get_active_schema(self) -> ChecklistSchema:
         return load_schema_from_dir(settings.resolved_reonic_dir)
+
+    def get_real_reonic_schema(self) -> ChecklistSchema:
+        if not REAL_REONIC_DIR.is_dir():
+            raise KeyError("Real Reonic data pack not found under data/reonic-challenge")
+        return load_schema_from_dir(REAL_REONIC_DIR)
+
+    def get_real_reonic_pack_summary(self) -> dict[str, Any]:
+        if not REAL_REONIC_DIR.is_dir():
+            return {"available": False, "pack_dir": str(REAL_REONIC_DIR)}
+        schema = self.get_real_reonic_schema()
+        all_items = [
+            it
+            for block in schema.blocks
+            for seg in block.segments
+            for it in seg.items
+        ]
+        images_dir = REAL_REONIC_DIR / "images"
+        photo_files = (
+            sorted(
+                p.name
+                for p in images_dir.iterdir()
+                if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}
+            )
+            if images_dir.is_dir()
+            else []
+        )
+        transcripts_dir = REAL_REONIC_DIR / "transcripts"
+        transcript_entries: list[dict[str, Any]] = []
+        if transcripts_dir.is_dir():
+            for idx, tpath in enumerate(sorted(transcripts_dir.glob("transcript-*.json")), start=1):
+                meeting_name, segs, trades = load_reonic_transcript(tpath)
+                transcript_entries.append(
+                    {
+                        "index": idx,
+                        "visit_id": f"reonic_transcript_{idx}",
+                        "filename": tpath.name,
+                        "meeting_name": meeting_name,
+                        "segments_count": len(segs),
+                        "trades_in_scope": [t.value for t in trades],
+                    }
+                )
+        return {
+            "available": True,
+            "pack_dir": "data/reonic-challenge",
+            "schema_id": schema.schema_id,
+            "schema_title": schema.title,
+            "blocks_count": len(schema.blocks),
+            "segments_count": sum(len(b.segments) for b in schema.blocks),
+            "items_count": len(all_items),
+            "image_slots_count": sum(1 for it in all_items if it.type == ItemType.IMAGE),
+            "signature_slots_count": sum(1 for it in all_items if it.type == ItemType.SIGNATURE),
+            "photos_count": len(photo_files),
+            "photos": [f"/reonic-images/{name}" for name in photo_files],
+            "transcripts": transcript_entries,
+        }
+
+    def load_and_reconcile_real_reonic_visit(
+        self,
+        transcript_idx: int,
+        max_photos: int = 6,
+    ) -> VisitAuditResult:
+        if transcript_idx < 1 or transcript_idx > 20:
+            raise KeyError(f"Invalid Reonic transcript index: {transcript_idx}")
+        tpath = REAL_REONIC_DIR / "transcripts" / f"transcript-{transcript_idx}.json"
+        if not tpath.is_file():
+            raise KeyError(f"Real Reonic transcript-{transcript_idx}.json not found")
+        schema = self.get_real_reonic_schema()
+        meeting_name, segments, trades = load_reonic_transcript(tpath)
+
+        images_dir = REAL_REONIC_DIR / "images"
+        photo_inputs: list[SiteVisitPhotoInput] = []
+        if images_dir.is_dir() and max_photos > 0:
+            photo_paths = sorted(
+                p for p in images_dir.iterdir()
+                if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}
+            )[:max_photos]
+            for p in photo_paths:
+                photo_inputs.append(
+                    SiteVisitPhotoInput(
+                        filename=p.name,
+                        visual_tag=None,
+                        image_base64=None,
+                        mime_type=mimetypes.guess_type(p.name)[0] or "image/jpeg",
+                    )
+                )
+
+        request = VisitReconcileRequest(
+            visit_id=f"reonic_transcript_{transcript_idx}",
+            customer_name=meeting_name,
+            address="Reonic Hackathon Real Site Visit",
+            trades_in_scope=trades,
+            checklist_schema=schema,
+            photos=photo_inputs,
+            transcript=segments,
+            voice_notes=[],
+        )
+        return self.reconcile_and_store(request)
 
     def _demo_fixture_path(self, visit_id: str) -> Path:
         safe = _safe_visit_id(visit_id)

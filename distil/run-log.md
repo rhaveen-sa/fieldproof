@@ -5,7 +5,7 @@
 - **Primary Metric:** `llm-as-a-judge-reference-free` (judge `zai.glm-5.3-low-thinking` with strict 6-point rubric)
 - **Teacher Target (uncleaned `c00a8904` 135 rows):** `0.7963` (`0.8000` / `0.7926`, noise `0.0074`)
 - **Teacher Target (cleaned `eb4c797d` 133 rows):** `0.7406` (`0.7368` / `0.7444`, noise `0.0075`)
-- **Account balance (live):** `$348.33` after fresh `2B` (`$0.69`) plus `4B` (`$0.69`) submissions (`$349.71` before)
+- **Account balance (live, 2026-11-28 22:38 CET):** `$345.10` prior to `$5.46` `v2` 300-row top-up (`~$339.64` remaining, well above `$25` alert threshold)
 - **Phase 0 (Start):** **DONE.** Root dataset `91678795-7e63-49db-8677-1820cec01534` uploaded.
 - **Phase 1 (Define the task):** **DONE.** Frozen in `distil/dataset-uploads/v1/job_description.json`.
 - **Phase 2 (Plan the build):** **DONE.** Approved by user. Teacher/judge `zai.glm-5.3-low-thinking`, parallel students `Qwen3.5-0.8B`, `Qwen3.5-2B`, `Qwen3.5-4B`.
@@ -76,3 +76,62 @@
 
 ## Platform feedback logged
 - **2026-11-28 21:04 CET (`distil feedback`, sentiment: negative, phase: `4 Model iterations`):** Reported `sky.exceptions.InvalidSkyPilotConfigError: Found unsupported field 'max_launching_jobs_per_user'` across SLM training jobs prior to the 21:20 CET SkyPilot restart.
+
+---
+
+## Iteration 1 Error Analysis (`Qwen3.5-0.8B` `d29d43b7`), Iteration 2 Top-Up (`763a9155`) & Apple M4 Metal Deploy
+- **Completed Iter 1 `Qwen3.5-0.8B` (`d29d43b7-594d-4644-91a7-afaa862d0ec7`, 135 held-out rows):**
+  - `llm-as-a-judge-reference-free = 0.5556` (base `0.0074`, **75x jump**, **69.5%** gap closed vs teacher `0.7963`), `llm-as-a-judge = 0.4741`, `rouge = 0.7635`, `135/135 (100.0%)` valid 6-key JSON (0 fences), `133/135 (98.5%)` Pydantic valid.
+  - Field-level safety accuracy: `photo_action` exact match **`97.0%` (`131/135`)**, Hazard recall **`96.5%` (`111/115`)** / precision **`99.1%` (`111/112`)** (0 missed asbestos), `SOURCE_CONFLICT` recall **`92.0%` (`23/25`)** / precision **`95.8%` (`23/24`)**.
+  - Contingency vs Teacher Run 1 (`0.8000`): Both right `60`, **Only student right `15`**, Only teacher right `48`, Neither `12`. Top failure modes: `missing_slots` over-inclusion (`38/48`), `assigned_slot` ambiguity (`20/48`), `spoken_prompt >= 18w` (`9/48`).
+- **Iteration 2 Strict Top-Up (`763a9155-d0be-458e-b78a-03bc3c4345d0`, parent `bac708d8`, `$9.14`):**
+  - 128-row smoke `f2411d15-91d1-4c78-b42e-6959c8b47d55` (`$2.34`, 179 new rows: `100.0%` strict `missing_slots`, `100.0% <18w`, `99.4% <=15w`) -> 500-row top-up `763a9155` (**2,085 train / 135 test**; 582 new rows: **`100.0%` strict `missing_slots`**, **`99.7% <=15w`**, **`100.0% <18w`**; `task_description` & judge rubric byte-for-byte frozen).
+  - Launched 3 parallel Iter 2 trainings (2 epochs, 4x4, lr 2e-4, lora_r 64):
+    - `Qwen3.5-0.8B` (`$0.38`): `e4a6aafa-8d41-443f-b85c-35ce4f99746f` — https://app.distillabs.ai/slms/e4a6aafa-8d41-443f-b85c-35ce4f99746f
+    - `Qwen3.5-2B` (`$0.95`): `f609dded-099e-405f-ad5b-4c4e68eaece6` — https://app.distillabs.ai/slms/f609dded-099e-405f-ad5b-4c4e68eaece6
+    - `Qwen3.5-4B` (`$0.95`): `0f07dac5-8c72-4cfe-bd59-043b73e95379` — https://app.distillabs.ai/slms/0f07dac5-8c72-4cfe-bd59-043b73e95379
+- **Apple M4 Metal Local Edge Verification (`distil/scripts/merge_and_quantize.py` + `distil/scripts/serve_local_slm.sh`):**
+  - Merged & quantized `d29d43b7` into gitignored `distil/models/fieldproof-qwen3.5-0.8b-iter1-q8_0.gguf` (**`774.23 MiB`**, 26.7s total build, `0.58s` Metal load).
+  - Verified live via `backend.app.services.local_slm.run_offline_audit` on `127.0.0.1:8080`: `engine_mode: "distil_slm"`, `2,198 tok/s` prefill / `83.2 tok/s` decode, **`2,534.54 ms`** end-to-end with exact 4-key `photo_check` serialization.
+
+---
+
+## Live Status Snapshot (2026-11-28 22:38 CET), 8-Case Local GGUF Suite & `v2` Top-Up (`5b4b723f`)
+- **Active Distil Labs SLM Trainings (live `distil slm status`, zero killed/overwritten):**
+  - `Qwen3.5-2B` Iter 1 (`fe7a2f8f-dab7-4cd0-85fc-4f95fb086bdb` & `f29c00d2-6acb-4178-87b4-8f076224d586`): `JOB_RUNNING`
+  - `Qwen3.5-4B` Iter 1 (`06f71fe1-e9d5-4b39-b1f1-6ecfd503ab2d`): `JOB_RUNNING`
+  - `Qwen3.5-0.8B` Iter 2 (`e4a6aafa-8d41-443f-b85c-35ce4f99746f`): `JOB_RUNNING`
+  - `Qwen3.5-2B` Iter 2 (`f609dded-099e-405f-ad5b-4c4e68eaece6`): `JOB_RUNNING`
+  - `Qwen3.5-4B` Iter 2 (`0f07dac5-8c72-4cfe-bd59-043b73e95379`): `JOB_RUNNING`
+- **Safe Sunday 12:00 Noon CET Demo Backup GGUFs (kept locally, gitignored):**
+  - `distil/models/fieldproof-qwen3.5-0.8b-iter1-q8_0.gguf` (`774.23 MiB`, `d29d43b7` `0.5556` ref-free)
+  - `distil/models/fieldproof-qwen3.5-0.8b-q8_0.gguf` (`763.78 MiB`, `22faf2d8` `0.6090` ref-free on `D1_clean`)
+- **8-Case Local `llama-server` GGUF Verification (`127.0.0.1:8080` -> `backend/app/services/local_slm.py`):**
+  - Model served: `fieldproof-qwen3.5-0.8b-iter1-q8_0.gguf` via `./distil/scripts/serve_local_slm.sh` (Apple M4 Metal)
+  - **`engine_mode == "distil_slm"`:** `8/8 (100%)`
+  - **Strict 6-key raw JSON (zero markdown fences) & Pydantic `OfflineAuditOutput` valid:** `8/8 (100%)`
+  - **`spoken_prompt` strictly `< 18` words:** `8/8 (100%)` (10–17 words)
+  - **Latency:** min `1092.7 ms`, **median `1397.2 ms`**, mean `1621.8 ms`, max `2255.9 ms` (well under `8000 ms` timeout)
+  - Exact detections on `METER_CABINET_REPLACEMENT` (`VDE-AR-N-4100`), `ASBESTOS_SUSPICION` (`TRGS-519`), `HEAT_PUMP_CLEARANCE_OR_TANK` (`TA-LAERM`), `RETAKE_PHOTO` (blur), `OPEN_COVER_AND_RETAKE` (unsealed HAK), `SOURCE_CONFLICT` (boiler vs under-sink heater), and clean modern `ACCEPT`. Note: German `"verplombt"` sealed HAK edge case returned `OPEN_COVER_AND_RETAKE` on Iter 1 `0.8B` and is explicitly included in the `v2` top-up mutators.
+- **`v2` 300-Row Extended Trades & Hazards Top-Up (`5b4b723f-6250-41d6-95c0-b73015231786`):**
+  - Config & rubric committed in `distil/dataset-uploads/v2/{config.yaml,job_description.json}` (keeping `v1/` untouched so `validate_dataset.py` passes cleanly).
+  - Parent dataset: `763a9155-d0be-458e-b78a-03bc3c4345d0` (2,085 train / 135 test).
+  - Covers `HEMS`, `GRID_REGISTRATION`, `CABLE_ROUTING_PENETRATION` (`DIN-18015`, 1200 EUR), `INTERNET_CONTROL_BOX` (`ENWG-14A`, 450 EUR), `EXISTING_SYSTEM_CONFLICT` (`VDE-AR-N-4105`, 900 EUR), plus German `"verplombt"` sealed HAK cases.
+  - Dry-run cost: **`$5.46`** (`272,847` synthetic tokens on `zai.glm-5.3`, well under `$15` threshold) -> launched at 22:38 CET (`https://app.distillabs.ai/datasets/5b4b723f-6250-41d6-95c0-b73015231786`); remaining balance `~$339.64`.
+
+---
+
+## Iteration 2 Completed Results & Apple M4 Metal Winner (`e4a6aafa` — 2026-11-28 23:08 CET)
+| Model | Run / ID | `ref-free` (Primary) | `ref-based` | `rouge` | Gap Closed | JSON / Pydantic | Hazard Recall / Prec | `photo_action` | Conflict Recall |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Teacher (`zai.glm-5.3-low-thinking`) | 2-run mean (`017009b7`/`ad5c00ec`) | `0.7963` (`±0.0074`) | `0.6778` | `0.8106` | Target | `100%` | — | — | — |
+| Base `Qwen3.5-0.8B` | zero-shot | `0.0074` (1/135) | `0.0074` | `0.3783` | `0.0%` | — | — | — | — |
+| Base `Qwen3.5-2B` | zero-shot | `0.0370` (5/135) | `0.0222` | `0.4915` | `0.0%` | — | — | — | — |
+| Iter 1 `Qwen3.5-0.8B` | `d29d43b7` (1,503 rows) | `0.5556` (75/135) | `0.4741` | `0.7635` | `69.5%` | `100%` / `98.5%` | `96.5%` / `99.1%` | `97.0%` | `92.0%` |
+| Iter 2 `Qwen3.5-2B` | `f609dded` (2,085 rows) | `0.6889` (93/135) | `0.5926` | `0.7694` | `85.9%` | `100%` / `98.5%` | `97.4%` / `98.2%` | `97.0%` | `92.0%` |
+| **Iter 2 `Qwen3.5-0.8B` (WINNER)** | **`e4a6aafa` (2,085 rows)** | **`0.7778` (105/135, 105x)** | **`0.5926`** | **`0.7767`** | **`97.7%`** | **`100%` / `100%`** | **`100.0%` (115/115) / `98.3%`** | **`97.8%`** | **`92.0%`** |
+
+- **Live Apple M4 Metal Smoke Test (`distil/models/fieldproof-qwen3.5-0.8b-iter2-q8_0.gguf`, `774.23 MiB`, `26/26` layers on `MTL0: Apple M4`, `~875 MiB` VRAM, `1,824–1,872 tok/s` warm prefill, `71–74 tok/s` decode):** **3/3 PASS** via `backend.app.services.local_slm.run_offline_audit`:
+  - Case A (Diazed meter cabinet): `2,786.56 ms` | `ACCEPT` | `METER_CABINET_REPLACEMENT` (`VDE-AR-N-4100`, `2500` EUR) | `missing_slots=["photo_house_connection_box", "photo_equipotential_bonding"]` | 12w prompt.
+  - Case B (Blurry Eternit 1984 roof): `2,479.49 ms` | `RETAKE_PHOTO` | `ASBESTOS_SUSPICION` (`TRGS-519`, `3500` EUR) | `missing_slots=["photo_roof_tile_closeup", "roof_build_year"]` | 16w prompt.
+  - Case C (Under-sink claim vs `gas_boiler_with_tank` + 2.2m neighbor): `2,483.63 ms` | `ACCEPT` | `source_conflict=true` | `HEAT_PUMP_CLEARANCE_OR_TANK` (`TA-LAERM`, `1800` EUR) | `missing_slots=[]` | 14w prompt.

@@ -3,6 +3,7 @@ import { Lock, Upload } from "lucide-react";
 import { StatusBadge, type StatusBadgeStatus } from "@/design-system";
 import { resolveImageUrl } from "@/lib/api";
 import { evaluateShowIf } from "@/lib/mockSchema";
+import { getTradeMeta } from "@/lib/tradeHazardMeta";
 import type {
   ChecklistItem,
   ChecklistSchema,
@@ -65,6 +66,7 @@ export function ChecklistRenderer({
   onPatch,
   onUploadForSlot,
 }: ChecklistRendererProps) {
+  const isRealReonic = visit.visit_id.startsWith("reonic_");
   const valueMap: Record<string, unknown> = {};
   Object.values(visit.items).forEach((it) => {
     valueMap[it.item_id] = it.value;
@@ -163,7 +165,7 @@ export function ChecklistRenderer({
           {photoFile ? (
             <div className="flex items-center gap-2 min-w-0">
               <img
-                src={resolveImageUrl(photoFile)}
+                src={resolveImageUrl(photoFile, isRealReonic)}
                 alt={spec.label}
                 onError={(e) => {
                   e.currentTarget.style.display = "none";
@@ -216,8 +218,11 @@ export function ChecklistRenderer({
             <div className="flex items-center justify-between border-b border-border pb-2">
               <h3 className="text-sm font-semibold text-ink">{block.title}</h3>
               {block.trade && (
-                <span className="rounded bg-surface-muted px-2 py-0.5 font-mono text-[11px] text-ink-muted">
-                  {block.trade}
+                <span
+                  title={`${block.trade}: ${getTradeMeta(block.trade).description}`}
+                  className="rounded bg-surface-muted px-2 py-0.5 font-mono text-[11px] text-ink-muted"
+                >
+                  {getTradeMeta(block.trade).label}
                 </span>
               )}
             </div>

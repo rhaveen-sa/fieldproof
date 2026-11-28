@@ -35,3 +35,22 @@ npm run build
 ```
 
 All feature screens live under `src/features/` and are owned by the engineering track, so PRs on `design/ui-system` stay conflict-free.
+
+## 4. Offline PWA & Native Mobile Packaging (Capacitor — TestFlight / Play Store)
+
+FieldProof AI ships as an installable **Offline PWA** (`vite-plugin-pwa` Workbox precache + IndexedDB capture queue in `src/lib/offlineQueue.ts`) so `/worker` runs in Airplane Mode and syncs queued basement captures once back online.
+
+Package the exact same `dist/` bundle for **iOS App Store (TestFlight)** or **Google Play** in 3 steps (`capacitor.config.ts`, App ID `ai.fieldproof.app`):
+
+```bash
+# 1. Build production bundle (incl. Workbox offline assets)
+cd frontend && npm run build
+
+# 2. Add native platform once (run @capacitor/ios and/or @capacitor/android)
+npm install @capacitor/ios @capacitor/android && npx cap add ios && npx cap add android
+
+# 3. Sync web bundle into native shells & open Xcode / Android Studio to archive & upload
+npm run cap:sync
+npm run cap:ios      # Xcode -> Product -> Archive -> Distribute to TestFlight
+npm run cap:android  # Android Studio -> Build -> Generate Signed App Bundle (.aab)
+```

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   AlertTriangle,
@@ -12,16 +12,20 @@ import {
   Upload,
 } from "lucide-react";
 import { CaptureButton, EvidenceCard, StatusBadge, SurfaceShell } from "@/design-system";
+import { ReonicHqExportBar } from "@/features/shared/ReonicHqExportBar";
 import {
   createCustomerLink,
+  fetchRealReonicSchema,
   fetchSchema,
   loadDemoVisit,
+  loadRealReonicVisit,
   patchVisitItem,
   resolveImageUrl,
   uploadVisitPhoto,
 } from "@/lib/api";
-import { DEMO_VISITS } from "@/lib/mockData";
+import { DEMO_VISITS, REAL_REONIC_VISITS } from "@/lib/mockData";
 import { MOCK_SCHEMA } from "@/lib/mockSchema";
+import { getHazardMeta, getTradeMeta } from "@/lib/tradeHazardMeta";
 import type {
   ChecklistSchema,
   CustomerCheckLinkResponse,
@@ -53,26 +57,33 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    void fetchSchema().then((res) => setSchema(res.data));
-  }, []);
-
-  useEffect(() => {
     let active = true;
     setLoading(true);
     setCustomerLink(null);
-    void loadDemoVisit(visitId).then((res) => {
+    const isReonic = visitId.startsWith("reonic_");
+    const run = async () => {
+      const [schemaRes, visitRes] = isReonic
+        ? await Promise.all([
+            fetchRealReonicSchema(),
+            loadRealReonicVisit(Number(visitId.replace("reonic_", "")) || 1),
+          ])
+        : await Promise.all([fetchSchema(), loadDemoVisit(visitId)]);
       if (!active) return;
-      setVisit(res.data);
-      setSource(res.source);
-      const firstConflict = Object.values(res.data.items).find((i) => i.status === "conflict");
-      const firstIssue = Object.values(res.data.items).find((i) => i.status !== "filled");
+      setSchema(schemaRes.data);
+      setVisit(visitRes.data);
+      setSource(visitRes.source);
+      const firstConflict = Object.values(visitRes.data.items).find((i) => i.status === "conflict");
+      const firstIssue = Object.values(visitRes.data.items).find((i) => i.status !== "filled");
       setSelectedItemId(firstConflict?.item_id ?? firstIssue?.item_id ?? null);
       setLoading(false);
-    });
+    };
+    void run();
     return () => {
       active = false;
     };
   }, [visitId]);
+
+  const isRealReonic = Boolean(visit?.visit_id.startsWith("reonic_"));
 
   const attentionItems = useMemo(() => {
     if (!visit) return [];
@@ -94,6 +105,58 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
     () => (visit?.flags ?? []).reduce((sum, f) => sum + (f.risk_eur || 0), 0),
     [visit]
   );
+
+  const signaturePendingCount = useMemo(() => {
+    if (!visit) return 0;
+    const pendingSigs = Object.values(visit.items).filter(
+      (i) => i.type === "Signature" && i.status !== "filled"
+    ).length;
+    return pendingSigs > 0 ? pendingSigs : visit.needs_human_count;
+  }, [visit]);
+
+  const buildReonicHqPayload = useCallback(() => {
+    if (!visit) return {};
+    const answers = Object.values(visit.items)
+      .filter((i) => i.type !== "Title" && i.type !== "Description")
+      .map((i) => ({
+        item_id: i.item_id,
+        block_id: i.block_id,
+        segment_id: i.segment_id,
+        label: i.label,
+        type: i.type,
+        value: i.value,
+        status: i.status,
+        confidence: i.confidence ?? null,
+        human_locked: i.human_locked,
+        note: i.note ?? null,
+        evidence: i.evidence,
+      }));
+    return {
+      format: "reonic-h360-site-visit-report-v1",
+      destination: "reonic_hq_planning",
+      exported_at: new Date().toISOString(),
+      visit_id: visit.visit_id,
+      schema_id: visit.schema_id,
+      customer_name: visit.customer_name,
+      address: visit.address,
+      trades_in_scope: visit.trades_in_scope,
+      readiness_score: visit.readiness_score,
+      pipeline_mode: visit.pipeline_mode,
+      pre_departure_gate: {
+        passed:
+          visit.missing_count === 0 &&
+          visit.conflict_count === 0 &&
+          signaturePendingCount === 0,
+        missing_items: visit.missing_count,
+        unresolved_conflicts: visit.conflict_count,
+        signatures_pending: signaturePendingCount,
+      },
+      checklist_answers: answers,
+      compliance_flags: visit.flags,
+      total_compliance_risk_eur: totalRiskEur,
+      photo_analyses_count: visit.photo_analyses.length,
+    };
+  }, [visit, signaturePendingCount, totalRiskEur]);
 
   const handlePatch = async (itemId: string, patch: ItemPatchRequest) => {
     if (!visit) return;
@@ -208,6 +271,22 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
                   {d.label}
                 </button>
               ))}
+              <span className="mx-1 h-4 w-px bg-border" aria-hidden="true" />
+              {REAL_REONIC_VISITS.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  title={r.summary}
+                  onClick={() => setVisitId(r.id)}
+                  className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                    visitId === r.id
+                      ? "border-status-live bg-status-live text-white"
+                      : "border-border bg-surface text-status-live hover:bg-surface-muted"
+                  }`}
+                >
+                  {r.label}
+                </button>
+              ))}
             </div>
           )}
         </div>
@@ -221,15 +300,31 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
             {totalRiskEur > 0 && (
               <StatusBadge status="hazard" label={`EUR ${totalRiskEur.toLocaleString()} Risk`} />
             )}
-            <CaptureButton
-              label="Generate Customer Check Link"
-              variant="primary"
-              onClick={() => void handleGenerateLink()}
-              className="min-h-[34px] px-3 py-1 text-xs"
-            />
           </div>
         )}
       </div>
+
+      {/* Pre-Departure Gate -> Send Complete Report to Reonic HQ */}
+      {tab === "cockpit" && visit && (
+        <ReonicHqExportBar
+          activeStep={2}
+          missingCount={visit.missing_count}
+          conflictCount={visit.conflict_count}
+          signaturePendingCount={signaturePendingCount}
+          reportFilename={`reonic-hq-${visit.visit_id}.json`}
+          buildReportPayload={buildReonicHqPayload}
+          optionalFollowUpAction={
+            <button
+              type="button"
+              onClick={() => void handleGenerateLink()}
+              className="inline-flex items-center gap-1.5 rounded-fp border border-border bg-surface-elevated px-2.5 py-1 text-xs font-medium text-ink hover:bg-surface-muted"
+            >
+              <Link2 className="h-3.5 w-3.5 text-status-live" />
+              <span>Generate Optional Customer Check Link</span>
+            </button>
+          }
+        />
+      )}
 
       {/* Customer Link Banner */}
       {tab === "cockpit" && customerLink && (
@@ -280,14 +375,22 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
                 <h2 className="text-sm font-semibold text-ink">{visit.customer_name}</h2>
                 <p className="text-xs text-ink-muted">{visit.address}</p>
                 <div className="mt-1.5 flex flex-wrap gap-1">
-                  {visit.trades_in_scope.map((t) => (
-                    <span
-                      key={t}
-                      className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] font-medium text-ink"
-                    >
-                      {t}
-                    </span>
-                  ))}
+                  {visit.trades_in_scope.map((t) => {
+                    const meta = getTradeMeta(t);
+                    return (
+                      <span
+                        key={t}
+                        title={`${t}: ${meta.description}`}
+                        className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium ${
+                          meta.accent
+                            ? "border-accent/40 bg-accent/10 text-ink"
+                            : "border-transparent bg-surface-muted text-ink"
+                        }`}
+                      >
+                        {meta.label}
+                      </span>
+                    );
+                  })}
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-1.5 text-center font-mono text-[11px]">
@@ -400,7 +503,7 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
                       title={`Photo Shows${photoEv?.file ? ` (${photoEv.file})` : ""}`}
                       detail={photoEv?.detail ?? conflict.conflict_photo_fact ?? "Visual observation"}
                       confidence={conflict.confidence ?? undefined}
-                      thumbnailUrl={photoEv?.file ? resolveImageUrl(photoEv.file) : undefined}
+                      thumbnailUrl={photoEv?.file ? resolveImageUrl(photoEv.file, isRealReonic) : undefined}
                     />
                   </div>
 
@@ -452,29 +555,69 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
               </div>
 
               {visit.flags.length === 0 ? (
-                <p className="text-xs text-ink-muted">No VDE / TRGS / TA Laerm hazards flagged.</p>
+                <p className="text-xs text-ink-muted">
+                  No VDE / TRGS / TA Laerm / DIN-18015 / EnWG §14a hazards flagged.
+                </p>
               ) : (
                 <div className="space-y-3">
-                  {visit.flags.map((flag) => (
-                    <div key={flag.code} className="space-y-2 rounded-fp border border-border bg-surface p-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-ink">
-                          {flag.rule} — {flag.code}
+                  <div className="flex flex-wrap gap-1.5">
+                    {visit.flags.map((flag) => {
+                      const meta = getHazardMeta(flag.code, flag.rule);
+                      return (
+                        <span
+                          key={`chip-${flag.code}`}
+                          title={`${meta.shortTitle} (${flag.code})`}
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                            meta.isInfrastructure
+                              ? "border-status-hazard/50 bg-surface text-status-hazard"
+                              : "border-border bg-surface-muted text-ink"
+                          }`}
+                        >
+                          <span>{meta.ruleBadge}</span>
+                          <span className="font-sans font-normal text-ink-muted">
+                            {meta.category}
+                          </span>
                         </span>
-                        <StatusBadge status="hazard" label={`EUR ${flag.risk_eur.toLocaleString()}`} />
+                      );
+                    })}
+                  </div>
+                  {visit.flags.map((flag) => {
+                    const meta = getHazardMeta(flag.code, flag.rule);
+                    return (
+                      <div
+                        key={flag.code}
+                        className="space-y-2 rounded-fp border border-border bg-surface p-3"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="rounded border border-status-hazard/40 bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-status-hazard">
+                                {meta.ruleBadge}
+                              </span>
+                              <span className="rounded bg-surface-muted px-1.5 py-0.5 text-[10px] font-medium text-ink-muted">
+                                {meta.category}
+                              </span>
+                            </div>
+                            <div className="text-xs font-semibold text-ink">
+                              {meta.shortTitle}
+                            </div>
+                            <div className="font-mono text-[10px] text-ink-muted">{flag.code}</div>
+                          </div>
+                          <StatusBadge status="hazard" label={`EUR ${flag.risk_eur.toLocaleString()}`} />
+                        </div>
+                        <p className="text-xs text-ink-muted">{flag.text}</p>
+                        {flag.citations.map((cit, i) => (
+                          <EvidenceCard
+                            key={`${flag.code}-${i}`}
+                            sourceType="rule"
+                            title={`${cit.rule_code} (${cit.source_mode === "tavily_live" ? "Tavily Live" : "Offline Ref"})`}
+                            detail={cit.summary}
+                            citationUrl={cit.url ?? undefined}
+                          />
+                        ))}
                       </div>
-                      <p className="text-xs text-ink-muted">{flag.text}</p>
-                      {flag.citations.map((cit, i) => (
-                        <EvidenceCard
-                          key={`${flag.code}-${i}`}
-                          sourceType="rule"
-                          title={`${cit.rule_code} (${cit.source_mode === "tavily_live" ? "Tavily Live" : "Offline Ref"})`}
-                          detail={cit.summary}
-                          citationUrl={cit.url ?? undefined}
-                        />
-                      ))}
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>
@@ -499,7 +642,7 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
                         title={ev.file ?? (ev.segment ? `Transcript Seg #${ev.segment}` : ev.type)}
                         detail={ev.quote ?? ev.detail ?? "Recorded evidence"}
                         confidence={selectedItem.confidence ?? undefined}
-                        thumbnailUrl={ev.file ? resolveImageUrl(ev.file) : undefined}
+                        thumbnailUrl={ev.file ? resolveImageUrl(ev.file, isRealReonic) : undefined}
                       />
                     ))}
                   </div>
@@ -517,8 +660,8 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
   return (
     <SurfaceShell
       mode="planner"
-      title="Office Planner Cockpit"
-      subtitle="Reconcile basement photos against homeowner statements, verify VDE/TRGS compliance, and ship Customer Check Links."
+      title="Checklist Review & Send to Reonic HQ"
+      subtitle="Verify auto-filled Reonic checklist answers with per-item photo/transcript evidence, clear pre-departure blockers, and export directly to Reonic HQ."
       status={source === "live" ? "live" : "offline"}
       statusLabel={source === "live" ? `${visit?.pipeline_mode ?? "API Live"}` : "Offline Demo Mode"}
     >
