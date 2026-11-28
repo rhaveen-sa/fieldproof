@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -18,7 +19,7 @@ from backend.app.services.checklist_engine import (
     load_schema_from_dir,
 )
 from backend.app.services.clickhouse_store import ClickHouseEvalStore
-from backend.app.services.local_slm import deterministic_offline_audit
+from backend.app.services.local_slm import _serialize_slm_payload, deterministic_offline_audit
 from backend.app.services.vision_tagger import analyze_image_quality, inspect_photo_bytes
 from backend.app.services.visit_store import VisitStore
 from contracts.schemas import (
@@ -394,6 +395,42 @@ def test_local_slm_source_conflict_and_closed_cover_sealed_vs_unsealed() -> None
     assert blur_out.photo_action == PhotoAction.RETAKE_PHOTO
 
 
+def test_local_slm_payload_serialization_matches_4_key_distil_contract() -> None:
+    open_payload = OfflineAuditInput(
+        trades_in_scope=[TradeType.PV],
+        available_slots=ALL_TEST_SLOTS,
+        photo_check=PhotoCheckInput(
+            blur_ok=True,
+            glare_ok=True,
+            brightness_ok=True,
+            visual_tag="meter_cabinet_old_diazed_wood_backing",
+            is_sealed=False,
+        ),
+        field_note="ZSK alt, Diazed, kein SLS",
+    )
+    open_serialized = json.loads(_serialize_slm_payload(open_payload))
+    assert set(open_serialized["photo_check"].keys()) == {
+        "blur_ok",
+        "glare_ok",
+        "brightness_ok",
+        "visual_tag",
+    }
+    assert open_serialized["field_note"] == "ZSK alt, Diazed, kein SLS"
+
+    sealed_payload = OfflineAuditInput(
+        trades_in_scope=[TradeType.PV],
+        available_slots=ALL_TEST_SLOTS,
+        photo_check=PhotoCheckInput(
+            visual_tag="house_connection_box_closed_cover",
+            is_sealed=True,
+        ),
+        field_note="HAK cover closed",
+    )
+    sealed_serialized = json.loads(_serialize_slm_payload(sealed_payload))
+    assert "is_sealed" not in sealed_serialized["photo_check"]
+    assert "utility cover sealed" in sealed_serialized["field_note"].lower()
+
+
 # ---------------------------------------------------------------------------
 # 4. FastAPI Endpoints & Isolated Embedded ClickHouse Tests
 # ---------------------------------------------------------------------------
@@ -421,6 +458,7 @@ def isolated_api(
 
     monkeypatch.setattr(settings, "chdb_data_dir", str(chdb_dir))
     monkeypatch.setattr(settings, "reonic_data_dir", str(SAMPLE_DATA_DIR))
+    monkeypatch.setattr(settings, "local_slm_url", "http://127.0.0.1:1/offline-test-disabled")
     monkeypatch.setattr(settings, "gemini_api_key", "")
     monkeypatch.setattr(settings, "tavily_api_key", "")
     monkeypatch.setattr(settings, "gradium_api_key", "")
@@ -723,10 +761,13 @@ async def test_eval_runner_passes_all_five_visits_in_isolated_chdb(isolated_api)
     assert all(s.conflict_recall == 1.0 for s in summaries)
 
     summary = store.get_eval_summary()
-    assert len(summary["recent_runs"]) == 8
+    assert len(summary["recent_runs"]) == 11
     by_model = {row["model_name"]: row for row in summary["by_model"]}
     assert "Qwen3.5-0.8B (Base Zero-Shot)" in by_model
-    assert "Qwen3.5-0.8B (Distil SFT d29d43b7)" in by_model
+    assert "Qwen3.5-2B (Base Zero-Shot)" in by_model
+    assert "Qwen3.5-0.8B (Iter 1 SFT d29d43b7)" in by_model
+    assert "Qwen3.5-2B (Iter 2 SFT f609dded)" in by_model
+    assert "Qwen3.5-0.8B (Iter 2 WINNER e4a6aafa)" in by_model
     assert "zai.glm-5.3-low-thinking (Distil Teacher)" in by_model
 
 
@@ -735,7 +776,7 @@ def test_record_distil_benchmarks_idempotent_and_exposed_in_summary(isolated_api
     from evals.run_evals import record_distil_benchmarks
 
     first = record_distil_benchmarks(store=store)
-    assert len(first) == 3
+    assert len(first) == 6
 
     # Calling a second time must be idempotent (0 duplicate rows inserted)
     second = record_distil_benchmarks(store=store)
@@ -746,22 +787,45 @@ def test_record_distil_benchmarks_idempotent_and_exposed_in_summary(isolated_api
     data = resp.json()
     by_model = {row["model_name"]: row for row in data["by_model"]}
 
-    base_row = by_model["Qwen3.5-0.8B (Base Zero-Shot)"]
-    assert base_row["model_variant"] == "base"
-    assert base_row["runs"] == 1
-    assert base_row["avg_slot_accuracy"] == pytest.approx(0.007, abs=0.001)
+    base_08b = by_model["Qwen3.5-0.8B (Base Zero-Shot)"]
+    assert base_08b["model_variant"] == "base"
+    assert base_08b["runs"] == 1
+    assert base_08b["avg_slot_accuracy"] == pytest.approx(0.007, abs=0.001)
 
-    tuned_row = by_model["Qwen3.5-0.8B (Distil SFT d29d43b7)"]
-    assert tuned_row["model_variant"] == "distilled"
-    assert tuned_row["runs"] == 1
-    assert tuned_row["avg_slot_accuracy"] == pytest.approx(0.556, abs=0.001)
-    assert tuned_row["avg_hazard_recall"] == pytest.approx(0.965, abs=0.001)
-    assert tuned_row["avg_conflict_recall"] == pytest.approx(0.92, abs=0.001)
-    assert tuned_row["avg_json_valid_rate"] == pytest.approx(1.0, abs=0.001)
+    base_2b = by_model["Qwen3.5-2B (Base Zero-Shot)"]
+    assert base_2b["model_variant"] == "base"
+    assert base_2b["runs"] == 1
+    assert base_2b["avg_slot_accuracy"] == pytest.approx(0.037, abs=0.001)
+
+    iter1_08b = by_model["Qwen3.5-0.8B (Iter 1 SFT d29d43b7)"]
+    assert iter1_08b["model_variant"] == "distilled"
+    assert iter1_08b["runs"] == 1
+    assert iter1_08b["avg_slot_accuracy"] == pytest.approx(0.556, abs=0.001)
+    assert iter1_08b["avg_hazard_recall"] == pytest.approx(0.965, abs=0.001)
+    assert iter1_08b["avg_conflict_recall"] == pytest.approx(0.92, abs=0.001)
+    assert iter1_08b["avg_json_valid_rate"] == pytest.approx(1.0, abs=0.001)
+
+    iter2_2b = by_model["Qwen3.5-2B (Iter 2 SFT f609dded)"]
+    assert iter2_2b["model_variant"] == "distilled"
+    assert iter2_2b["runs"] == 1
+    assert iter2_2b["avg_slot_accuracy"] == pytest.approx(0.689, abs=0.001)
+    assert iter2_2b["avg_hazard_recall"] == pytest.approx(0.974, abs=0.001)
+    assert iter2_2b["avg_conflict_recall"] == pytest.approx(0.92, abs=0.001)
+    assert iter2_2b["avg_json_valid_rate"] == pytest.approx(1.0, abs=0.001)
+
+    winner_08b = by_model["Qwen3.5-0.8B (Iter 2 WINNER e4a6aafa)"]
+    assert winner_08b["model_variant"] == "distilled"
+    assert winner_08b["runs"] == 1
+    assert winner_08b["avg_slot_accuracy"] == pytest.approx(0.778, abs=0.001)
+    assert winner_08b["avg_hazard_recall"] == pytest.approx(1.0, abs=0.001)
+    assert winner_08b["avg_conflict_recall"] == pytest.approx(0.92, abs=0.001)
+    assert winner_08b["avg_json_valid_rate"] == pytest.approx(1.0, abs=0.001)
 
     teacher_row = by_model["zai.glm-5.3-low-thinking (Distil Teacher)"]
     assert teacher_row["runs"] == 1
     assert teacher_row["avg_slot_accuracy"] == pytest.approx(0.796, abs=0.001)
+    assert teacher_row["avg_hazard_recall"] == pytest.approx(0.996, abs=0.001)
+    assert teacher_row["avg_conflict_recall"] == pytest.approx(1.0, abs=0.001)
     assert teacher_row["avg_json_valid_rate"] == pytest.approx(1.0, abs=0.001)
 
 

@@ -118,3 +118,20 @@
   - Parent dataset: `763a9155-d0be-458e-b78a-03bc3c4345d0` (2,085 train / 135 test).
   - Covers `HEMS`, `GRID_REGISTRATION`, `CABLE_ROUTING_PENETRATION` (`DIN-18015`, 1200 EUR), `INTERNET_CONTROL_BOX` (`ENWG-14A`, 450 EUR), `EXISTING_SYSTEM_CONFLICT` (`VDE-AR-N-4105`, 900 EUR), plus German `"verplombt"` sealed HAK cases.
   - Dry-run cost: **`$5.46`** (`272,847` synthetic tokens on `zai.glm-5.3`, well under `$15` threshold) -> launched at 22:38 CET (`https://app.distillabs.ai/datasets/5b4b723f-6250-41d6-95c0-b73015231786`); remaining balance `~$339.64`.
+
+---
+
+## Iteration 2 Completed Results & Apple M4 Metal Winner (`e4a6aafa` — 2026-11-28 23:08 CET)
+| Model | Run / ID | `ref-free` (Primary) | `ref-based` | `rouge` | Gap Closed | JSON / Pydantic | Hazard Recall / Prec | `photo_action` | Conflict Recall |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Teacher (`zai.glm-5.3-low-thinking`) | 2-run mean (`017009b7`/`ad5c00ec`) | `0.7963` (`±0.0074`) | `0.6778` | `0.8106` | Target | `100%` | — | — | — |
+| Base `Qwen3.5-0.8B` | zero-shot | `0.0074` (1/135) | `0.0074` | `0.3783` | `0.0%` | — | — | — | — |
+| Base `Qwen3.5-2B` | zero-shot | `0.0370` (5/135) | `0.0222` | `0.4915` | `0.0%` | — | — | — | — |
+| Iter 1 `Qwen3.5-0.8B` | `d29d43b7` (1,503 rows) | `0.5556` (75/135) | `0.4741` | `0.7635` | `69.5%` | `100%` / `98.5%` | `96.5%` / `99.1%` | `97.0%` | `92.0%` |
+| Iter 2 `Qwen3.5-2B` | `f609dded` (2,085 rows) | `0.6889` (93/135) | `0.5926` | `0.7694` | `85.9%` | `100%` / `98.5%` | `97.4%` / `98.2%` | `97.0%` | `92.0%` |
+| **Iter 2 `Qwen3.5-0.8B` (WINNER)** | **`e4a6aafa` (2,085 rows)** | **`0.7778` (105/135, 105x)** | **`0.5926`** | **`0.7767`** | **`97.7%`** | **`100%` / `100%`** | **`100.0%` (115/115) / `98.3%`** | **`97.8%`** | **`92.0%`** |
+
+- **Live Apple M4 Metal Smoke Test (`distil/models/fieldproof-qwen3.5-0.8b-iter2-q8_0.gguf`, `774.23 MiB`, `26/26` layers on `MTL0: Apple M4`, `~875 MiB` VRAM, `1,824–1,872 tok/s` warm prefill, `71–74 tok/s` decode):** **3/3 PASS** via `backend.app.services.local_slm.run_offline_audit`:
+  - Case A (Diazed meter cabinet): `2,786.56 ms` | `ACCEPT` | `METER_CABINET_REPLACEMENT` (`VDE-AR-N-4100`, `2500` EUR) | `missing_slots=["photo_house_connection_box", "photo_equipotential_bonding"]` | 12w prompt.
+  - Case B (Blurry Eternit 1984 roof): `2,479.49 ms` | `RETAKE_PHOTO` | `ASBESTOS_SUSPICION` (`TRGS-519`, `3500` EUR) | `missing_slots=["photo_roof_tile_closeup", "roof_build_year"]` | 16w prompt.
+  - Case C (Under-sink claim vs `gas_boiler_with_tank` + 2.2m neighbor): `2,483.63 ms` | `ACCEPT` | `source_conflict=true` | `HEAT_PUMP_CLEARANCE_OR_TANK` (`TA-LAERM`, `1800` EUR) | `missing_slots=[]` | 14w prompt.
