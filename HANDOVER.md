@@ -1,7 +1,7 @@
 # FieldProof AI — Handover and Shared Cowork Log
 
 **Product:** **FieldProof AI** (*Offline Site-Visit Audit Agent*)  
-**Last updated:** 2026-11-28 23:20 CET  
+**Last updated:** 2026-11-28 23:45 CET  
 **Hard deadline:** Sunday, Nov 29, 2026 at 12:00 noon CET  
 **Primary track:** Reonic: Site Visit Copilot (EUR 2,500 + EUR 10,000 Finals)  
 **Repository:** `https://github.com/rhaveen-sa/fieldproof`  
@@ -46,6 +46,7 @@
 | `feat/onsite-consultant-reonic-hq-gate` (`PR #14`) | `@rhaveen-sa` | On-Site Consultant Checklist Copilot `/` landing, Pre-Departure Gate -> Send Complete Report to Reonic HQ JSON export, optional `/verify/:token` fallback (0 edits to `src/design-system/`) | Merging (`automerge`) |
 | `feat/ui-extended-trades-hazards` (`PR #10`) | `@rhaveen-sa` | Surface `HEMS` & `GRID_REGISTRATION` trades, `DIN-18015` / `ENWG-14A` / `VDE-AR-N-4105` infrastructure hazard badges & shorthand chips in `WorkerView` & `PlannerView`, loopback Airplane-Mode fix + 10s SLM timeout in `api.ts` (0 edits to `src/design-system/`) | Merged (`ed2b666`) |
 | `docs/demo-runbook-and-qa` (`PR #12`) | `@rhaveen-sa` | Sunday 12:00 noon CET live demo runbook (`docs/DEMO_RUNBOOK.md`), one-command reset (`scripts/demo_reset.sh`), E2E QA & secret/SAST hygiene verification | Merged (`8f5605f`) |
+| `fix/local-slm-16gb-metal-guard` | `@rhaveen-sa` | `distil/scripts/serve_local_slm.sh` 16 GB Apple Silicon Metal guard (`SLM_CTX_SIZE=2048`, auto-cap `GPU_LAYERS=20` for `*4b*` on <=16 GB macOS, single `llama-server` guard unless `SLM_ALLOW_MULTI=1`) | Open PR |
 | `design/ui-system` | `@simonlampertcreativellc` | `frontend/src/design-system/` and `frontend/src/routes/DesignPreview.tsx` | Active zero-conflict design lane (Issue `#1`) |
 
 ---
@@ -58,6 +59,7 @@
 
 ### For `@rhaveen-sa`
 1. Once Iter 2 `Qwen3.5-0.8B` / `2B` / `4B` finish, run `distil/scripts/merge_and_quantize.py` to drop the winning GGUF into `distil/models/` and launch `./distil/scripts/serve_local_slm.sh` for Sunday's Airplane-Mode live demo!
+   - **16 GB Apple Silicon Metal Guard (`serve_local_slm.sh`):** Defaults to `SLM_CTX_SIZE=2048` and `SLM_PARALLEL=1`, auto-caps `GPU_LAYERS=20` with a warning banner if a `*4b*` GGUF is launched on a `<=16 GB` Mac without explicit `SLM_GPU_LAYERS` (prefer `0.8B` or `2B` on 16 GB Macs), and refuses to start a second `llama-server` process unless `SLM_ALLOW_MULTI=1`.
 2. Keep local `.env` untracked (`GEMINI_API_KEY` for `gemini-4-neon`, `TAVILY_API_KEY`, `GRADIUM_API_KEY`).
 
 ---
