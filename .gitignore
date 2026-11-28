@@ -52,3 +52,7 @@ backend/data/uploads/
 Thumbs.db
 .vscode/
 .idea/
+
+# Playwright reports
+playwright-report/
+test-results/

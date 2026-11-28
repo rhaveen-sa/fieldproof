@@ -70,6 +70,43 @@ jobs:
             echo "frontend/package.json not found; skipping frontend build."
           fi
 
+  frontend-mobile-qa:
+    name: Mobile iPhone & Browser QA
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Install Playwright Chromium & WebKit browsers
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium webkit
+
+      - name: Run iPhone 15 WebKit & Mobile Chromium simulation tests
+        working-directory: frontend
+        env:
+          MOBILE_SCREENSHOT_DIR: ${{ runner.temp }}/mobile-screenshots
+        run: npm run test:mobile
+
+      - name: Upload iPhone 15 QA screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iphone15-webkit-screenshots
+          path: ${{ runner.temp }}/mobile-screenshots
+          retention-days: 7
+          if-no-files-found: ignore
+
   secret-scan:
     name: Secret scan
     runs-on: ubuntu-latest

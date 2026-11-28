@@ -1,7 +1,7 @@
 # FieldProof AI — Handover and Shared Cowork Log
 
 **Product:** **FieldProof AI** (*Offline Site-Visit Audit Agent*)  
-**Last updated:** 2026-11-29 00:05 CET  
+**Last updated:** 2026-11-29 00:38 CET  
 **Hard deadline:** Sunday, Nov 29, 2026 at 12:00 noon CET  
 **Primary track:** Reonic: Site Visit Copilot (EUR 2,500 + EUR 10,000 Finals)  
 **Repository:** `https://github.com/rhaveen-sa/fieldproof-ai`  
@@ -44,6 +44,9 @@
 - **PR `#20` (`design/ui-system`, merged):** Collaborator `@simonlampertcreativellc` added `DESIGN.md`, `docs/PLAN.md`, `docs/STACK.md`, neutral brutalist tokens/components and a restyled `/worker` capture view.
 - **PR `#15` (`feat/distil-slm-pipeline`, merged):** Updated `distil/run-log.md` with completed Iter 1 `2B`/`4B` ledger rows plus local GGUF smoke results.
 - **PR `#18` (`feat/deterministic-voice-sync`, merged):** Added 4-corner lens/finger obstruction plus blurred-plate text sharpness gates across `canvasQuality.ts`, `vision_tagger.py`, `local_slm.py` (pre-SLM short-circuit preserving the 4-key Distil prompt) and `gemini_pipeline.py`; added Gradium STT/TTS (`voiceRecorder.ts`, filename MIME lookup, `WorkerView.tsx` mic controls); plus hybrid per-shot `/api/visits/{visit_id}/photos?run_gemini=false` sync and end-of-visit `POST /api/visits/{visit_id}/reconcile` Gemini verification linking to `/planner?visit={visit_id}`.
+- **iPhone Safari Mobile Fixes, Capacitor iOS/Android & Automated Playwright Mobile QA (`feat/iphone-mobile-pwa-and-playwright-qa`):**
+  - Fixed Mixed-Content / dead `http://localhost:8000` hangs on iPhone HTTPS via `isStandaloneMobileMode()` instant client-side audit engine, synchronous tap-gesture `speechSynthesis`, Workbox `sameOrigin` caching, inline SVG demo evidence thumbnails, 12–48MP `createImageBitmap` downscaling, IndexedDB timeout & `localStorage` quota guard, real PNG iOS icons (`apple-touch-icon.png`, `pwa-192.png`, `pwa-512.png`), top-level `AppErrorBoundary`, `0px` horizontal overflow across `/`, `/worker`, `/planner`, `/checklist-preview`, `/stage`, `/verify/demo`, and `@capacitor/ios` + `@capacitor/android` readiness (0 edits to `frontend/src/design-system/` or `DesignPreview.tsx`).
+  - Added permanent `frontend/playwright.config.ts`, `frontend/tests/mobile-iphone.spec.ts` (`npm run test:mobile`), and `frontend-mobile-qa` CI job in `.github/workflows/ci.yml` verifying **20/20 PASS** across `iPhone 15` WebKit + Mobile Chromium (all 7 routes, real photo uploads, Airplane Mode offline audit & navigation).
 ---
 
 ## Active Branches & Ownership Split

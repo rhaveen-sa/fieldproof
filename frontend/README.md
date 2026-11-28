@@ -38,19 +38,31 @@ All feature screens live under `src/features/` and are owned by the engineering 
 
 ## 4. Offline PWA & Native Mobile Packaging (Capacitor — TestFlight / Play Store)
 
-FieldProof AI ships as an installable **Offline PWA** (`vite-plugin-pwa` Workbox precache + IndexedDB capture queue in `src/lib/offlineQueue.ts`) so `/worker` runs in Airplane Mode and syncs queued basement captures once back online.
+FieldProof AI ships as an installable **Offline iOS/Android PWA** (`vite-plugin-pwa` Workbox precache, PNG `apple-touch-icon.png` + `pwa-192.png` + `pwa-512.png`, memory-safe downscaled HTML5 Canvas QA, and IndexedDB capture queue in `src/lib/offlineQueue.ts`) so `/worker` runs instantly in Standalone Mobile / Airplane Mode with zero backend required.
 
-Package the exact same `dist/` bundle for **iOS App Store (TestFlight)** or **Google Play** in 3 steps (`capacitor.config.ts`, App ID `ai.fieldproof.app`):
+`@capacitor/core`, `@capacitor/cli`, `@capacitor/ios`, and `@capacitor/android` are pre-installed (`capacitor.config.ts`, App ID `ai.fieldproof.app`). Once Xcode (macOS) or Android Studio is installed, package the native app directly:
 
 ```bash
 # 1. Build production bundle (incl. Workbox offline assets)
 cd frontend && npm run build
 
-# 2. Add native platform once (run @capacitor/ios and/or @capacitor/android)
-npm install @capacitor/ios @capacitor/android && npx cap add ios && npx cap add android
+# 2. Generate & open the native iOS or Android project
+npx cap add ios && npx cap open ios
+# or Android:
+npx cap add android && npx cap open android
 
-# 3. Sync web bundle into native shells & open Xcode / Android Studio to archive & upload
+# 3. After future web edits, re-sync dist/ into native shells
 npm run cap:sync
-npm run cap:ios      # Xcode -> Product -> Archive -> Distribute to TestFlight
-npm run cap:android  # Android Studio -> Build -> Generate Signed App Bundle (.aab)
 ```
+
+### Required Native Permissions (Camera, Photo Library, Voice Notes)
+
+- **iOS (`ios/App/App/Info.plist`):**
+  - `NSCameraUsageDescription`: `"FieldProof AI captures site-visit photos of meter cabinets, roofs, and heating rooms for on-device quality checks."`
+  - `NSPhotoLibraryUsageDescription`: `"FieldProof AI lets consultants select existing site photos from the Photo Library."`
+  - `NSMicrophoneUsageDescription`: `"FieldProof AI records spoken field notes during site visits."`
+  - `NSSpeechRecognitionUsageDescription`: `"FieldProof AI transcribes on-site consultant voice notes into checklist entries."`
+- **Android (`android/app/src/main/AndroidManifest.xml`):**
+  - `android.permission.CAMERA`
+  - `android.permission.RECORD_AUDIO`
+  - `android.permission.READ_MEDIA_IMAGES` (API 33+) / `android.permission.READ_EXTERNAL_STORAGE` (API <= 32)
