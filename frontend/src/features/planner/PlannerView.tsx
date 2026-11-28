@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   AlertTriangle,
@@ -12,6 +12,7 @@ import {
   Upload,
 } from "lucide-react";
 import { CaptureButton, EvidenceCard, StatusBadge, SurfaceShell } from "@/design-system";
+import { ReonicHqExportBar } from "@/features/shared/ReonicHqExportBar";
 import {
   createCustomerLink,
   fetchRealReonicSchema,
@@ -104,6 +105,58 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
     () => (visit?.flags ?? []).reduce((sum, f) => sum + (f.risk_eur || 0), 0),
     [visit]
   );
+
+  const signaturePendingCount = useMemo(() => {
+    if (!visit) return 0;
+    const pendingSigs = Object.values(visit.items).filter(
+      (i) => i.type === "Signature" && i.status !== "filled"
+    ).length;
+    return pendingSigs > 0 ? pendingSigs : visit.needs_human_count;
+  }, [visit]);
+
+  const buildReonicHqPayload = useCallback(() => {
+    if (!visit) return {};
+    const answers = Object.values(visit.items)
+      .filter((i) => i.type !== "Title" && i.type !== "Description")
+      .map((i) => ({
+        item_id: i.item_id,
+        block_id: i.block_id,
+        segment_id: i.segment_id,
+        label: i.label,
+        type: i.type,
+        value: i.value,
+        status: i.status,
+        confidence: i.confidence ?? null,
+        human_locked: i.human_locked,
+        note: i.note ?? null,
+        evidence: i.evidence,
+      }));
+    return {
+      format: "reonic-h360-site-visit-report-v1",
+      destination: "reonic_hq_planning",
+      exported_at: new Date().toISOString(),
+      visit_id: visit.visit_id,
+      schema_id: visit.schema_id,
+      customer_name: visit.customer_name,
+      address: visit.address,
+      trades_in_scope: visit.trades_in_scope,
+      readiness_score: visit.readiness_score,
+      pipeline_mode: visit.pipeline_mode,
+      pre_departure_gate: {
+        passed:
+          visit.missing_count === 0 &&
+          visit.conflict_count === 0 &&
+          signaturePendingCount === 0,
+        missing_items: visit.missing_count,
+        unresolved_conflicts: visit.conflict_count,
+        signatures_pending: signaturePendingCount,
+      },
+      checklist_answers: answers,
+      compliance_flags: visit.flags,
+      total_compliance_risk_eur: totalRiskEur,
+      photo_analyses_count: visit.photo_analyses.length,
+    };
+  }, [visit, signaturePendingCount, totalRiskEur]);
 
   const handlePatch = async (itemId: string, patch: ItemPatchRequest) => {
     if (!visit) return;
@@ -247,15 +300,31 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
             {totalRiskEur > 0 && (
               <StatusBadge status="hazard" label={`EUR ${totalRiskEur.toLocaleString()} Risk`} />
             )}
-            <CaptureButton
-              label="Generate Customer Check Link"
-              variant="primary"
-              onClick={() => void handleGenerateLink()}
-              className="min-h-[34px] px-3 py-1 text-xs"
-            />
           </div>
         )}
       </div>
+
+      {/* Pre-Departure Gate -> Send Complete Report to Reonic HQ */}
+      {tab === "cockpit" && visit && (
+        <ReonicHqExportBar
+          activeStep={2}
+          missingCount={visit.missing_count}
+          conflictCount={visit.conflict_count}
+          signaturePendingCount={signaturePendingCount}
+          reportFilename={`reonic-hq-${visit.visit_id}.json`}
+          buildReportPayload={buildReonicHqPayload}
+          optionalFollowUpAction={
+            <button
+              type="button"
+              onClick={() => void handleGenerateLink()}
+              className="inline-flex items-center gap-1.5 rounded-fp border border-border bg-surface-elevated px-2.5 py-1 text-xs font-medium text-ink hover:bg-surface-muted"
+            >
+              <Link2 className="h-3.5 w-3.5 text-status-live" />
+              <span>Generate Optional Customer Check Link</span>
+            </button>
+          }
+        />
+      )}
 
       {/* Customer Link Banner */}
       {tab === "cockpit" && customerLink && (
@@ -591,8 +660,8 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
   return (
     <SurfaceShell
       mode="planner"
-      title="Office Planner Cockpit"
-      subtitle="Reconcile basement photos against homeowner statements, verify VDE/TRGS compliance, and ship Customer Check Links."
+      title="Checklist Review & Send to Reonic HQ"
+      subtitle="Verify auto-filled Reonic checklist answers with per-item photo/transcript evidence, clear pre-departure blockers, and export directly to Reonic HQ."
       status={source === "live" ? "live" : "offline"}
       statusLabel={source === "live" ? `${visit?.pipeline_mode ?? "API Live"}` : "Offline Demo Mode"}
     >

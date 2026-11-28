@@ -9,12 +9,12 @@ export function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <Routes>
-        <Route path="/" element={<DesignPreview />} />
-        <Route path="/design-preview" element={<DesignPreview />} />
+        <Route path="/" element={<WorkerView />} />
         <Route path="/worker" element={<WorkerView />} />
         <Route path="/planner" element={<PlannerView />} />
         <Route path="/verify/:token" element={<VerifyView />} />
         <Route path="/stage" element={<SplitStageView />} />
+        <Route path="/design-preview" element={<DesignPreview />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

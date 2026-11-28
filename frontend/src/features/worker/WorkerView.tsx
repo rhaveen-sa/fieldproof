@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   AlertTriangle,
   Camera,
   CheckCircle2,
   CloudUpload,
+  PenTool,
   RotateCcw,
   ShieldAlert,
   Volume2,
@@ -11,6 +13,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { CaptureButton, StatusBadge, SurfaceShell } from "@/design-system";
+import { ReonicHqExportBar } from "@/features/shared/ReonicHqExportBar";
 import { isLoopbackApiBase, postOfflineAuditPhoto, speakAlert, syncQueuedPhotoToBackend } from "@/lib/api";
 import {
   analyzePhotoQualityInBrowser,
@@ -105,6 +108,8 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   const [queued, setQueued] = useState<QueuedCapture[]>([]);
   const [syncing, setSyncing] = useState(false);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const [resolvedConflicts, setResolvedConflicts] = useState<string[]>([]);
+  const [onSiteSigned, setOnSiteSigned] = useState(false);
 
   useEffect(() => {
     void listQueuedCaptures().then(setQueued);
@@ -131,6 +136,76 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
 
   const exitReady = missingSlots.length === 0;
   const capturedCount = requiredSlots.length - missingSlots.length;
+
+  const activeConflicts = useMemo(
+    () =>
+      history.filter(
+        (h) =>
+          h.envelope.audit.source_conflict.has_conflict && !resolvedConflicts.includes(h.id)
+      ),
+    [history, resolvedConflicts]
+  );
+
+  const collectedHazards = useMemo(() => {
+    const byCode = new Map<string, OfflineAuditEnvelope["audit"]["hazards"][number]>();
+    history.forEach((h) => {
+      h.envelope.audit.hazards.forEach((haz) => byCode.set(haz.code, haz));
+    });
+    return Array.from(byCode.values());
+  }, [history]);
+
+  const buildOnSiteReonicPayload = useCallback(() => {
+    const entryBySlot = new Map<string, AuditLogEntry>();
+    history.forEach((h) => {
+      if (h.envelope.audit.photo_action === "ACCEPT" && !entryBySlot.has(h.envelope.audit.assigned_slot)) {
+        entryBySlot.set(h.envelope.audit.assigned_slot, h);
+      }
+    });
+    return {
+      format: "reonic-h360-site-visit-report-v1",
+      source: "on_site_consultant_copilot",
+      exported_at: new Date().toISOString(),
+      trades_in_scope: trades,
+      pre_departure_gate: {
+        passed: missingSlots.length === 0 && activeConflicts.length === 0 && onSiteSigned,
+        missing_items: missingSlots,
+        unresolved_conflicts: activeConflicts.length,
+        signatures_pending: onSiteSigned ? 0 : 1,
+      },
+      checklist_answers: requiredSlots.map((slot) => {
+        const entry = entryBySlot.get(slot);
+        const done = capturedSlots.includes(slot);
+        return {
+          item_id: slot,
+          type: "Image",
+          status: done ? "filled" : "missing",
+          value: entry?.filename ?? (done ? "captured_on_site.jpg" : null),
+          evidence: entry
+            ? [
+                {
+                  type: "photo",
+                  file: entry.filename,
+                  quality: {
+                    blur_score: entry.quality.blur_score,
+                    glare_ratio: entry.quality.glare_ratio,
+                    brightness_mean: entry.quality.brightness_mean,
+                  },
+                  engine_mode: entry.envelope.engine_mode,
+                },
+              ]
+            : [],
+        };
+      }),
+      field_note: fieldNote || null,
+      compliance_flags: collectedHazards,
+      total_compliance_risk_eur: collectedHazards.reduce((s, h) => s + (h.risk_eur || 0), 0),
+      customer_signature: {
+        item_id: "customer_signature",
+        status: onSiteSigned ? "filled" : "needs_human",
+        mode: onSiteSigned ? "on_site_tablet_confirmation" : "pending_human_signature",
+      },
+    };
+  }, [trades, missingSlots, activeConflicts.length, onSiteSigned, requiredSlots, capturedSlots, history, fieldNote, collectedHazards]);
 
   const toggleTrade = (trade: TradeType) => {
     setTrades((prev) => {
@@ -250,6 +325,26 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
 
   const content = (
     <div className="mx-auto max-w-md space-y-4">
+      {!embedded && (
+        <ReonicHqExportBar
+          activeStep={1}
+          compact
+          missingCount={missingSlots.length}
+          conflictCount={activeConflicts.length}
+          signaturePendingCount={onSiteSigned ? 0 : 1}
+          reportFilename="fieldproof-onsite-reonic-report.json"
+          buildReportPayload={buildOnSiteReonicPayload}
+          optionalFollowUpAction={
+            <Link
+              to="/verify/demo"
+              className="rounded border border-border bg-surface-elevated px-2.5 py-1 font-medium text-ink no-underline hover:bg-surface-muted"
+            >
+              Optional Customer Link →
+            </Link>
+          }
+        />
+      )}
+
       {/* Live Offline / Online Pill + Queued Sync Bar */}
       <section className="rounded-fp-lg border border-border bg-surface-elevated p-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -519,12 +614,25 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
 
           {/* Source Conflict */}
           {latest.envelope.audit.source_conflict.has_conflict && (
-            <div className="flex items-start gap-2 rounded-fp border border-border bg-surface p-2.5 text-xs">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-status-conflict" />
-              <div>
-                <div className="font-semibold text-status-conflict">Source Conflict Flagged</div>
-                <p className="text-ink-muted">{latest.envelope.audit.source_conflict.detail}</p>
+            <div className="flex items-start justify-between gap-2 rounded-fp border border-border bg-surface p-2.5 text-xs">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-status-conflict" />
+                <div>
+                  <div className="font-semibold text-status-conflict">Source Conflict Flagged</div>
+                  <p className="text-ink-muted">{latest.envelope.audit.source_conflict.detail}</p>
+                </div>
               </div>
+              {!resolvedConflicts.includes(latest.id) ? (
+                <button
+                  type="button"
+                  onClick={() => setResolvedConflicts((prev) => [...prev, latest.id])}
+                  className="shrink-0 rounded border border-border bg-surface-elevated px-2 py-1 text-[11px] font-medium text-ink hover:bg-surface-muted"
+                >
+                  Confirm Photo Fact
+                </button>
+              ) : (
+                <StatusBadge status="filled" label="Resolved" />
+              )}
             </div>
           )}
 
@@ -545,6 +653,38 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           </div>
         </section>
       )}
+
+      {/* On-Site Customer Sign-Off & Pre-Departure Footer */}
+      <section className="rounded-fp-lg border border-border bg-surface-elevated p-3.5 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-ink">
+            <PenTool className="h-3.5 w-3.5 text-status-human" />
+            <span>On-Site Homeowner Confirmation</span>
+          </div>
+          <StatusBadge
+            status={onSiteSigned ? "filled" : "needs_human"}
+            label={onSiteSigned ? "Signed On Site" : "Signature Pending"}
+          />
+        </div>
+        <label className="flex cursor-pointer items-center gap-2 rounded-fp border border-border bg-surface px-3 py-2 text-xs text-ink">
+          <input
+            type="checkbox"
+            checked={onSiteSigned}
+            onChange={(e) => setOnSiteSigned(e.target.checked)}
+            className="h-4 w-4 accent-current"
+          />
+          <span>Homeowner verified findings & signed on tablet before departure</span>
+        </label>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
+          <span>Ready for full Reonic checklist reconciliation?</span>
+          <Link
+            to="/planner"
+            className="font-medium text-ink underline hover:opacity-80"
+          >
+            Open Checklist Review & Reonic HQ Export →
+          </Link>
+        </div>
+      </section>
 
       {/* Recent Captures */}
       {history.length > 1 && (
@@ -579,8 +719,8 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   return (
     <SurfaceShell
       mode="worker"
-      title="Mobile Field Action Queue"
-      subtitle="Zero-signal basement capture with instant HTML5 Canvas blur/glare/brightness QA and edge SLM audit."
+      title="On-Site Consultant Checklist Copilot"
+      subtitle="Auto-fill Reonic's checklist on site, catch blurry photos & compliance hazards offline, and pass the Pre-Departure Gate before leaving."
       status={isOnline && latest?.source === "live" ? "live" : "offline"}
       statusLabel={
         !isOnline

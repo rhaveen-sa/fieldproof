@@ -1,7 +1,7 @@
 # FieldProof AI — Handover and Shared Cowork Log
 
 **Product:** **FieldProof AI** (*Offline Site-Visit Audit Agent*)  
-**Last updated:** 2026-11-28 23:13 CET  
+**Last updated:** 2026-11-28 23:20 CET  
 **Hard deadline:** Sunday, Nov 29, 2026 at 12:00 noon CET  
 **Primary track:** Reonic: Site Visit Copilot (EUR 2,500 + EUR 10,000 Finals)  
 **Repository:** `https://github.com/rhaveen-sa/fieldproof`  
@@ -30,6 +30,9 @@
 - **PR `#13` (`feat/iter2-winner-benchmarks-and-m4-scripts`):**
   - **Iter 2 WINNER `Qwen3.5-0.8B` (`e4a6aafa`, 2,085 rows):** Hit **`0.7778`** (`105/135`, **97.7% of teacher gap closed**, **105x** over base `0.0074`, beating `Qwen3.5-2B f609dded` `0.6889` by `+8.9 pts`), **100.0% hazard recall (`115/115`)**, **100.0% Pydantic & 6-key JSON valid**, quantized to `distil/models/fieldproof-qwen3.5-0.8b-iter2-q8_0.gguf` (`774.23 MiB`), verified **3/3 PASS live on Apple M4 Metal** (`2.48–2.79s`, `engine_mode="distil_slm"`).
   - Updated `evals/run_evals.py` (`record_distil_benchmarks()` persisting all 6 real Base/Iter1/Iter2/Teacher models idempotently to ClickHouse), `distil/scripts/serve_local_slm.sh` & `merge_and_quantize.py` (defaulting to `iter2` with `iter1` fallback), `distil/run-log.md`, and `backend/tests/test_fieldproof.py` (28/28 tests passing).
+- **PR `#14` (`feat/onsite-consultant-reonic-hq-gate`):**
+  - Refocused `/` landing cleanly onto the **On-Site Consultant Checklist Copilot (`/worker`)** while preserving `/worker`, `/planner`, `/verify/:token`, `/stage`, and `/design-preview` (0 edits to `frontend/src/design-system/` or `DesignPreview.tsx`).
+  - Added shared `ReonicHqExportBar.tsx` 3-step consultant workflow (`1. On-Site Capture & Exit Gate -> 2. Checklist Review & Send to Reonic HQ -> 3. Optional Follow-up Link`), Pre-Departure Gate blocker readout (`X missing · Y conflicts · Z signatures`), locked **"Send Complete Report to Reonic HQ"** button with Reonic-formatted JSON export (`reonic-h360-site-visit-report-v1`), and optional post-visit `/verify/:token` framing across `WorkerView`, `PlannerView`, and `VerifyView`.
 ---
 
 ## Active Branches & Ownership Split
@@ -39,7 +42,8 @@
 | `feat/local-slm-metal-and-payload-fix` (`PR #8`) | `@rhaveen-sa` | `local_slm.py` 4-key payload & 8s timeout, M4 Metal merge/serve scripts, unified `distil/run-log.md` | Merged (`05ac40c`) |
 | `feat/reonic-trades-and-hazards` (`PR #9`) | `@rhaveen-sa` | `HEMS` & `GRID_REGISTRATION` trades + `DIN-18015` / `ENWG-14A` / `VDE-AR-N-4105` detectors & Tavily citations | Merged (`96df01e`) |
 | `feat/distil-v2-and-gguf` (`PR #11`) | `@rhaveen-sa` | Live SLM status, 8/8 local M4 GGUF verification, `distil/dataset-uploads/v2/` & `$5.46` 300-row `v2` top-up (`5b4b723f`) | Merged (`4e61380`) |
-| `feat/iter2-winner-benchmarks-and-m4-scripts` (`PR #13`) | `@rhaveen-sa` | Iter 2 WINNER `Qwen3.5-0.8B` (`e4a6aafa` `0.7778` / 100% hazard recall / 3/3 live M4 Metal PASS) ClickHouse 6-model Eval Lab + M4 scripts | Merging (`automerge`) |
+| `feat/iter2-winner-benchmarks-and-m4-scripts` (`PR #13`) | `@rhaveen-sa` | Iter 2 WINNER `Qwen3.5-0.8B` (`e4a6aafa` `0.7778` / 100% hazard recall / 3/3 live M4 Metal PASS) ClickHouse 6-model Eval Lab + M4 scripts | Merged (`e606a65`) |
+| `feat/onsite-consultant-reonic-hq-gate` (`PR #14`) | `@rhaveen-sa` | On-Site Consultant Checklist Copilot `/` landing, Pre-Departure Gate -> Send Complete Report to Reonic HQ JSON export, optional `/verify/:token` fallback (0 edits to `src/design-system/`) | Merging (`automerge`) |
 | `feat/ui-extended-trades-hazards` (`PR #10`) | `@rhaveen-sa` | Surface `HEMS` & `GRID_REGISTRATION` trades, `DIN-18015` / `ENWG-14A` / `VDE-AR-N-4105` infrastructure hazard badges & shorthand chips in `WorkerView` & `PlannerView`, loopback Airplane-Mode fix + 10s SLM timeout in `api.ts` (0 edits to `src/design-system/`) | Merged (`ed2b666`) |
 | `docs/demo-runbook-and-qa` (`PR #12`) | `@rhaveen-sa` | Sunday 12:00 noon CET live demo runbook (`docs/DEMO_RUNBOOK.md`), one-command reset (`scripts/demo_reset.sh`), E2E QA & secret/SAST hygiene verification | Merged (`8f5605f`) |
 | `design/ui-system` | `@simonlampertcreativellc` | `frontend/src/design-system/` and `frontend/src/routes/DesignPreview.tsx` | Active zero-conflict design lane (Issue `#1`) |
