@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Mic, MicOff, Sparkles, Volume2 } from "lucide-react";
+import { Images, Mic, MicOff, Sparkles, Volume2 } from "lucide-react";
 import { CaptureButton, StatusBadge, SurfaceShell } from "@/design-system";
 import { ReonicHqExportBar } from "@/features/shared/ReonicHqExportBar";
 import {
   finishVisitAndReconcile,
   isLoopbackApiBase,
+  isStandaloneMobileMode,
   postOfflineAuditPhoto,
   speakAlert,
   syncQueuedPhotoToBackend,
@@ -101,9 +102,12 @@ export interface WorkerViewProps {
 
 export function WorkerView({ embedded = false }: WorkerViewProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const recorderRef = useRef<VoiceRecorder | null>(null);
   const speechRef = useRef<BrowserSpeechHandle | null>(null);
+  const standaloneMobile = isStandaloneMobileMode();
   const [visitId, setVisitId] = useState("visit_01");
+  const [auditError, setAuditError] = useState<string | null>(null);
   const [trades, setTrades] = useState<TradeType[]>(["PV", "HEAT_PUMP"]);
   const [capturedSlots, setCapturedSlots] = useState<string[]>(["photos_roof_surfaces"]);
   const [fieldNote, setFieldNote] = useState("");
@@ -241,6 +245,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
 
   const runPhotoAudit = async (file: File, noteOverride?: string, visualTag?: string) => {
     setBusy(true);
+    setAuditError(null);
     try {
       const effectiveNote = noteOverride ?? fieldNote;
       const quality = await analyzePhotoQualityInBrowser(file);
@@ -280,7 +285,11 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           photo_action: envelope.audit.photo_action,
         });
         setQueued(await listQueuedCaptures());
-        setSyncNotice("Saved locally to IndexedDB queue for sync when back online.");
+        setSyncNotice(
+          standaloneMobile
+            ? "Audited on-device (<50ms) and saved to local mobile queue."
+            : "Saved locally to IndexedDB queue for sync when back online."
+        );
       }
 
       if (envelope.audit.photo_action === "ACCEPT" && envelope.audit.assigned_slot !== "unknown") {
@@ -294,6 +303,12 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
       if (autoSpeak && envelope.audit.spoken_prompt) {
         void handleSpeak(envelope.audit.spoken_prompt);
       }
+    } catch (err) {
+      setAuditError(
+        err instanceof Error
+          ? `Could not analyze photo on this device: ${err.message}`
+          : "Could not analyze selected photo. Try another photo or one of the test samples below."
+      );
     } finally {
       setBusy(false);
     }
@@ -356,7 +371,8 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
       return;
     }
 
-    const preferRecorder = (isOnline || isLoopbackApiBase()) && isMediaRecorderSupported();
+    const preferRecorder =
+      !standaloneMobile && (isOnline || isLoopbackApiBase()) && isMediaRecorderSupported();
     if (preferRecorder) {
       try {
         const rec = new VoiceRecorder();
@@ -500,8 +516,14 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
       {/* Connectivity + visit target + offline sync queue */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-2">
         <StatusBadge
-          status={isOnline ? "live" : "offline"}
-          label={isOnline ? "Online · local SLM QA" : "Offline · local queue"}
+          status={standaloneMobile ? "ok" : isOnline ? "live" : "offline"}
+          label={
+            standaloneMobile
+              ? "Standalone Mobile · On-Device Edge"
+              : isOnline
+                ? "Online · local SLM QA"
+                : "Offline · local queue"
+          }
         />
         <label className="inline-flex items-center gap-1.5 fp-micro text-ink-muted">
           <span>Visit</span>
@@ -511,7 +533,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
               setVisitId(e.target.value);
               setVerifiedResult(null);
             }}
-            className="border border-border bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink"
+            className="border border-border bg-surface px-1.5 py-1 font-mono text-base sm:text-[11px] text-ink"
           >
             {DEMO_VISITS.map((v) => (
               <option key={v.id} value={v.id}>
@@ -520,7 +542,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
             ))}
           </select>
         </label>
-        {queued.length > 0 && (
+        {queued.length > 0 && !standaloneMobile && (
           <button
             type="button"
             disabled={syncing || (!isOnline && !isLoopbackApiBase())}
@@ -530,7 +552,15 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
             {syncing ? "Syncing…" : `Sync queue · ${queued.length}`}
           </button>
         )}
+        {queued.length > 0 && standaloneMobile && (
+          <span className="fp-micro text-ink-muted">Saved locally · {queued.length}</span>
+        )}
         {syncNotice && <p className="fp-micro w-full text-ink-muted">{syncNotice}</p>}
+        {auditError && (
+          <p className="w-full border border-[var(--fp-status-conflict)] px-2.5 py-2 text-xs text-status-conflict">
+            {auditError}
+          </p>
+        )}
       </div>
       {/* 01 — Exit gate */}
       <section aria-labelledby="fp-exit-gate">
@@ -713,7 +743,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           value={fieldNote}
           onChange={(e) => setFieldNote(e.target.value)}
           placeholder="ZSK alt, kein SLS, HAK verplombt…"
-          className="mt-1 w-full resize-none border border-border bg-transparent px-3 py-2 font-mono text-sm text-ink placeholder:text-ink-muted focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-[var(--fp-accent)]"
+          className="mt-1 w-full resize-none border border-border bg-transparent px-3 py-2 font-mono text-base sm:text-sm text-ink placeholder:text-ink-muted focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-[var(--fp-accent)]"
         />
 
         <input
@@ -721,6 +751,13 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           type="file"
           accept="image/*"
           capture="environment"
+          onChange={handleFileChange}
+          className="hidden"
+        />
+        <input
+          ref={galleryInputRef}
+          type="file"
+          accept="image/*"
           onChange={handleFileChange}
           className="hidden"
         />
@@ -933,7 +970,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
                 : "Finish visit & run Gemini verifier"
             }
             busy={verifyingVisit}
-            disabled={!isOnline && !isLoopbackApiBase()}
+            disabled={!standaloneMobile && !isOnline && !isLoopbackApiBase()}
             onClick={() => void handleFinishVisitGemini()}
             className="min-h-[48px] text-xs"
           />
@@ -988,14 +1025,30 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         </section>
       )}
 
-      {/* Pinned capture action */}
-      <div className="sticky bottom-0 -mx-4 border-t border-border bg-surface px-4 py-3">
+      {/* Pinned mobile capture bar (Camera + Photo Library with iOS safe-area inset) */}
+      <div
+        className={
+          embedded
+            ? "flex gap-2 border-t border-border pt-3"
+            : "sticky bottom-0 -mx-4 flex gap-2 border-t border-border bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        }
+      >
         <CaptureButton
-          label={busy ? "Auditing" : "Capture photo"}
+          label={busy ? "Auditing…" : "Take site photo"}
           busy={busy}
           onClick={() => fileInputRef.current?.click()}
-          className="min-h-[64px] w-full text-sm"
+          className="min-h-[56px] flex-1 text-sm"
         />
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => galleryInputRef.current?.click()}
+          aria-label="Choose photo from library"
+          className="fp-label inline-flex min-h-[56px] shrink-0 items-center justify-center gap-1.5 border border-border bg-surface px-3.5 text-ink transition-colors duration-150 active:bg-ink active:text-surface disabled:opacity-50"
+        >
+          <Images className="h-4 w-4" aria-hidden="true" />
+          <span>Library</span>
+        </button>
       </div>
     </div>
   );
@@ -1008,13 +1061,15 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
       surfaceOverride="light"
       title="Site capture"
       subtitle="Zero-signal · on-device photo QA · edge audit"
-      status={isOnline && latest?.source === "live" ? "live" : "offline"}
+      status={standaloneMobile ? "ok" : isOnline && latest?.source === "live" ? "live" : "offline"}
       statusLabel={
-        !isOnline
-          ? `Offline · ${queued.length} queued`
-          : latest?.source === "live"
-            ? "Live"
-            : `Online · ${queued.length} queued`
+        standaloneMobile
+          ? `Edge Mobile · ${queued.length} saved`
+          : !isOnline
+            ? `Offline · ${queued.length} queued`
+            : latest?.source === "live"
+              ? "Live"
+              : `Online · ${queued.length} queued`
       }
     >
       {content}

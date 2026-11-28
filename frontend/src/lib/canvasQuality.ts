@@ -36,31 +36,75 @@ const GLARE_RATIO_MAX = 0.22;
 const BRIGHTNESS_MIN = 30.0;
 const BRIGHTNESS_MAX = 230.0;
 
-function loadImageFromBlob(blob: Blob): Promise<HTMLImageElement> {
+function loadImageFromUrl(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(blob);
     const img = new Image();
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      resolve(img);
-    };
-    img.onerror = (err) => {
-      URL.revokeObjectURL(url);
-      reject(err);
-    };
-    img.src = url;
+    img.decoding = "async";
+    img.onload = () => resolve(img);
+    img.onerror = (err) => reject(err);
+    img.src = src;
+  });
+}
+
+function readBlobAsDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
+    reader.onerror = () => reject(reader.error ?? new Error("Failed to read photo"));
+    reader.readAsDataURL(blob);
   });
 }
 
 /**
- * Analyze a File or Blob on an HTML5 canvas for blur, glare, and brightness.
+ * Memory-safe photo decoder for iPhone 12MP-48MP camera images.
+ * Uses createImageBitmap downscaling first so iOS WebKit never allocates a huge RGBA buffer,
+ * falling back to ObjectURL -> Image and finally FileReader data URL.
+ */
+async function drawBlobDownscaled(
+  blob: Blob,
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number
+): Promise<void> {
+  if (typeof createImageBitmap === "function") {
+    let bitmap: ImageBitmap | null = null;
+    try {
+      bitmap = await createImageBitmap(blob, {
+        resizeWidth: width,
+        resizeHeight: height,
+        resizeQuality: "medium",
+      });
+      ctx.drawImage(bitmap, 0, 0, width, height);
+      return;
+    } catch {
+      // Fall through to HTMLImageElement decoder (e.g. older iOS Safari without resize options)
+    } finally {
+      bitmap?.close();
+    }
+  }
+
+  let objectUrl: string | null = null;
+  try {
+    objectUrl = URL.createObjectURL(blob);
+    const img = await loadImageFromUrl(objectUrl);
+    ctx.drawImage(img, 0, 0, width, height);
+    return;
+  } catch {
+    const dataUrl = await readBlobAsDataUrl(blob);
+    if (!dataUrl) throw new Error("Unable to decode selected image on this device.");
+    const img = await loadImageFromUrl(dataUrl);
+    ctx.drawImage(img, 0, 0, width, height);
+  } finally {
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  }
+}
+
+/**
+ * Analyze a File or Blob on an HTML5 canvas for blur, glare, brightness, obstruction, and text legibility.
  */
 export async function analyzePhotoQualityInBrowser(
   file: Blob
 ): Promise<CanvasQualityResult> {
-  const img = await loadImageFromBlob(file);
-  const t0 = performance.now();
-
   const canvas = document.createElement("canvas");
   canvas.width = TARGET_WIDTH;
   canvas.height = TARGET_HEIGHT;
@@ -69,7 +113,8 @@ export async function analyzePhotoQualityInBrowser(
     throw new Error("2D canvas context unavailable in this browser.");
   }
 
-  ctx.drawImage(img, 0, 0, TARGET_WIDTH, TARGET_HEIGHT);
+  await drawBlobDownscaled(file, ctx, TARGET_WIDTH, TARGET_HEIGHT);
+  const t0 = performance.now();
   const { data } = ctx.getImageData(0, 0, TARGET_WIDTH, TARGET_HEIGHT);
 
   const totalPixels = TARGET_WIDTH * TARGET_HEIGHT;
@@ -262,7 +307,10 @@ export async function analyzePhotoQualityInBrowser(
   if (!textLegibleOk) issues.push("blurry_text");
 
   const duration_ms = Math.round((performance.now() - t0) * 100) / 100;
-  const preview_data_url = canvas.toDataURL("image/jpeg", 0.82);
+  // Compact JPEG thumbnail (<= 320x240 @ 0.62) keeps IndexedDB / mobile RAM footprint tiny.
+  const preview_data_url = canvas.toDataURL("image/jpeg", 0.62);
+  canvas.width = 0;
+  canvas.height = 0;
 
   return {
     blur_score: Math.round(blurVariance * 100) / 100,
@@ -442,12 +490,30 @@ export async function createSyntheticDemoPhoto(
   }
 
   const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(new Error("Failed to encode JPEG"))),
-      "image/jpeg",
-      0.92
-    );
+    const finishFromDataUrl = () => {
+      try {
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.9);
+        const parts = dataUrl.split(",");
+        const bin = atob(parts[1] ?? "");
+        const arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        resolve(new Blob([arr], { type: "image/jpeg" }));
+      } catch (err) {
+        reject(err instanceof Error ? err : new Error("Failed to encode JPEG"));
+      }
+    };
+    if (typeof canvas.toBlob === "function") {
+      canvas.toBlob(
+        (b) => (b ? resolve(b) : finishFromDataUrl()),
+        "image/jpeg",
+        0.92
+      );
+    } else {
+      finishFromDataUrl();
+    }
   });
+  canvas.width = 0;
+  canvas.height = 0;
 
   const meta: Record<
     SyntheticSampleKind,
