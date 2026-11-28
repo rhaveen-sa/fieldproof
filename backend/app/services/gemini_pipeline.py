@@ -7,6 +7,7 @@ import json
 import logging
 import re
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from typing import Any, Literal
 
@@ -48,6 +49,11 @@ STAGE1_SYSTEM_PROMPT = (
     "You receive one site photo (filename and image bytes) plus the list of Image slot IDs and "
     "descriptions from the active Reonic checklist schema.\n"
     "Inspect the photo carefully and output strict JSON matching PhotoStage1Result.\n"
+    "Assign each photo ONLY to its single best-matching Image slot. Do NOT assign a general roof "
+    "overview photo to photo_roof_tile_closeup; reserve photo_roof_tile_closeup strictly for "
+    "close-up single-tile or tile-edge photographs.\n"
+    "Use canonical visible_facts keys: meter_cabinet_age, fuse_type, roof_tile_type, "
+    "asbestos_risk, hot_water_setup, heat_pump_clearance, wall_access.\n"
     "Never invent text or fuse ratings that are not clearly readable in the image."
 )
 
@@ -55,7 +61,14 @@ STAGE2_SYSTEM_PROMPT = (
     "You extract factual statements from a site-visit transcript between a consultant and a homeowner.\n"
     "Each transcript line has a segment index and speaker label.\n"
     "Extract every claim relevant to the active checklist items as strict JSON matching Stage2TranscriptResult.\n"
-    "Mark verbal estimates such as 'I think', 'maybe', 'probably', 'vielleicht' or 'ich glaube' as "
+    "Use canonical topics: roof_tile_type, roof_age, electrical_history, hot_water_supply, "
+    "hot_water_space, indoor_access_width, neighbor_distance, ownership, timeline, "
+    "listed_building, scaffolding, battery_location.\n"
+    "For electrical_history use 'replacement_needed' (old Diazed/Neozed screw fuses, wooden backing, "
+    "missing SLS/APZ) or 'modern_compliant' (modern cabinet with SLS/APZ, no replacement needed).\n"
+    "For hot_water_space emit claim_value 'no_tank_space' whenever there is no space/room for a "
+    "hot water storage tank (e.g. 'keinen Platz fuer einen Speicher', 'ohne Speicherplatz', 'no tank space').\n"
+    "Mark verbal estimates such as 'I think', 'maybe', 'probably', 'vielleicht', 'eigentlich' or 'ich glaube' as "
     "certainty: homeowner_guess. Never fabricate segment numbers or quotes."
 )
 
@@ -67,7 +80,9 @@ STAGE34_SYSTEM_PROMPT = (
     "Freetext concise factual line, Image filenames from usable Stage 1 photos, Signature ALWAYS null "
     "and status needs_human).\n"
     "2. Photo facts beat homeowner guesses when they disagree, and MUST set status to conflict with "
-    "conflict_homeowner_claim and conflict_photo_fact populated.\n"
+    "conflict_homeowner_claim and conflict_photo_fact populated. Never flag a conflict based solely on "
+    "metadata or numbers in a photo filename (such as a year in a filename); conflicts must come strictly "
+    "from visible equipment or roof-material facts in the image.\n"
     "3. Missing required photos or unanswered fields MUST stay missing instead of guessing.\n"
     "4. Output concise plain-English customer_question for missing or conflict items."
 )
@@ -308,6 +323,24 @@ def stage1_analyze_photo(
                     parsed.quality.usable = False
                     if issue_name not in parsed.quality.issues:
                         parsed.quality.issues.append(issue_name)
+            combined_hint = f"{photo.filename} {photo.visual_tag or ''}".lower()
+            if "closed_cover" in combined_hint or "closed cover" in combined_hint:
+                parsed.quality.usable = False
+                if "closed_cover" not in parsed.quality.issues:
+                    parsed.quality.issues.append("closed_cover")
+            # Guard against roof overview photos falsely filling photo_roof_tile_closeup.
+            is_closeup_hint = any(
+                tok in combined_hint for tok in ("closeup", "close_up", "close-up", "nahaufnahme", "single_tile")
+            )
+            if "photo_roof_tile_closeup" in parsed.matched_image_slots and not is_closeup_hint:
+                parsed.matched_image_slots = [
+                    sid for sid in parsed.matched_image_slots if sid != "photo_roof_tile_closeup"
+                ]
+                if (
+                    "photos_roof_surfaces" not in parsed.matched_image_slots
+                    and any(s.id == "photos_roof_surfaces" for s in image_slots)
+                ):
+                    parsed.matched_image_slots.append("photos_roof_surfaces")
             return parsed, True
         except Exception as exc:  # noqa: BLE001
             logger.warning("Gemini Stage 1 failed for %s; using fallback: %s", photo.filename, exc)
@@ -653,35 +686,36 @@ def stage3_detect_conflicts(
     # 1. Hot water setup conflict (gas boiler with tank vs instantaneous heater)
     for photo in usable_photos:
         for fact in photo.visible_facts:
-            if fact.fact_key == "hot_water_setup":
-                photo_val = (
-                    "Hot water tank"
-                    if "tank" in fact.observed_value.lower()
-                    else "Instantaneous water heater"
-                    if "instantaneous" in fact.observed_value.lower()
-                    else None
-                )
+            fkey = fact.fact_key.lower()
+            if fkey in {"hot_water_setup", "hot_water", "heating_system"}:
+                hw_photo_vals = _normalize_hot_water(fact.observed_value)
+                photo_val = hw_photo_vals[0] if hw_photo_vals else None
                 if not photo_val:
                     continue
                 for hc in homeowner_claims:
-                    if hc.topic == "hot_water_supply" and hc.claim_value != photo_val:
-                        conflicts["hot_water_supply"] = {
-                            "winning_value": [photo_val],
-                            "homeowner_claim": f"Homeowner claimed {hc.claim_value} (segment {hc.segment}): \"{hc.quote}\"",
-                            "photo_fact": f"Photo {photo.filename} shows: {fact.observed_value}.",
-                            "photo_file": photo.filename,
-                            "claim": hc,
-                            "question": (
-                                f"Our photo ({photo.filename}) shows {fact.observed_value.lower()}, "
-                                f"whereas you mentioned {hc.claim_value.lower()}. Could you confirm your hot water setup?"
-                            ),
-                        }
-                        break
+                    if hc.topic.lower() in {"hot_water_supply", "hot_water"}:
+                        hc_vals = _normalize_hot_water(hc.claim_value) or _normalize_hot_water(hc.quote) or [hc.claim_value]
+                        if any(v != photo_val for v in hc_vals):
+                            conflicts["hot_water_supply"] = {
+                                "winning_value": [photo_val],
+                                "homeowner_claim": f"Homeowner claimed {hc.claim_value} (segment {hc.segment}): \"{hc.quote}\"",
+                                "photo_fact": f"Photo {photo.filename} shows: {fact.observed_value}.",
+                                "photo_file": photo.filename,
+                                "claim": hc,
+                                "question": (
+                                    f"Our photo ({photo.filename}) shows {fact.observed_value.lower()}, "
+                                    f"whereas you mentioned {hc.claim_value.lower()}. Could you confirm your hot water setup?"
+                                ),
+                            }
+                            break
 
             # 2. Meter cabinet conflict (old Diazed photo vs homeowner claiming modernized)
-            if fact.fact_key == "meter_cabinet_age" and "old" in fact.observed_value.lower():
+            if fkey in {"meter_cabinet_age", "fuse_type", "meter_cabinet"} and _classify_meter_cabinet(fact.observed_value) == "Yes":
                 for hc in homeowner_claims:
-                    if hc.topic == "electrical_history" and hc.claim_value == "modern_compliant":
+                    if hc.topic.lower() in {"electrical_history", "meter_cabinet"} and (
+                        _classify_meter_cabinet(hc.claim_value) == "No"
+                        or _classify_meter_cabinet(hc.quote) == "No"
+                    ):
                         conflicts["meter_cabinet_replacement_needed"] = {
                             "winning_value": "Yes",
                             "homeowner_claim": f"Homeowner claimed modernized meter cabinet (segment {hc.segment}): \"{hc.quote}\"",
@@ -696,21 +730,23 @@ def stage3_detect_conflicts(
                         break
 
             # 3. Roof tile conflict (corrugated fibre cement photo vs homeowner claiming standard tiles)
-            if fact.fact_key == "roof_tile_type" and fact.observed_value == "Corrugated fibre cement":
+            if fkey in {"roof_tile_type", "asbestos_risk"} and _normalize_roof_tile(fact.observed_value) == "Corrugated fibre cement":
                 for hc in homeowner_claims:
-                    if hc.topic == "roof_tile_type" and hc.claim_value != "Corrugated fibre cement":
-                        conflicts["roof_tile_type"] = {
-                            "winning_value": "Corrugated fibre cement",
-                            "homeowner_claim": f"Homeowner described {hc.claim_value} (segment {hc.segment}): \"{hc.quote}\"",
-                            "photo_fact": f"Photo {photo.filename} shows corrugated fibre cement roof panels.",
-                            "photo_file": photo.filename,
-                            "claim": hc,
-                            "question": (
-                                f"Our photo ({photo.filename}) shows corrugated fibre cement panels, "
-                                f"while you described {hc.claim_value.lower()}. Please confirm the roof material and build year."
-                            ),
-                        }
-                        break
+                    if hc.topic.lower() in {"roof_tile_type", "roof_material"}:
+                        hc_tile = _normalize_roof_tile(hc.claim_value) or _normalize_roof_tile(hc.quote) or hc.claim_value
+                        if hc_tile != "Corrugated fibre cement":
+                            conflicts["roof_tile_type"] = {
+                                "winning_value": "Corrugated fibre cement",
+                                "homeowner_claim": f"Homeowner described {hc.claim_value} (segment {hc.segment}): \"{hc.quote}\"",
+                                "photo_fact": f"Photo {photo.filename} shows corrugated fibre cement roof panels.",
+                                "photo_file": photo.filename,
+                                "claim": hc,
+                                "question": (
+                                    f"Our photo ({photo.filename}) shows corrugated fibre cement panels, "
+                                    f"while you described {hc.claim_value.lower()}. Please confirm the roof material and build year."
+                                ),
+                            }
+                            break
 
     return conflicts
 
@@ -734,6 +770,85 @@ def _default_customer_question(
     if item.type == ItemType.SIGNATURE:
         return "Please review the checklist summary and sign below."
     return f"Could you please confirm or provide: {item.label}?"
+
+
+def _normalize_roof_tile(text: str) -> str | None:
+    lower = text.lower()
+    if any(k in lower for k in ("eternit", "corrugated", "fibre cement", "fiber cement", "faserzement", "wellplatten")):
+        return "Corrugated fibre cement"
+    if any(k in lower for k in ("frankfurt", "frankfurter")):
+        return "Frankfurt pan tile"
+    if any(k in lower for k in ("beaver", "biberschwanz")):
+        return "Beaver tail"
+    if any(k in lower for k in ("flat tile", "flachziegel")):
+        return "Flat tile"
+    if any(k in lower for k in ("hollow", "hohlpfanne")):
+        return "Hollow pan tile"
+    return None
+
+
+def _normalize_hot_water(text: str) -> list[str]:
+    lower = text.lower()
+    found: list[str] = []
+    if any(k in lower for k in ("instantaneous", "durchlauferhitzer", "under-sink", "under sink", "unter der spuele")):
+        found.append("Instantaneous water heater")
+    if (
+        _has_tank_without_negation(text)
+        or ("tank" in lower and not _has_no_tank_space(text) and "no tank" not in lower)
+    ) and "Hot water tank" not in found:
+        found.append("Hot water tank")
+    if any(k in lower for k in ("combi", "kombitherme")):
+        found.append("Combi boiler")
+    return found
+
+
+def _classify_meter_cabinet(text: str) -> Literal["Yes", "No"] | None:
+    lower = text.lower()
+    has_negated_replace = any(k in lower for k in ("kein austausch", "no replacement", "not needed"))
+    old_clues = (
+        "replacement_needed",
+        "diazed",
+        "neozed",
+        "screw fuse",
+        "screw_fuse",
+        "schraubsicherung",
+        "schraubpatronen",
+        "wooden",
+        "wood_backing",
+        "holztafel",
+        "holzplatte",
+        "missing sls",
+        "no sls",
+        "ohne sls",
+        "kein sls",
+        "missing apz",
+        "no apz",
+        "ohne apz",
+        "kein apz",
+        "non-compliant",
+        "nicht konform",
+        "schrankneubau",
+        "old ",
+        "old meter",
+    )
+    if any(k in lower for k in old_clues) or ("austausch noetig" in lower and not has_negated_replace):
+        return "Yes"
+    modern_clues = (
+        "modern_compliant",
+        "modern",
+        "neuwertig",
+        "kein austausch",
+        "no replacement",
+        "compliant",
+        "with sls",
+        "mit sls",
+        "sls switch",
+        "sls schalter",
+        "circuit breakers",
+    )
+    if any(k in lower for k in modern_clues):
+        return "No"
+    return None
 
 
 def _extract_candidate_facts(
@@ -783,84 +898,101 @@ def _extract_candidate_facts(
     for photo in usable_photos:
         for fact in photo.visible_facts:
             ref = EvidenceRef(type="photo", file=photo.filename, detail=fact.observed_value)
-            if fact.fact_key == "roof_tile_type":
-                signals["roof_tile_type"] = fact.observed_value
+            fkey = fact.fact_key.lower()
+            if fkey == "roof_tile_type":
+                norm_tile = _normalize_roof_tile(fact.observed_value) or fact.observed_value
+                signals["roof_tile_type"] = norm_tile
                 signals["roof_tile_evidence"].append(ref)
-                if fact.observed_value == "Corrugated fibre cement":
+                if norm_tile == "Corrugated fibre cement":
                     signals["asbestos_flagged"] = True
-            elif fact.fact_key == "asbestos_risk":
+            elif fkey == "asbestos_risk":
                 signals["asbestos_flagged"] = True
-            elif fact.fact_key == "meter_cabinet_age":
-                if "old" in fact.observed_value.lower() or "replacement" in fact.observed_value.lower():
+            elif fkey in {"meter_cabinet_age", "fuse_type", "meter_cabinet", "electrical"}:
+                cls = _classify_meter_cabinet(fact.observed_value)
+                if cls == "Yes":
                     signals["meter_cabinet_replacement_needed"] = "Yes"
                     signals["meter_hazard_flagged"] = True
                     signals["meter_cabinet_evidence"].append(ref)
-                elif "modern" in fact.observed_value.lower() and signals["meter_cabinet_replacement_needed"] != "Yes":
+                elif cls == "No" and signals["meter_cabinet_replacement_needed"] != "Yes":
                     signals["meter_cabinet_replacement_needed"] = "No"
                     signals["meter_cabinet_evidence"].append(ref)
-            elif fact.fact_key == "hot_water_setup":
-                if "tank" in fact.observed_value.lower():
-                    if "Hot water tank" not in signals["hot_water_supply"]:
-                        signals["hot_water_supply"].append("Hot water tank")
-                    signals["hot_water_evidence"].append(ref)
-                elif "instantaneous" in fact.observed_value.lower():
-                    if "Instantaneous water heater" not in signals["hot_water_supply"]:
-                        signals["hot_water_supply"].append("Instantaneous water heater")
+            elif fkey == "hot_water_setup":
+                for hw in _normalize_hot_water(fact.observed_value):
+                    if hw not in signals["hot_water_supply"]:
+                        signals["hot_water_supply"].append(hw)
                     signals["hot_water_evidence"].append(ref)
 
-    # Transcript claims
+    # Transcript claims (handles both canonical deterministic claims and natural-language live Gemini claims)
     for claim in claims:
         ref = EvidenceRef(type="transcript", segment=claim.segment, quote=claim.quote, detail=claim.claim_value)
-        if claim.topic == "roof_tile_type":
+        topic = claim.topic.lower()
+        if _has_no_tank_space(claim.quote) or _has_no_tank_space(claim.claim_value):
+            signals["no_tank_space"] = True
+
+        if topic in {"roof_tile_type", "roof_material"}:
+            norm_tile = _normalize_roof_tile(claim.claim_value) or _normalize_roof_tile(claim.quote) or claim.claim_value
             if signals["roof_tile_type"] is None:
-                signals["roof_tile_type"] = claim.claim_value
+                signals["roof_tile_type"] = norm_tile
             signals["roof_tile_evidence"].append(ref)
-            if claim.claim_value == "Corrugated fibre cement":
+            if norm_tile == "Corrugated fibre cement":
                 signals["asbestos_flagged"] = True
-        elif claim.topic == "roof_age":
+        elif topic in {"roof_age", "roof_build_year"}:
+            yr = _extract_year_claim(claim.claim_value) or _extract_year_claim(claim.quote) or claim.claim_value
             if signals["roof_build_year"] is None:
-                signals["roof_build_year"] = claim.claim_value
+                signals["roof_build_year"] = yr
                 signals["roof_build_year_guess"] = claim.certainty == "homeowner_guess"
             signals["roof_build_year_evidence"].append(ref)
-        elif claim.topic == "electrical_history":
-            if claim.claim_value == "replacement_needed":
+        elif topic in {"electrical_history", "meter_cabinet", "meter_cabinet_replacement_needed"}:
+            cls = _classify_meter_cabinet(claim.claim_value) or _classify_meter_cabinet(claim.quote)
+            if cls == "Yes":
                 signals["meter_cabinet_replacement_needed"] = "Yes"
                 signals["meter_hazard_flagged"] = True
                 signals["meter_cabinet_evidence"].append(ref)
-            elif claim.claim_value == "modern_compliant" and signals["meter_cabinet_replacement_needed"] != "Yes":
+            elif cls == "No" and signals["meter_cabinet_replacement_needed"] != "Yes":
                 signals["meter_cabinet_replacement_needed"] = "No"
                 signals["meter_cabinet_evidence"].append(ref)
-        elif claim.topic == "hot_water_supply":
-            if claim.claim_value not in signals["hot_water_supply"]:
-                signals["hot_water_supply"].append(claim.claim_value)
+        elif topic in {"hot_water_supply", "hot_water"}:
+            hw_vals = _normalize_hot_water(claim.claim_value) or _normalize_hot_water(claim.quote)
+            for hw in hw_vals or [claim.claim_value]:
+                if hw not in signals["hot_water_supply"]:
+                    signals["hot_water_supply"].append(hw)
             signals["hot_water_evidence"].append(ref)
-        elif claim.topic == "hot_water_space" and claim.claim_value == "no_tank_space":
+        elif topic == "hot_water_space" and ("no_tank" in claim.claim_value.lower() or "no space" in claim.claim_value.lower() or "kein" in claim.claim_value.lower()):
             signals["no_tank_space"] = True
-        elif claim.topic == "indoor_access_width":
+        elif topic in {"indoor_access_width", "access_width", "cellar_door"}:
             if signals["indoor_access_width"] is None:
-                signals["indoor_access_width"] = claim.claim_value
+                w = _extract_access_width_m(claim.claim_value) or _extract_access_width_m(claim.quote)
+                if w is not None:
+                    signals["indoor_access_width"] = f"{w:g} m"
+                    signals["indoor_access_width_m"] = w
+                else:
+                    signals["indoor_access_width"] = claim.claim_value
+                    num = re.search(r"(\d+(?:\.\d+)?)", claim.claim_value)
+                    if num:
+                        signals["indoor_access_width_m"] = float(num.group(1))
+            signals["indoor_access_evidence"].append(ref)
+        elif topic in {"neighbor_distance", "distance_to_neighbors"}:
+            d = _extract_neighbor_distance_m(claim.claim_value) or _extract_neighbor_distance_m(claim.quote)
+            if d is None:
                 num = re.search(r"(\d+(?:\.\d+)?)", claim.claim_value)
                 if num:
-                    signals["indoor_access_width_m"] = float(num.group(1))
-            signals["indoor_access_evidence"].append(ref)
-        elif claim.topic == "neighbor_distance":
-            num = re.search(r"(\d+(?:\.\d+)?)", claim.claim_value)
-            if num and signals["neighbor_distance_m"] is None:
-                signals["neighbor_distance_m"] = float(num.group(1))
+                    d = float(num.group(1))
+            if d is not None and signals["neighbor_distance_m"] is None:
+                signals["neighbor_distance_m"] = d
             signals["neighbor_distance_evidence"].append(ref)
-        elif claim.topic == "ownership":
+        elif topic in {"ownership", "property_ownership"}:
             signals["property_ownership"] = claim.claim_value
             signals["ownership_evidence"].append(ref)
-        elif claim.topic == "timeline":
+        elif topic in {"timeline", "project_timeline"}:
             signals["project_timeline"] = claim.claim_value
             signals["timeline_evidence"].append(ref)
-        elif claim.topic == "listed_building":
+        elif topic in {"listed_building", "listed_building_status"}:
             signals["listed_building_status"] = claim.claim_value
             signals["listed_evidence"].append(ref)
-        elif claim.topic == "scaffolding":
+        elif topic in {"scaffolding", "can_scaffolding_be_set_up"}:
             signals["can_scaffolding_be_set_up"] = claim.claim_value
             signals["scaffolding_evidence"].append(ref)
-        elif claim.topic == "battery_location":
+        elif topic in {"battery_location", "battery_location_notes"}:
             signals["battery_location_notes"] = claim.claim_value
             signals["battery_evidence"].append(ref)
 
@@ -895,6 +1027,10 @@ def _extract_candidate_facts(
             if signals["roof_tile_type"] is None:
                 signals["roof_tile_type"] = "Corrugated fibre cement"
                 signals["roof_tile_evidence"].append(vref)
+        for hw in _normalize_hot_water(voice_text):
+            if hw not in signals["hot_water_supply"]:
+                signals["hot_water_supply"].append(hw)
+                signals["hot_water_evidence"].append(vref)
 
     all_text_lower = " ".join(
         [voice_lower]
@@ -988,11 +1124,23 @@ def _build_flags(
         hp_reasons: list[str] = []
         nd = signals["neighbor_distance_m"]
         aw = signals["indoor_access_width_m"]
+        if aw is None:
+            aw_item = items.get("indoor_access_width")
+            if aw_item and isinstance(aw_item.value, str):
+                num = re.search(r"(\d+(?:[.,]\d+)?)", aw_item.value)
+                if num:
+                    aw = float(num.group(1).replace(",", "."))
         if nd is not None and nd < 3.0:
             hp_reasons.append(f"Outdoor neighbor distance is {nd:g} m (<3 m TA-LAERM acoustic limit).")
         if aw is not None and aw < 0.8:
             hp_reasons.append(f"Indoor cellar access width is {aw:g} m (<0.8 m minimum for tank transport).")
-        if signals["no_tank_space"] and "Instantaneous water heater" in signals["hot_water_supply"]:
+        hw_item = items.get("hot_water_supply")
+        hw_item_vals = hw_item.value if (hw_item and isinstance(hw_item.value, list)) else []
+        has_instantaneous = (
+            "Instantaneous water heater" in signals["hot_water_supply"]
+            or any("instantaneous" in str(v).lower() for v in hw_item_vals)
+        )
+        if signals["no_tank_space"] and has_instantaneous:
             hp_reasons.append("Instantaneous water heater setup reports no space for a hot water storage tank.")
         if hp_reasons:
             flags.append(
@@ -1042,11 +1190,18 @@ def _build_flags(
             )
         )
 
-    if conflicts:
-        summaries = [
-            f"{item_id}: {info['homeowner_claim']} vs {info['photo_fact']}"
-            for item_id, info in conflicts.items()
-        ]
+    conflict_items = [it for it in items.values() if it.status == ItemStatus.CONFLICT]
+    if conflicts or conflict_items:
+        summaries: list[str] = []
+        seen_ids: set[str] = set()
+        for item_id, info in conflicts.items():
+            seen_ids.add(item_id)
+            summaries.append(f"{item_id}: {info['homeowner_claim']} vs {info['photo_fact']}")
+        for it in conflict_items:
+            if it.item_id not in seen_ids:
+                hc = it.conflict_homeowner_claim or "Homeowner statement"
+                pf = it.conflict_photo_fact or "Photo observation"
+                summaries.append(f"{it.item_id}: {hc} vs {pf}")
         flags.append(
             VisitFlag(
                 level="medium",
@@ -1135,8 +1290,12 @@ def _apply_live_stage34_overlay(
                 existing.value = dec.value.strip()
             elif spec.type == ItemType.IMAGE:
                 continue
-            if dec.status in {"filled", "conflict", "missing"}:
-                existing.status = ItemStatus(dec.status)
+            if dec.status == "conflict":
+                existing.status = ItemStatus.CONFLICT
+            elif dec.status == "filled" and existing.value not in (None, "", []):
+                existing.status = ItemStatus.FILLED
+            elif dec.status == "missing" and existing.status not in {ItemStatus.FILLED, ItemStatus.CONFLICT}:
+                existing.status = ItemStatus.MISSING
             if dec.confidence is not None:
                 existing.confidence = dec.confidence
             if dec.note:
@@ -1353,11 +1512,25 @@ def stage4_assemble_checklist(
         live_stage34_used = _apply_live_stage34_overlay(
             schema, trades_in_scope, photo_analyses, claims, voice_notes, items
         )
-        # Re-enforce Signature invariant after any live overlay
-        for iid, filled_item in items.items():
-            if filled_item.type == ItemType.SIGNATURE and not filled_item.human_locked:
-                filled_item.value = None
-                filled_item.status = ItemStatus.NEEDS_HUMAN
+        # Re-sync show_if visibility & invariants after any live overlay
+        overlay_values = {iid: it.value for iid, it in items.items()}
+        active_after = collect_active_items(schema, trades_in_scope, overlay_values)
+        fresh_after = build_empty_filled_items(schema, trades_in_scope, overlay_values)
+        synced_items: dict[str, FilledChecklistItem] = {}
+        for _, _, spec in active_after:
+            if spec.id in items:
+                synced_items[spec.id] = items[spec.id]
+            else:
+                fresh = fresh_after[spec.id]
+                if fresh.status == ItemStatus.MISSING and not fresh.customer_question:
+                    fresh.customer_question = _default_customer_question(spec)
+                synced_items[spec.id] = fresh
+            if synced_items[spec.id].type == ItemType.SIGNATURE and not synced_items[spec.id].human_locked:
+                synced_items[spec.id].value = None
+                synced_items[spec.id].status = ItemStatus.NEEDS_HUMAN
+            elif synced_items[spec.id].status in {ItemStatus.MISSING, ItemStatus.CONFLICT} and not synced_items[spec.id].customer_question:
+                synced_items[spec.id].customer_question = _default_customer_question(spec)
+        items = synced_items
 
     flags = _build_flags(trades_in_scope, signals, conflicts, items)
     return items, flags, live_stage34_used
@@ -1435,17 +1608,37 @@ def reconcile_visit(
 
     photo_analyses: list[PhotoStage1Result] = []
     any_live = False
-    for photo in request.photos:
-        analysis, used_live = stage1_analyze_photo(
-            photo, all_trade_image_slots, use_live_gemini=use_live_gemini
-        )
-        photo_analyses.append(analysis)
-        any_live = any_live or used_live
-
-    stage2_res, used_live_s2 = stage2_extract_claims(
-        request.transcript, request.voice_notes, use_live_gemini=use_live_gemini
+    should_parallelize = (
+        use_live_gemini
+        and bool(settings.gemini_api_key.strip())
+        and (len(request.photos) > 1 or (bool(request.photos) and bool(request.transcript or request.voice_notes)))
     )
-    any_live = any_live or used_live_s2
+    if should_parallelize:
+        max_workers = min(6, len(request.photos) + 1)
+        with ThreadPoolExecutor(max_workers=max_workers) as pool:
+            photo_futs = [
+                pool.submit(stage1_analyze_photo, photo, all_trade_image_slots, True)
+                for photo in request.photos
+            ]
+            stage2_fut = pool.submit(stage2_extract_claims, request.transcript, request.voice_notes, True)
+            for fut in photo_futs:
+                analysis, used_live = fut.result()
+                photo_analyses.append(analysis)
+                any_live = any_live or used_live
+            stage2_res, used_live_s2 = stage2_fut.result()
+            any_live = any_live or used_live_s2
+    else:
+        for photo in request.photos:
+            analysis, used_live = stage1_analyze_photo(
+                photo, all_trade_image_slots, use_live_gemini=use_live_gemini
+            )
+            photo_analyses.append(analysis)
+            any_live = any_live or used_live
+
+        stage2_res, used_live_s2 = stage2_extract_claims(
+            request.transcript, request.voice_notes, use_live_gemini=use_live_gemini
+        )
+        any_live = any_live or used_live_s2
 
     return assemble_visit_from_stages(
         visit_id=visit_id,

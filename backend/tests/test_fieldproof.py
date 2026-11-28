@@ -761,13 +761,16 @@ async def test_eval_runner_passes_all_five_visits_in_isolated_chdb(isolated_api)
     assert all(s.conflict_recall == 1.0 for s in summaries)
 
     summary = store.get_eval_summary()
-    assert len(summary["recent_runs"]) == 11
+    assert len(summary["recent_runs"]) == 14
     by_model = {row["model_name"]: row for row in summary["by_model"]}
     assert "Qwen3.5-0.8B (Base Zero-Shot)" in by_model
     assert "Qwen3.5-2B (Base Zero-Shot)" in by_model
+    assert "Qwen3.5-4B (Base Zero-Shot)" in by_model
     assert "Qwen3.5-0.8B (Iter 1 SFT d29d43b7)" in by_model
+    assert "Qwen3.5-2B (Iter 1 SFT f29c00d2)" in by_model
     assert "Qwen3.5-2B (Iter 2 SFT f609dded)" in by_model
     assert "Qwen3.5-0.8B (Iter 2 WINNER e4a6aafa)" in by_model
+    assert "Qwen3.5-4B (Iter 2 CHAMPION 0f07dac5)" in by_model
     assert "zai.glm-5.3-low-thinking (Distil Teacher)" in by_model
 
 
@@ -776,7 +779,7 @@ def test_record_distil_benchmarks_idempotent_and_exposed_in_summary(isolated_api
     from evals.run_evals import record_distil_benchmarks
 
     first = record_distil_benchmarks(store=store)
-    assert len(first) == 6
+    assert len(first) == 9
 
     # Calling a second time must be idempotent (0 duplicate rows inserted)
     second = record_distil_benchmarks(store=store)
@@ -797,6 +800,11 @@ def test_record_distil_benchmarks_idempotent_and_exposed_in_summary(isolated_api
     assert base_2b["runs"] == 1
     assert base_2b["avg_slot_accuracy"] == pytest.approx(0.037, abs=0.001)
 
+    base_4b = by_model["Qwen3.5-4B (Base Zero-Shot)"]
+    assert base_4b["model_variant"] == "base"
+    assert base_4b["runs"] == 1
+    assert base_4b["avg_slot_accuracy"] == pytest.approx(0.43, abs=0.001)
+
     iter1_08b = by_model["Qwen3.5-0.8B (Iter 1 SFT d29d43b7)"]
     assert iter1_08b["model_variant"] == "distilled"
     assert iter1_08b["runs"] == 1
@@ -804,6 +812,11 @@ def test_record_distil_benchmarks_idempotent_and_exposed_in_summary(isolated_api
     assert iter1_08b["avg_hazard_recall"] == pytest.approx(0.965, abs=0.001)
     assert iter1_08b["avg_conflict_recall"] == pytest.approx(0.92, abs=0.001)
     assert iter1_08b["avg_json_valid_rate"] == pytest.approx(1.0, abs=0.001)
+
+    iter1_2b = by_model["Qwen3.5-2B (Iter 1 SFT f29c00d2)"]
+    assert iter1_2b["model_variant"] == "distilled"
+    assert iter1_2b["runs"] == 1
+    assert iter1_2b["avg_slot_accuracy"] == pytest.approx(0.667, abs=0.001)
 
     iter2_2b = by_model["Qwen3.5-2B (Iter 2 SFT f609dded)"]
     assert iter2_2b["model_variant"] == "distilled"
@@ -820,6 +833,14 @@ def test_record_distil_benchmarks_idempotent_and_exposed_in_summary(isolated_api
     assert winner_08b["avg_hazard_recall"] == pytest.approx(1.0, abs=0.001)
     assert winner_08b["avg_conflict_recall"] == pytest.approx(0.92, abs=0.001)
     assert winner_08b["avg_json_valid_rate"] == pytest.approx(1.0, abs=0.001)
+
+    champion_4b = by_model["Qwen3.5-4B (Iter 2 CHAMPION 0f07dac5)"]
+    assert champion_4b["model_variant"] == "distilled"
+    assert champion_4b["runs"] == 1
+    assert champion_4b["avg_slot_accuracy"] == pytest.approx(0.896, abs=0.001)
+    assert champion_4b["avg_hazard_recall"] == pytest.approx(1.0, abs=0.001)
+    assert champion_4b["avg_conflict_recall"] == pytest.approx(1.0, abs=0.001)
+    assert champion_4b["avg_json_valid_rate"] == pytest.approx(1.0, abs=0.001)
 
     teacher_row = by_model["zai.glm-5.3-low-thinking (Distil Teacher)"]
     assert teacher_row["runs"] == 1

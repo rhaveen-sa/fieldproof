@@ -1,7 +1,7 @@
 # FieldProof AI — Handover and Shared Cowork Log
 
 **Product:** **FieldProof AI** (*Offline Site-Visit Audit Agent*)  
-**Last updated:** 2026-11-28 23:20 CET  
+**Last updated:** 2026-11-28 23:54 CET  
 **Hard deadline:** Sunday, Nov 29, 2026 at 12:00 noon CET  
 **Primary track:** Reonic: Site Visit Copilot (EUR 2,500 + EUR 10,000 Finals)  
 **Repository:** `https://github.com/rhaveen-sa/fieldproof`  
@@ -33,6 +33,9 @@
 - **PR `#14` (`feat/onsite-consultant-reonic-hq-gate`):**
   - Refocused `/` landing cleanly onto the **On-Site Consultant Checklist Copilot (`/worker`)** while preserving `/worker`, `/planner`, `/verify/:token`, `/stage`, and `/design-preview` (0 edits to `frontend/src/design-system/` or `DesignPreview.tsx`).
   - Added shared `ReonicHqExportBar.tsx` 3-step consultant workflow (`1. On-Site Capture & Exit Gate -> 2. Checklist Review & Send to Reonic HQ -> 3. Optional Follow-up Link`), Pre-Departure Gate blocker readout (`X missing · Y conflicts · Z signatures`), locked **"Send Complete Report to Reonic HQ"** button with Reonic-formatted JSON export (`reonic-h360-site-visit-report-v1`), and optional post-visit `/verify/:token` framing across `WorkerView`, `PlannerView`, and `VerifyView`.
+- **Live `gemini-4-neon` 5/5 100% Pipeline Fixes & Champion `Qwen3.5-4B` (`0.8963`) 9-Model Eval Lab (`feat/live-gemini-fixes-and-4b-champion-evals`):**
+  - `backend/app/services/gemini_pipeline.py`: Guaranteed `SOURCE_CONFLICT` flag on any conflict item, normalized live Stage 2 `hot_water_space=no_tank_space` & natural-language claims, prevented overview roof photos from falsely filling `photo_roof_tile_closeup`, prevented filename-number false conflicts, added `ThreadPoolExecutor` concurrent Stage 1+2 live Gemini execution, and preserved all PR #9 `DIN-18015` / `ENWG-14A` / `VDE-AR-N-4105` detectors (**5/5 live `gemini-4-neon` visits `100.00%` flags & conflicts**!).
+  - `evals/run_evals.py`, `backend/tests/test_fieldproof.py`, `distil/run-log.md`: Recorded complete 9-model 3-size / 2-iteration ClickHouse Eval Lab curve led by **Champion `Iter 2 Qwen3.5-4B` (`0f07dac5`) at `89.63%`** (**+10.0 pts over teacher `79.63%`**, **100% hazard recall/precision**, **100% conflict recall**, **99.3% `photo_action`**, **100% JSON & Pydantic valid**). Verified **28/28 pytest passed** and `evals/run_evals.py` 100% PASS.
 ---
 
 ## Active Branches & Ownership Split
@@ -43,7 +46,8 @@
 | `feat/reonic-trades-and-hazards` (`PR #9`) | `@rhaveen-sa` | `HEMS` & `GRID_REGISTRATION` trades + `DIN-18015` / `ENWG-14A` / `VDE-AR-N-4105` detectors & Tavily citations | Merged (`96df01e`) |
 | `feat/distil-v2-and-gguf` (`PR #11`) | `@rhaveen-sa` | Live SLM status, 8/8 local M4 GGUF verification, `distil/dataset-uploads/v2/` & `$5.46` 300-row `v2` top-up (`5b4b723f`) | Merged (`4e61380`) |
 | `feat/iter2-winner-benchmarks-and-m4-scripts` (`PR #13`) | `@rhaveen-sa` | Iter 2 WINNER `Qwen3.5-0.8B` (`e4a6aafa` `0.7778` / 100% hazard recall / 3/3 live M4 Metal PASS) ClickHouse 6-model Eval Lab + M4 scripts | Merged (`e606a65`) |
-| `feat/onsite-consultant-reonic-hq-gate` (`PR #14`) | `@rhaveen-sa` | On-Site Consultant Checklist Copilot `/` landing, Pre-Departure Gate -> Send Complete Report to Reonic HQ JSON export, optional `/verify/:token` fallback (0 edits to `src/design-system/`) | Merging (`automerge`) |
+| `feat/onsite-consultant-reonic-hq-gate` (`PR #14`) | `@rhaveen-sa` | On-Site Consultant Checklist Copilot `/` landing, Pre-Departure Gate -> Send Complete Report to Reonic HQ JSON export, optional `/verify/:token` fallback (0 edits to `src/design-system/`) | Merged (`5a0ed93`) |
+| `feat/live-gemini-fixes-and-4b-champion-evals` | `@rhaveen-sa` | Live `gemini-4-neon` 5/5 100% fixes + `ThreadPoolExecutor` concurrency + 9-model ClickHouse Eval Lab (Champion `Qwen3.5-4B` `0f07dac5` `0.8963`, +10 pts vs teacher!) | Merging (`automerge`) |
 | `feat/ui-extended-trades-hazards` (`PR #10`) | `@rhaveen-sa` | Surface `HEMS` & `GRID_REGISTRATION` trades, `DIN-18015` / `ENWG-14A` / `VDE-AR-N-4105` infrastructure hazard badges & shorthand chips in `WorkerView` & `PlannerView`, loopback Airplane-Mode fix + 10s SLM timeout in `api.ts` (0 edits to `src/design-system/`) | Merged (`ed2b666`) |
 | `docs/demo-runbook-and-qa` (`PR #12`) | `@rhaveen-sa` | Sunday 12:00 noon CET live demo runbook (`docs/DEMO_RUNBOOK.md`), one-command reset (`scripts/demo_reset.sh`), E2E QA & secret/SAST hygiene verification | Merged (`8f5605f`) |
 | `design/ui-system` | `@simonlampertcreativellc` | `frontend/src/design-system/` and `frontend/src/routes/DesignPreview.tsx` | Active zero-conflict design lane (Issue `#1`) |

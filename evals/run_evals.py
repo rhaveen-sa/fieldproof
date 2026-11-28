@@ -50,8 +50,8 @@ EXPECTED_OFFLINE_KEYS = frozenset(
 )
 
 # Real measured Distil Labs held-out 135-row exam progression (dataset c00a8904,
-# Iter 1 d29d43b7, Iter 2 f609dded & winner e4a6aafa, teacher runs 017009b7 + ad5c00ec).
-# Logged in distil/run-log.md.
+# Iter 1 d29d43b7 & f29c00d2, Iter 2 f609dded, mobile winner e4a6aafa & 4B champion 0f07dac5,
+# teacher runs 017009b7 + ad5c00ec). Logged in distil/run-log.md.
 DISTIL_HELDOUT_BENCHMARKS: tuple[dict[str, Any], ...] = (
     {
         "run_id": "distil-heldout-135-base-0.8b",
@@ -76,6 +76,17 @@ DISTIL_HELDOUT_BENCHMARKS: tuple[dict[str, Any], ...] = (
         "avg_latency_ms": 0.0,
     },
     {
+        "run_id": "distil-heldout-135-base-4b",
+        "visit_id": DISTIL_HELDOUT_VISIT_ID,
+        "model_name": "Qwen3.5-4B (Base Zero-Shot)",
+        "model_variant": "base",
+        "slot_accuracy": 0.4296,
+        "hazard_recall": 0.4296,
+        "conflict_recall": 0.4296,
+        "json_valid_rate": 0.4296,
+        "avg_latency_ms": 0.0,
+    },
+    {
         "run_id": "distil-heldout-135-iter1-0.8b-d29d43b7",
         "visit_id": DISTIL_HELDOUT_VISIT_ID,
         "model_name": "Qwen3.5-0.8B (Iter 1 SFT d29d43b7)",
@@ -84,6 +95,17 @@ DISTIL_HELDOUT_BENCHMARKS: tuple[dict[str, Any], ...] = (
         "hazard_recall": 0.9652,
         "conflict_recall": 0.92,
         "json_valid_rate": 1.0,
+        "avg_latency_ms": 0.0,
+    },
+    {
+        "run_id": "distil-heldout-135-iter1-2b-f29c00d2",
+        "visit_id": DISTIL_HELDOUT_VISIT_ID,
+        "model_name": "Qwen3.5-2B (Iter 1 SFT f29c00d2)",
+        "model_variant": "distilled",
+        "slot_accuracy": 0.6667,
+        "hazard_recall": 0.6667,
+        "conflict_recall": 0.6667,
+        "json_valid_rate": 0.6667,
         "avg_latency_ms": 0.0,
     },
     {
@@ -105,6 +127,17 @@ DISTIL_HELDOUT_BENCHMARKS: tuple[dict[str, Any], ...] = (
         "slot_accuracy": 0.7778,
         "hazard_recall": 1.0,
         "conflict_recall": 0.92,
+        "json_valid_rate": 1.0,
+        "avg_latency_ms": 0.0,
+    },
+    {
+        "run_id": "distil-heldout-135-iter2-4b-0f07dac5",
+        "visit_id": DISTIL_HELDOUT_VISIT_ID,
+        "model_name": "Qwen3.5-4B (Iter 2 CHAMPION 0f07dac5)",
+        "model_variant": "distilled",
+        "slot_accuracy": 0.8963,
+        "hazard_recall": 1.0,
+        "conflict_recall": 1.0,
         "json_valid_rate": 1.0,
         "avg_latency_ms": 0.0,
     },

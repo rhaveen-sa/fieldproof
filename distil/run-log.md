@@ -135,3 +135,21 @@
   - Case A (Diazed meter cabinet): `2,786.56 ms` | `ACCEPT` | `METER_CABINET_REPLACEMENT` (`VDE-AR-N-4100`, `2500` EUR) | `missing_slots=["photo_house_connection_box", "photo_equipotential_bonding"]` | 12w prompt.
   - Case B (Blurry Eternit 1984 roof): `2,479.49 ms` | `RETAKE_PHOTO` | `ASBESTOS_SUSPICION` (`TRGS-519`, `3500` EUR) | `missing_slots=["photo_roof_tile_closeup", "roof_build_year"]` | 16w prompt.
   - Case C (Under-sink claim vs `gas_boiler_with_tank` + 2.2m neighbor): `2,483.63 ms` | `ACCEPT` | `source_conflict=true` | `HEAT_PUMP_CLEARANCE_OR_TANK` (`TA-LAERM`, `1800` EUR) | `missing_slots=[]` | 14w prompt.
+
+---
+
+## Champion Achieved — `Iter 2 Qwen3.5-4B` (`0f07dac5` = `0.8963`, +10.0 pts above Teacher!) & Complete 3-Size / 2-Iteration Curve (2026-11-28 23:50 CET)
+| Model | Run / ID | `ref-free` (Primary) | `ref-based` | `rouge` | Gap Closed | JSON / Pydantic | Hazard Recall / Prec | `photo_action` | Conflict Recall |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Teacher (`zai.glm-5.3-low-thinking`) | 2-run mean (`017009b7`/`ad5c00ec`) | `0.7963` (`±0.0074`) | `0.6778` | `0.8106` | Target | `100%` | — | — | — |
+| Base `Qwen3.5-0.8B` | zero-shot | `0.0074` (1/135) | `0.0074` | `0.3783` | `0.0%` | — | — | — | — |
+| Base `Qwen3.5-2B` | zero-shot | `0.0370` (5/135) | `0.0222` | `0.4915` | `0.0%` | — | — | — | — |
+| Base `Qwen3.5-4B` | zero-shot | `0.4296` (58/135) | `0.3111` | `0.6758` | `0.0%` | — | — | — | — |
+| Iter 1 `Qwen3.5-0.8B` | `d29d43b7` (1,503 rows) | `0.5556` (75/135) | `0.4741` | `0.7635` | `69.5%` | `100%` / `98.5%` | `96.5%` / `99.1%` | `97.0%` | `92.0%` |
+| Iter 1 `Qwen3.5-2B` | `f29c00d2` (1,503 rows) | `0.6667` (90/135) | `0.5630` | `0.7740` | `83.1%` | — | — | — | — |
+| Iter 2 `Qwen3.5-2B` | `f609dded` (2,085 rows) | `0.6889` (93/135) | `0.5926` | `0.7694` | `85.9%` | `100%` / `98.5%` | `97.4%` / `98.2%` | `97.0%` | `92.0%` |
+| **Iter 2 `Qwen3.5-0.8B` (Mobile Winner)** | `e4a6aafa` (2,085 rows) | **`0.7778` (105/135, 105x)** | `0.5926` | `0.7767` | **`97.7%`** | `100%` / `100%` | **`100.0%`** / `98.3%` | `97.8%` | `92.0%` |
+| **Iter 2 `Qwen3.5-4B` (CHAMPION)** | **`0f07dac5` (2,085 rows)** | **`0.8963` (121/135, +10.0 vs Teacher!)** | **`0.7259` (+4.8 vs Teacher!)** | **`0.8105`** | **`127.3%`** | **`100%` / `100%`** | **`100.0%` (`115/115`) / `100.0%`** | **`99.3%`** | **`100.0%` (`25/25`)** |
+
+- **Contingency vs Teacher Run 1 (`0.8000`):** Both right `97`, **Only student right (beat teacher!) `24`**, Only teacher right `11`, Neither `3`. Zero missed hazards (`TP=115, FP=0, FN=0`), zero missed conflicts (`TP=25, FN=0`), zero schema/JSON/fence errors.
+- **Dashboard & Spend:** https://app.distillabs.ai/slms/0f07dac5-8c72-4cfe-bd59-043b73e95379 | Total net spend `$48.38` | Live balance `$345.10`. Adapter unpacked in `distil/models/qwen3.5-4b-iter2/` (`343 MB`).
