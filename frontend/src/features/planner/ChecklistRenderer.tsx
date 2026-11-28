@@ -65,6 +65,7 @@ export function ChecklistRenderer({
   onPatch,
   onUploadForSlot,
 }: ChecklistRendererProps) {
+  const isRealReonic = visit.visit_id.startsWith("reonic_");
   const valueMap: Record<string, unknown> = {};
   Object.values(visit.items).forEach((it) => {
     valueMap[it.item_id] = it.value;
@@ -163,7 +164,7 @@ export function ChecklistRenderer({
           {photoFile ? (
             <div className="flex items-center gap-2 min-w-0">
               <img
-                src={resolveImageUrl(photoFile)}
+                src={resolveImageUrl(photoFile, isRealReonic)}
                 alt={spec.label}
                 onError={(e) => {
                   e.currentTarget.style.display = "none";

@@ -1,21 +1,30 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Camera,
   CheckCircle2,
+  CloudUpload,
   RotateCcw,
   ShieldAlert,
   Volume2,
+  Wifi,
   WifiOff,
 } from "lucide-react";
 import { CaptureButton, StatusBadge, SurfaceShell } from "@/design-system";
-import { postOfflineAuditPhoto, speakAlert } from "@/lib/api";
+import { postOfflineAuditPhoto, speakAlert, syncQueuedPhotoToBackend } from "@/lib/api";
 import {
   analyzePhotoQualityInBrowser,
   createSyntheticDemoPhoto,
   type CanvasQualityResult,
   type SyntheticSampleKind,
 } from "@/lib/canvasQuality";
+import {
+  dataUrlToFile,
+  enqueueCapture,
+  flushOfflineQueue,
+  listQueuedCaptures,
+  type QueuedCapture,
+} from "@/lib/offlineQueue";
 import type { OfflineAuditEnvelope, TradeType } from "@/lib/types";
 
 const ALL_TRADES: TradeType[] = ["PV", "BATTERY", "HEAT_PUMP", "WALLBOX"];
@@ -74,6 +83,24 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   const [speaking, setSpeaking] = useState(false);
   const [latest, setLatest] = useState<AuditLogEntry | null>(null);
   const [history, setHistory] = useState<AuditLogEntry[]>([]);
+  const [isOnline, setIsOnline] = useState<boolean>(
+    typeof navigator !== "undefined" ? navigator.onLine : true
+  );
+  const [queued, setQueued] = useState<QueuedCapture[]>([]);
+  const [syncing, setSyncing] = useState(false);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    void listQueuedCaptures().then(setQueued);
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
 
   const requiredSlots = useMemo(() => {
     const set = new Set<string>();
@@ -128,6 +155,23 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
       setLatest(entry);
       setHistory((prev) => [entry, ...prev].slice(0, 6));
 
+      if (!isOnline || source === "mock_fallback") {
+        await enqueueCapture({
+          filename: file.name,
+          mime_type: file.type || "image/jpeg",
+          data_url: quality.preview_data_url,
+          trades,
+          captured_slots: capturedSlots,
+          available_slots: requiredSlots,
+          field_note: effectiveNote,
+          visual_tag: visualTag,
+          assigned_slot: envelope.audit.assigned_slot,
+          photo_action: envelope.audit.photo_action,
+        });
+        setQueued(await listQueuedCaptures());
+        setSyncNotice("Saved locally to IndexedDB queue for sync when back online.");
+      }
+
       if (envelope.audit.photo_action === "ACCEPT" && envelope.audit.assigned_slot !== "unknown") {
         setCapturedSlots((prev) =>
           prev.includes(envelope.audit.assigned_slot)
@@ -137,6 +181,32 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
       }
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleSyncQueue = async () => {
+    setSyncing(true);
+    setSyncNotice(null);
+    try {
+      const result = await flushOfflineQueue(async (item) => {
+        const file = dataUrlToFile(item.data_url, item.filename, item.mime_type);
+        return syncQueuedPhotoToBackend({
+          file,
+          trades: item.trades,
+          capturedSlots: item.captured_slots,
+          availableSlots: item.available_slots,
+          fieldNote: item.field_note,
+          visualTag: item.visual_tag,
+        });
+      });
+      setQueued(await listQueuedCaptures());
+      setSyncNotice(
+        result.synced > 0
+          ? `Synced ${result.synced} queued capture(s) to FastAPI (${result.remaining} remaining).`
+          : `Backend unreachable or offline — ${result.remaining} capture(s) safely kept in local queue.`
+      );
+    } finally {
+      setSyncing(false);
     }
   };
 
@@ -164,6 +234,37 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
 
   const content = (
     <div className="mx-auto max-w-md space-y-4">
+      {/* Live Offline / Online Pill + Queued Sync Bar */}
+      <section className="rounded-fp-lg border border-border bg-surface-elevated p-3 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs">
+            {isOnline ? (
+              <Wifi className="h-4 w-4 text-status-live" />
+            ) : (
+              <WifiOff className="h-4 w-4 text-status-missing" />
+            )}
+            <StatusBadge
+              status={isOnline ? "live" : "offline"}
+              label={isOnline ? "Online • Ready to Sync" : "Offline • Basement PWA Queue"}
+            />
+          </div>
+          {queued.length > 0 && (
+            <button
+              type="button"
+              disabled={syncing || !isOnline}
+              onClick={() => void handleSyncQueue()}
+              className="inline-flex items-center gap-1.5 rounded-fp border border-border bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground hover:opacity-90 disabled:opacity-50"
+            >
+              <CloudUpload className="h-3.5 w-3.5" />
+              <span>
+                {syncing ? "Syncing..." : `Sync Queued Captures (${queued.length})`}
+              </span>
+            </button>
+          )}
+        </div>
+        {syncNotice && <p className="text-[11px] text-ink-muted">{syncNotice}</p>}
+      </section>
+
       {/* Exit Gate Counter */}
       <section className="rounded-fp-lg border border-border bg-surface-elevated p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
@@ -442,8 +543,14 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
       mode="worker"
       title="Mobile Field Action Queue"
       subtitle="Zero-signal basement capture with instant HTML5 Canvas blur/glare/brightness QA and edge SLM audit."
-      status={latest?.source === "live" ? "live" : "offline"}
-      statusLabel={latest?.source === "live" ? "Edge API Live" : "Offline Basement Mode"}
+      status={isOnline && latest?.source === "live" ? "live" : "offline"}
+      statusLabel={
+        !isOnline
+          ? `Offline PWA (${queued.length} queued)`
+          : latest?.source === "live"
+          ? "Edge API Live"
+          : `Online • ${queued.length} Queued`
+      }
     >
       {content}
     </SurfaceShell>
