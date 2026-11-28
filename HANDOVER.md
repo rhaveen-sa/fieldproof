@@ -1,8 +1,8 @@
 # FieldProof AI — Handover and Shared Cowork Log
 
 **Product:** **FieldProof AI** (*Offline Site-Visit Audit Agent*)  
-**Last updated:** 2026-11-28 22:38 CET  
-**Hard deadline:** Sunday, Nov 29, 2026 at 12:00 CET  
+**Last updated:** 2026-11-28 22:41 CET  
+**Hard deadline:** Sunday, Nov 29, 2026 at 12:00 noon CET  
 **Primary track:** Reonic: Site Visit Copilot (EUR 2,500 + EUR 10,000 Finals)  
 **Repository:** `https://github.com/rhaveen-sa/fieldproof`  
 **Live GitHub Pages (PWA):** `https://rhaveen-sa.github.io/fieldproof/` (`sw.js`, `manifest.webmanifest`, `/design-preview`, `/worker`, `/planner`, `/verify/:token`, `/stage`)  
@@ -30,7 +30,8 @@
 | Branch / PR | Owner | Scope | Status |
 | :--- | :--- | :--- | :--- |
 | `feat/local-slm-metal-and-payload-fix` (`PR #8`) | `@rhaveen-sa` | `local_slm.py` 4-key payload & 8s timeout, M4 Metal merge/serve scripts, unified `distil/run-log.md` | Merged (`05ac40c`) |
-| `feat/ui-extended-trades-hazards` | `@rhaveen-sa` | Surface `HEMS` & `GRID_REGISTRATION` trades, `DIN-18015` / `ENWG-14A` / `VDE-AR-N-4105` infrastructure hazard badges & shorthand chips in `WorkerView` & `PlannerView`, loopback Airplane-Mode fix + 10s SLM timeout in `api.ts` (0 edits to `src/design-system/`) | Open (`automerge`) |
+| `feat/ui-extended-trades-hazards` (`PR #10`) | `@rhaveen-sa` | Surface `HEMS` & `GRID_REGISTRATION` trades, `DIN-18015` / `ENWG-14A` / `VDE-AR-N-4105` infrastructure hazard badges & shorthand chips in `WorkerView` & `PlannerView`, loopback Airplane-Mode fix + 10s SLM timeout in `api.ts` (0 edits to `src/design-system/`) | Merged (`ed2b666`) |
+| `docs/demo-runbook-and-qa` | `@rhaveen-sa` | Sunday 12:00 noon CET live demo runbook (`docs/DEMO_RUNBOOK.md`), one-command reset (`scripts/demo_reset.sh`), E2E QA & secret/SAST hygiene verification | Open (`automerge`) |
 | `design/ui-system` | `@simonlampertcreativellc` | `frontend/src/design-system/` and `frontend/src/routes/DesignPreview.tsx` | Active zero-conflict design lane (Issue `#1`) |
 
 ---
