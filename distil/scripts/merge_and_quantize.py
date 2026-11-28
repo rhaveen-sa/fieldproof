@@ -124,8 +124,12 @@ def merge_lora(adapter_dir: Path, merged_dir: Path) -> str:
     print("[merge] Running merge_and_unload()...")
     merged_model = peft_model.merge_and_unload()
 
-    print(f"[merge] Saving merged HF weights to {merged_dir}...")
-    merged_model.save_pretrained(str(merged_dir), safe_serialization=True)
+    print(f"[merge] Saving merged HF weights to {merged_dir} (2GB shards for 16GB RAM safety)...")
+    merged_model.save_pretrained(
+        str(merged_dir),
+        safe_serialization=True,
+        max_shard_size="2GB",
+    )
 
     try:
         tokenizer = AutoTokenizer.from_pretrained(str(adapter_dir))
@@ -194,6 +198,12 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Keep intermediate merged HF directory and f16 GGUF after quantization.",
     )
+    parser.add_argument(
+        "--merge-only-dir",
+        type=Path,
+        default=None,
+        help="Internal flag: run only the LoRA merge into this directory and exit (reclaims RSS).",
+    )
     return parser.parse_args()
 
 
@@ -202,6 +212,11 @@ def main() -> int:
     args = parse_args()
 
     adapter_dir = resolve_adapter_dir(args.adapter_dir.resolve())
+
+    if args.merge_only_dir is not None:
+        merge_lora(adapter_dir, args.merge_only_dir.resolve())
+        return 0
+
     output_gguf = args.output_gguf.resolve()
     output_gguf.parent.mkdir(parents=True, exist_ok=True)
 
@@ -216,7 +231,22 @@ def main() -> int:
     merged_dir = work_dir / f"{output_gguf.stem}-merged"
     f16_gguf = work_dir / f"{output_gguf.stem}-f16.gguf"
 
-    base_model_id = merge_lora(adapter_dir, merged_dir)
+    adapter_cfg = json.loads((adapter_dir / "adapter_config.json").read_text(encoding="utf-8"))
+    base_model_id = str(adapter_cfg["base_model_name_or_path"])
+
+    # Run LoRA merge in a dedicated subprocess so the OS reclaims all CPU RAM
+    # before convert_hf_to_gguf.py runs (critical on 16 GB Apple Silicon Macs).
+    run_step(
+        [
+            sys.executable,
+            str(Path(__file__).resolve()),
+            "--adapter-dir",
+            str(adapter_dir),
+            "--merge-only-dir",
+            str(merged_dir),
+        ],
+        label="merge-subproc",
+    )
 
     run_step(
         [
