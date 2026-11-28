@@ -1,0 +1,131 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  backend-checks:
+    name: Backend checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv and Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Sync Python dependencies
+        run: uv sync --python 3.12
+
+      - name: Run Ruff lint checks
+        run: uv run ruff check contracts backend evals
+
+      - name: Validate Distil Labs dataset bundle
+        run: uv run python distil/scripts/validate_dataset.py
+
+      - name: Run pytest suite
+        run: uv run pytest -v
+
+      - name: Run evaluation suite
+        run: uv run python evals/run_evals.py
+
+  frontend-build:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Build frontend if present
+        run: |
+          if [ -f frontend/package.json ]; then
+            cd frontend
+            if [ -f package-lock.json ]; then
+              npm ci
+            else
+              npm install
+            fi
+            npm run build
+          else
+            echo "frontend/package.json not found; skipping frontend build."
+          fi
+
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify no .env files or accidental API keys are committed
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import subprocess
+          import sys
+
+          tracked = [
+              p
+              for p in subprocess.check_output(["git", "ls-files", "-z"])
+              .decode("utf-8", errors="replace")
+              .split("\0")
+              if p
+          ]
+
+          allowed_env_names = {".env.example", ".env.sample", ".env.template"}
+          violations: list[str] = []
+
+          for rel_path in tracked:
+              name = Path(rel_path).name
+              if (name == ".env" or name.startswith(".env.")) and name not in allowed_env_names:
+                  violations.append(f"Committed env file detected: {rel_path}")
+
+          patterns = [
+              ("Google/Gemini API key", re.compile(r"AIza[0-9A-Za-z_-]{35}")),
+              ("Tavily API key", re.compile(r"tvly-[0-9A-Za-z_-]{20,}")),
+              ("Secret API key (sk-)", re.compile(r"sk-[0-9A-Za-z]{20,}")),
+          ]
+
+          for rel_path in tracked:
+              path = Path(rel_path)
+              if not path.is_file():
+                  continue
+              raw = path.read_bytes()
+              if b"\x00" in raw:
+                  continue
+              text = raw.decode("utf-8", errors="ignore")
+              for lineno, line in enumerate(text.splitlines(), start=1):
+                  for label, regex in patterns:
+                      if regex.search(line):
+                          violations.append(f"Potential {label} detected in {rel_path}:{lineno}")
+
+          if violations:
+              print("Secret scan failed:", file=sys.stderr)
+              for item in violations:
+                  print(f"  - {item}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"Secret scan passed across {len(tracked)} tracked files.")
+          PY

@@ -1,0 +1,79 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build frontend for Pages
+    runs-on: ubuntu-latest
+    outputs:
+      has_frontend: ${{ steps.check.outputs.has_frontend }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check if frontend exists on branch
+        id: check
+        run: |
+          if [ -f frontend/package.json ]; then
+            echo "has_frontend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_frontend=false" >> "$GITHUB_OUTPUT"
+            echo "frontend/package.json not found on main yet; skipping GitHub Pages build and deploy."
+          fi
+
+      - name: Set up Node.js 24
+        if: steps.check.outputs.has_frontend == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Configure GitHub Pages
+        if: steps.check.outputs.has_frontend == 'true'
+        uses: actions/configure-pages@v5
+
+      - name: Install dependencies and build Vite bundle
+        if: steps.check.outputs.has_frontend == 'true'
+        working-directory: frontend
+        env:
+          VITE_BASE_PATH: /fieldproof/
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+          npx vite build --base=/fieldproof/
+          cp dist/index.html dist/404.html
+
+      - name: Upload GitHub Pages artifact
+        if: steps.check.outputs.has_frontend == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: needs.build.outputs.has_frontend == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
