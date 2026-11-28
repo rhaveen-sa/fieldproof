@@ -14,13 +14,15 @@ import {
 import { CaptureButton, EvidenceCard, StatusBadge, SurfaceShell } from "@/design-system";
 import {
   createCustomerLink,
+  fetchRealReonicSchema,
   fetchSchema,
   loadDemoVisit,
+  loadRealReonicVisit,
   patchVisitItem,
   resolveImageUrl,
   uploadVisitPhoto,
 } from "@/lib/api";
-import { DEMO_VISITS } from "@/lib/mockData";
+import { DEMO_VISITS, REAL_REONIC_VISITS } from "@/lib/mockData";
 import { MOCK_SCHEMA } from "@/lib/mockSchema";
 import type {
   ChecklistSchema,
@@ -53,26 +55,33 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    void fetchSchema().then((res) => setSchema(res.data));
-  }, []);
-
-  useEffect(() => {
     let active = true;
     setLoading(true);
     setCustomerLink(null);
-    void loadDemoVisit(visitId).then((res) => {
+    const isReonic = visitId.startsWith("reonic_");
+    const run = async () => {
+      const [schemaRes, visitRes] = isReonic
+        ? await Promise.all([
+            fetchRealReonicSchema(),
+            loadRealReonicVisit(Number(visitId.replace("reonic_", "")) || 1),
+          ])
+        : await Promise.all([fetchSchema(), loadDemoVisit(visitId)]);
       if (!active) return;
-      setVisit(res.data);
-      setSource(res.source);
-      const firstConflict = Object.values(res.data.items).find((i) => i.status === "conflict");
-      const firstIssue = Object.values(res.data.items).find((i) => i.status !== "filled");
+      setSchema(schemaRes.data);
+      setVisit(visitRes.data);
+      setSource(visitRes.source);
+      const firstConflict = Object.values(visitRes.data.items).find((i) => i.status === "conflict");
+      const firstIssue = Object.values(visitRes.data.items).find((i) => i.status !== "filled");
       setSelectedItemId(firstConflict?.item_id ?? firstIssue?.item_id ?? null);
       setLoading(false);
-    });
+    };
+    void run();
     return () => {
       active = false;
     };
   }, [visitId]);
+
+  const isRealReonic = Boolean(visit?.visit_id.startsWith("reonic_"));
 
   const attentionItems = useMemo(() => {
     if (!visit) return [];
@@ -206,6 +215,22 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
                   }`}
                 >
                   {d.label}
+                </button>
+              ))}
+              <span className="mx-1 h-4 w-px bg-border" aria-hidden="true" />
+              {REAL_REONIC_VISITS.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  title={r.summary}
+                  onClick={() => setVisitId(r.id)}
+                  className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                    visitId === r.id
+                      ? "border-status-live bg-status-live text-white"
+                      : "border-border bg-surface text-status-live hover:bg-surface-muted"
+                  }`}
+                >
+                  {r.label}
                 </button>
               ))}
             </div>
@@ -400,7 +425,7 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
                       title={`Photo Shows${photoEv?.file ? ` (${photoEv.file})` : ""}`}
                       detail={photoEv?.detail ?? conflict.conflict_photo_fact ?? "Visual observation"}
                       confidence={conflict.confidence ?? undefined}
-                      thumbnailUrl={photoEv?.file ? resolveImageUrl(photoEv.file) : undefined}
+                      thumbnailUrl={photoEv?.file ? resolveImageUrl(photoEv.file, isRealReonic) : undefined}
                     />
                   </div>
 
@@ -499,7 +524,7 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
                         title={ev.file ?? (ev.segment ? `Transcript Seg #${ev.segment}` : ev.type)}
                         detail={ev.quote ?? ev.detail ?? "Recorded evidence"}
                         confidence={selectedItem.confidence ?? undefined}
-                        thumbnailUrl={ev.file ? resolveImageUrl(ev.file) : undefined}
+                        thumbnailUrl={ev.file ? resolveImageUrl(ev.file, isRealReonic) : undefined}
                       />
                     ))}
                   </div>

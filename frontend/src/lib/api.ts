@@ -22,9 +22,10 @@ export const API_BASE =
   (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "") ??
   "http://localhost:8000";
 
-export function resolveImageUrl(filename: string): string {
+export function resolveImageUrl(filename: string, isRealReonic = false): string {
   if (filename.startsWith("http") || filename.startsWith("data:")) return filename;
-  return `${API_BASE}/images/${encodeURIComponent(filename)}`;
+  const prefix = isRealReonic ? "/reonic-images" : "/images";
+  return `${API_BASE}${prefix}/${encodeURIComponent(filename)}`;
 }
 
 async function fetchJson<T>(path: string, init?: RequestInit, timeoutMs = 4500): Promise<T> {
@@ -136,6 +137,20 @@ export async function postOfflineAuditPhoto(params: {
   fieldNote: string;
   visualTag?: string;
 }): Promise<ApiResult<OfflineAuditEnvelope>> {
+  const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+  if (isOffline) {
+    return {
+      data: buildOfflineFallbackAudit(
+        params.quality,
+        params.fieldNote,
+        params.capturedSlots,
+        params.availableSlots,
+        params.visualTag
+      ),
+      source: "mock_fallback",
+    };
+  }
+
   const form = new FormData();
   form.append("file", params.file);
   form.append("trades_in_scope", params.trades.join(","));
@@ -161,6 +176,63 @@ export async function postOfflineAuditPhoto(params: {
       ),
       source: "mock_fallback",
     };
+  }
+}
+
+export async function syncQueuedPhotoToBackend(params: {
+  file: File;
+  trades: TradeType[];
+  capturedSlots: string[];
+  availableSlots: string[];
+  fieldNote: string;
+  visualTag?: string;
+}): Promise<boolean> {
+  if (typeof navigator !== "undefined" && !navigator.onLine) return false;
+  const form = new FormData();
+  form.append("file", params.file);
+  form.append("trades_in_scope", params.trades.join(","));
+  form.append("captured_slots", params.capturedSlots.join(","));
+  form.append("available_slots", params.availableSlots.join(","));
+  form.append("field_note", params.fieldNote);
+  if (params.visualTag) form.append("visual_tag", params.visualTag);
+  try {
+    await fetchJson<OfflineAuditEnvelope>("/api/offline/audit-photo", {
+      method: "POST",
+      body: form,
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function fetchRealReonicSchema(): Promise<ApiResult<ChecklistSchema>> {
+  try {
+    return {
+      data: await fetchJson<ChecklistSchema>("/api/reonic/real-pack/schema"),
+      source: "live",
+    };
+  } catch {
+    return { data: MOCK_SCHEMA, source: "mock_fallback" };
+  }
+}
+
+export async function loadRealReonicVisit(
+  transcriptIdx: number
+): Promise<ApiResult<VisitAuditResult>> {
+  try {
+    const data = await fetchJson<VisitAuditResult>(
+      `/api/visits/reonic/${transcriptIdx}`,
+      { method: "POST" },
+      12000
+    );
+    return { data, source: "live" };
+  } catch {
+    const fallback = getMockVisit(`visit_0${Math.min(5, Math.max(1, transcriptIdx))}`);
+    fallback.visit_id = `reonic_transcript_${transcriptIdx}`;
+    fallback.customer_name = `Reonic Real Visit #${transcriptIdx} (Offline Fallback)`;
+    fallback.address = "Reonic Hackathon Real Pack (connect FastAPI backend for 76-item + 48-photo live reconcile)";
+    return { data: fallback, source: "mock_fallback" };
   }
 }
 
