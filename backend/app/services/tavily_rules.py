@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import logging
+
 from backend.app.config import settings
 from contracts.schemas import ComplianceCitation
+
+logger = logging.getLogger(__name__)
 
 OFFLINE_RULE_CITATIONS: dict[str, ComplianceCitation] = {
     "VDE-AR-N-4100": ComplianceCitation(
@@ -79,7 +83,7 @@ def lookup_rule_citations(rule_code: str, max_results: int = 2) -> list[Complian
                 )
             if citations:
                 return citations
-        except Exception:
-            pass
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Tavily lookup failed for %s; using offline reference: %s", normalized, exc)
 
     return [fallback] if fallback else []

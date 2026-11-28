@@ -1,0 +1,567 @@
+"""In-memory visit store with demo visit auto-loading, incremental updates and Customer Check Link."""
+
+from __future__ import annotations
+
+import base64
+import json
+import logging
+import mimetypes
+import re
+import secrets
+import uuid
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from backend.app.config import REPO_ROOT, settings
+from backend.app.services import clickhouse_store
+from backend.app.services.checklist_engine import (
+    build_empty_filled_items,
+    collect_active_items,
+    compute_readiness_metrics,
+    list_fillable_slot_ids,
+    load_schema_from_dir,
+)
+from backend.app.services.gemini_pipeline import (
+    assemble_visit_from_stages,
+    reconcile_visit,
+    stage1_analyze_photo,
+)
+from backend.app.services.local_slm import run_offline_audit
+from backend.app.services.vision_tagger import inspect_photo_bytes
+from contracts.schemas import (
+    ChecklistSchema,
+    CustomerCheckItem,
+    CustomerCheckLinkResponse,
+    CustomerCheckSubmitRequest,
+    EvidenceRef,
+    ItemPatchRequest,
+    ItemStatus,
+    ItemType,
+    OfflineAuditInput,
+    OverrideDiffRecord,
+    PhotoAction,
+    SiteVisitPhotoInput,
+    VisitAuditResult,
+    VisitReconcileRequest,
+)
+
+logger = logging.getLogger(__name__)
+DEMO_VISITS_DIR = REPO_ROOT / "evals" / "synthetic_visits"
+
+
+def _stringify_value(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, (list, dict)):
+        return json.dumps(value, ensure_ascii=False)
+    return str(value)
+
+
+def _safe_visit_id(visit_id: str) -> str:
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", visit_id):
+        raise KeyError(f"Invalid visit_id: {visit_id}")
+    return visit_id
+
+
+def _recompute_visit_visibility(
+    visit: VisitAuditResult,
+    schema: ChecklistSchema,
+) -> VisitAuditResult:
+    """Re-evaluate show_if rules and readiness metrics while preserving all existing active items."""
+    current_values = {iid: it.value for iid, it in visit.items.items()}
+    fresh_items = build_empty_filled_items(schema, visit.trades_in_scope, current_values)
+    spec_by_id = {
+        item.id: item
+        for _, _, item in collect_active_items(schema, visit.trades_in_scope, current_values)
+    }
+
+    updated_items = {}
+    for iid, default_item in fresh_items.items():
+        if iid in visit.items:
+            updated_items[iid] = visit.items[iid]
+        else:
+            spec = spec_by_id[iid]
+            if default_item.status == ItemStatus.MISSING and not default_item.customer_question:
+                default_item.customer_question = (
+                    f"Please upload one clear, well-lit photo for: {spec.label}."
+                    if spec.type == ItemType.IMAGE
+                    else f"Could you please confirm or provide: {spec.label}?"
+                )
+            updated_items[iid] = default_item
+
+    metrics = compute_readiness_metrics(updated_items)
+    visit.items = updated_items
+    visit.readiness_score = metrics["readiness_score"]
+    visit.total_active_items = metrics["total_active_items"]
+    visit.filled_count = metrics["filled_count"]
+    visit.missing_count = metrics["missing_count"]
+    visit.conflict_count = metrics["conflict_count"]
+    visit.needs_human_count = metrics["needs_human_count"]
+    visit.updated_at = datetime.now(UTC).isoformat()
+    return visit
+
+
+class VisitStore:
+    """Thread-safe in-memory store for reconciled visits, schemas and customer verify tokens."""
+
+    def __init__(self, demo_dir: Path | None = None) -> None:
+        self.demo_dir = demo_dir or DEMO_VISITS_DIR
+        self._visits: dict[str, VisitAuditResult] = {}
+        self._requests: dict[str, VisitReconcileRequest] = {}
+        self._schemas: dict[str, ChecklistSchema] = {}
+        self._tokens: dict[str, str] = {}
+
+    def get_active_schema(self) -> ChecklistSchema:
+        return load_schema_from_dir(settings.resolved_reonic_dir)
+
+    def _demo_fixture_path(self, visit_id: str) -> Path:
+        safe = _safe_visit_id(visit_id)
+        return self.demo_dir / f"{safe}.json"
+
+    def list_demo_visit_ids(self) -> list[str]:
+        if not self.demo_dir.exists():
+            return []
+        return sorted(p.stem for p in self.demo_dir.glob("visit_*.json"))
+
+    def load_demo_fixture(self, visit_id: str) -> dict[str, Any]:
+        path = self._demo_fixture_path(visit_id)
+        if not path.is_file():
+            raise KeyError(f"Demo visit '{visit_id}' not found")
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def load_and_reconcile_demo_visit(self, visit_id: str) -> VisitAuditResult:
+        fixture = self.load_demo_fixture(visit_id)
+        req_data = fixture.get("request") or fixture
+        request = VisitReconcileRequest.model_validate(req_data)
+        request.visit_id = visit_id
+        return self.reconcile_and_store(request)
+
+    def reconcile_and_store(self, request: VisitReconcileRequest) -> VisitAuditResult:
+        visit_id = request.visit_id or f"visit_{uuid.uuid4().hex[:8]}"
+        req_copy = request.model_copy(deep=True)
+        req_copy.visit_id = visit_id
+        schema = req_copy.checklist_schema or self.get_active_schema()
+        result = reconcile_visit(req_copy, schema=schema)
+        self._visits[visit_id] = result
+        self._requests[visit_id] = req_copy
+        self._schemas[visit_id] = schema
+        return result
+
+    def get_visit(self, visit_id: str, auto_load_demo: bool = True) -> VisitAuditResult | None:
+        if visit_id in self._visits:
+            return self._visits[visit_id]
+        if auto_load_demo:
+            try:
+                if self._demo_fixture_path(visit_id).is_file():
+                    return self.load_and_reconcile_demo_visit(visit_id)
+            except KeyError:
+                return None
+        return None
+
+    def list_visits(self) -> list[dict[str, Any]]:
+        summaries: list[dict[str, Any]] = []
+        seen: set[str] = set()
+
+        for vid, visit in self._visits.items():
+            seen.add(vid)
+            summaries.append(
+                {
+                    "visit_id": visit.visit_id,
+                    "customer_name": visit.customer_name,
+                    "address": visit.address,
+                    "trades_in_scope": [t.value for t in visit.trades_in_scope],
+                    "readiness_score": visit.readiness_score,
+                    "filled_count": visit.filled_count,
+                    "missing_count": visit.missing_count,
+                    "conflict_count": visit.conflict_count,
+                    "needs_human_count": visit.needs_human_count,
+                    "flags_count": len(visit.flags),
+                    "pipeline_mode": visit.pipeline_mode,
+                    "updated_at": visit.updated_at,
+                    "loaded": True,
+                }
+            )
+
+        for vid in self.list_demo_visit_ids():
+            if vid in seen:
+                continue
+            try:
+                fixture = self.load_demo_fixture(vid)
+                req = fixture.get("request") or {}
+                summaries.append(
+                    {
+                        "visit_id": vid,
+                        "title": fixture.get("title", vid),
+                        "description": fixture.get("description", ""),
+                        "customer_name": req.get("customer_name", "Demo Customer"),
+                        "address": req.get("address", ""),
+                        "trades_in_scope": req.get("trades_in_scope", []),
+                        "readiness_score": None,
+                        "filled_count": 0,
+                        "missing_count": 0,
+                        "conflict_count": 0,
+                        "needs_human_count": 0,
+                        "flags_count": 0,
+                        "pipeline_mode": "deterministic_fallback",
+                        "updated_at": None,
+                        "loaded": False,
+                    }
+                )
+            except (KeyError, OSError, json.JSONDecodeError) as exc:
+                logger.warning("Skipping invalid demo visit fixture %s: %s", vid, exc)
+                continue
+
+        return summaries
+
+    def patch_item(
+        self,
+        visit_id: str,
+        item_id: str,
+        patch: ItemPatchRequest,
+    ) -> VisitAuditResult:
+        visit = self.get_visit(visit_id, auto_load_demo=True)
+        if visit is None:
+            raise KeyError(f"Visit '{visit_id}' not found")
+        if item_id not in visit.items:
+            raise KeyError(f"Item '{item_id}' not found in visit '{visit_id}'")
+
+        item = visit.items[item_id]
+        previous_value = item.value
+        previous_status = item.status.value
+
+        if patch.value is not None:
+            item.value = patch.value
+
+        if patch.status is not None:
+            item.status = patch.status
+        elif patch.value is not None:
+            is_empty = patch.value == "" or patch.value == []
+            item.status = ItemStatus.MISSING if is_empty else ItemStatus.FILLED
+
+        if patch.note is not None:
+            item.note = patch.note
+
+        item.human_locked = patch.lock_human
+        if item.status == ItemStatus.FILLED:
+            item.customer_question = None
+
+        item.evidence.append(
+            EvidenceRef(
+                type="human_edit",
+                detail=f"Updated by {patch.editor}",
+            )
+        )
+
+        schema = self._schemas.get(visit_id) or self.get_active_schema()
+        _recompute_visit_visibility(visit, schema)
+
+        clickhouse_store.get_eval_store().insert_override_diff(
+            OverrideDiffRecord(
+                visit_id=visit_id,
+                item_id=item_id,
+                previous_value=_stringify_value(previous_value),
+                new_value=_stringify_value(item.value),
+                previous_status=previous_status,
+                new_status=item.status.value,
+                editor=patch.editor,
+            )
+        )
+        return visit
+
+    def add_photo(
+        self,
+        visit_id: str,
+        image_bytes: bytes,
+        filename: str = "upload.jpg",
+        field_note: str = "",
+        visual_tag_override: str | None = None,
+        slot_hint: str | None = None,
+    ) -> VisitAuditResult:
+        visit = self.get_visit(visit_id, auto_load_demo=True)
+        if visit is None:
+            raise KeyError(f"Visit '{visit_id}' not found")
+
+        schema = self._schemas.get(visit_id) or self.get_active_schema()
+        photo_check, _, _ = inspect_photo_bytes(
+            image_bytes=image_bytes,
+            filename=filename,
+            field_note=field_note,
+            visual_tag_override=visual_tag_override,
+        )
+        guessed_mime = mimetypes.guess_type(filename)[0] or "image/jpeg"
+        photo_input = SiteVisitPhotoInput(
+            filename=filename,
+            visual_tag=photo_check.visual_tag,
+            image_base64=base64.b64encode(image_bytes).decode("ascii"),
+            mime_type=guessed_mime,
+            blur_ok=photo_check.blur_ok,
+            glare_ok=photo_check.glare_ok,
+            brightness_ok=photo_check.brightness_ok,
+        )
+
+        all_trade_image_slots = [
+            it
+            for block in schema.blocks
+            if not block.trade or block.trade in {t.value for t in visit.trades_in_scope}
+            for segment in block.segments
+            for it in segment.items
+            if it.type == ItemType.IMAGE
+        ]
+        stage1_res, used_live = stage1_analyze_photo(photo_input, all_trade_image_slots)
+        if (
+            slot_hint
+            and slot_hint not in stage1_res.matched_image_slots
+            and any(s.id == slot_hint for s in all_trade_image_slots)
+        ):
+            stage1_res.matched_image_slots.append(slot_hint)
+
+        updated_photos = [*visit.photo_analyses, stage1_res]
+        req = self._requests.get(visit_id)
+        voice_notes = list(req.voice_notes) if req else []
+        if field_note.strip():
+            voice_notes.append(field_note.strip())
+        if req is not None:
+            req.photos.append(photo_input)
+            req.voice_notes = voice_notes
+
+        updated = assemble_visit_from_stages(
+            visit_id=visit.visit_id,
+            customer_name=visit.customer_name,
+            address=visit.address,
+            trades_in_scope=visit.trades_in_scope,
+            schema=schema,
+            photo_analyses=updated_photos,
+            claims=visit.transcript_claims,
+            voice_notes=voice_notes,
+            existing_items=visit.items,
+            pipeline_mode="gemini_live" if (used_live or visit.pipeline_mode == "gemini_live") else "deterministic_fallback",
+            use_live_gemini=bool(settings.gemini_api_key.strip()),
+        )
+        self._visits[visit_id] = updated
+        return updated
+
+    def _build_customer_check_response(
+        self,
+        token: str,
+        visit: VisitAuditResult,
+    ) -> CustomerCheckLinkResponse:
+        schema = self._schemas.get(visit.visit_id) or self.get_active_schema()
+        current_values = {iid: it.value for iid, it in visit.items.items()}
+        spec_by_id = {
+            it.id: it
+            for _, _, it in collect_active_items(schema, visit.trades_in_scope, current_values)
+        }
+
+        pending: list[CustomerCheckItem] = []
+        for item in visit.items.values():
+            if item.type in {ItemType.TITLE, ItemType.DESCRIPTION, ItemType.SIGNATURE}:
+                continue
+            if item.status in {ItemStatus.MISSING, ItemStatus.CONFLICT}:
+                spec = spec_by_id.get(item.item_id)
+                pending.append(
+                    CustomerCheckItem(
+                        item_id=item.item_id,
+                        label=item.label,
+                        type=item.type,
+                        status=item.status,
+                        question=item.customer_question or f"Please confirm or upload: {item.label}",
+                        options=spec.options if spec else [],
+                        current_value=item.value,
+                    )
+                )
+
+        sig_items = [it for it in visit.items.values() if it.type == ItemType.SIGNATURE]
+        requires_signature = len(sig_items) > 0
+        signed = requires_signature and all(it.status == ItemStatus.FILLED for it in sig_items)
+
+        return CustomerCheckLinkResponse(
+            token=token,
+            visit_id=visit.visit_id,
+            verify_url=f"/verify/{token}",
+            customer_name=visit.customer_name,
+            address=visit.address,
+            pending_items=pending,
+            requires_signature=requires_signature,
+            signed=signed,
+        )
+
+    def create_customer_link(self, visit_id: str) -> CustomerCheckLinkResponse:
+        visit = self.get_visit(visit_id, auto_load_demo=True)
+        if visit is None:
+            raise KeyError(f"Visit '{visit_id}' not found")
+        token = secrets.token_urlsafe(12)
+        self._tokens[token] = visit_id
+        return self._build_customer_check_response(token, visit)
+
+    def get_customer_link(self, token: str) -> CustomerCheckLinkResponse | None:
+        visit_id = self._tokens.get(token)
+        if not visit_id:
+            return None
+        visit = self.get_visit(visit_id, auto_load_demo=False)
+        if visit is None:
+            return None
+        return self._build_customer_check_response(token, visit)
+
+    async def check_customer_photo(
+        self,
+        token: str,
+        image_bytes: bytes,
+        filename: str = "customer_photo.jpg",
+        field_note: str = "",
+        slot_hint: str | None = None,
+    ) -> dict[str, Any]:
+        visit_id = self._tokens.get(token)
+        if not visit_id:
+            raise KeyError(f"Invalid verification token '{token}'")
+        visit = self.get_visit(visit_id, auto_load_demo=False)
+        if visit is None:
+            raise KeyError(f"Visit '{visit_id}' not found")
+
+        schema = self._schemas.get(visit_id) or self.get_active_schema()
+        current_values = {iid: it.value for iid, it in visit.items.items()}
+        captured_slots = [
+            iid
+            for iid, it in visit.items.items()
+            if it.status == ItemStatus.FILLED
+        ]
+        available_slots = list_fillable_slot_ids(schema, visit.trades_in_scope, current_values)
+
+        photo_check, metrics, vision_mode = inspect_photo_bytes(
+            image_bytes=image_bytes,
+            filename=filename,
+            field_note=field_note,
+        )
+        audit_input = OfflineAuditInput(
+            trades_in_scope=visit.trades_in_scope,
+            captured_slots=captured_slots,
+            available_slots=available_slots,
+            photo_check=photo_check,
+            field_note=field_note,
+        )
+        envelope = await run_offline_audit(audit_input, vision_mode=vision_mode)
+        accepted = envelope.audit.photo_action == PhotoAction.ACCEPT
+
+        if accepted:
+            effective_slot = (
+                slot_hint
+                or (
+                    envelope.audit.assigned_slot
+                    if envelope.audit.assigned_slot != "unknown"
+                    else None
+                )
+            )
+            self.add_photo(
+                visit_id=visit_id,
+                image_bytes=image_bytes,
+                filename=filename,
+                field_note=field_note,
+                visual_tag_override=photo_check.visual_tag,
+                slot_hint=effective_slot,
+            )
+
+        payload = envelope.model_dump()
+        payload["accepted"] = accepted
+        payload["visit_id"] = visit_id
+        payload["quality_metrics"] = {
+            "blur_score": metrics.blur_score,
+            "glare_ratio": metrics.glare_ratio,
+            "brightness_mean": metrics.brightness_mean,
+            "blur_ok": metrics.blur_ok,
+            "glare_ok": metrics.glare_ok,
+            "brightness_ok": metrics.brightness_ok,
+        }
+        return payload
+
+    def submit_customer_check(
+        self,
+        token: str,
+        submission: CustomerCheckSubmitRequest,
+    ) -> VisitAuditResult:
+        visit_id = self._tokens.get(token)
+        if not visit_id:
+            raise KeyError(f"Invalid verification token '{token}'")
+        visit = self.get_visit(visit_id, auto_load_demo=False)
+        if visit is None:
+            raise KeyError(f"Visit '{visit_id}' not found")
+
+        eval_store = clickhouse_store.get_eval_store()
+        editor_name = submission.signature_name or "homeowner"
+
+        for item_id, answer in submission.answers.items():
+            if item_id not in visit.items:
+                continue
+            item = visit.items[item_id]
+            if item.type in {ItemType.TITLE, ItemType.DESCRIPTION, ItemType.SIGNATURE}:
+                continue
+            prev_val = item.value
+            prev_status = item.status.value
+            item.value = answer
+            item.status = ItemStatus.FILLED
+            item.human_locked = True
+            item.customer_question = None
+            item.note = f"Confirmed by homeowner via Customer Check Link ({editor_name})."
+            item.evidence.append(
+                EvidenceRef(
+                    type="customer_check",
+                    detail=f"Submitted by {editor_name}",
+                )
+            )
+            eval_store.insert_override_diff(
+                OverrideDiffRecord(
+                    visit_id=visit_id,
+                    item_id=item_id,
+                    previous_value=_stringify_value(prev_val),
+                    new_value=_stringify_value(item.value),
+                    previous_status=prev_status,
+                    new_status=item.status.value,
+                    editor=editor_name,
+                )
+            )
+
+        if submission.signature_name or submission.signature_data_url:
+            signed_at = datetime.now(UTC).isoformat()
+            for item in visit.items.values():
+                if item.type != ItemType.SIGNATURE:
+                    continue
+                prev_val = item.value
+                prev_status = item.status.value
+                item.value = {
+                    "signature_name": submission.signature_name or "Homeowner",
+                    "signature_data_url": submission.signature_data_url,
+                    "signed_at": signed_at,
+                }
+                item.status = ItemStatus.FILLED
+                item.human_locked = True
+                item.customer_question = None
+                item.note = f"Signed by homeowner: {submission.signature_name or 'Homeowner'}"
+                item.evidence.append(
+                    EvidenceRef(
+                        type="customer_check",
+                        detail=f"Human signature captured from {submission.signature_name or 'Homeowner'}",
+                    )
+                )
+                eval_store.insert_override_diff(
+                    OverrideDiffRecord(
+                        visit_id=visit_id,
+                        item_id=item.item_id,
+                        previous_value=_stringify_value(prev_val),
+                        new_value=_stringify_value(item.value),
+                        previous_status=prev_status,
+                        new_status=item.status.value,
+                        editor=editor_name,
+                    )
+                )
+
+        schema = self._schemas.get(visit_id) or self.get_active_schema()
+        return _recompute_visit_visibility(visit, schema)
+
+
+_VISIT_STORE: VisitStore | None = None
+
+
+def get_visit_store() -> VisitStore:
+    global _VISIT_STORE
+    if _VISIT_STORE is None:
+        _VISIT_STORE = VisitStore()
+    return _VISIT_STORE

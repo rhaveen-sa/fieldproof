@@ -1,0 +1,314 @@
+"""FieldProof AI FastAPI application exposing offline edge audit, 4-stage reconciliation and Customer Check Link."""
+
+from __future__ import annotations
+
+import json
+from typing import Annotated, Any
+
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from backend.app.config import REPO_ROOT, settings
+from backend.app.services import clickhouse_store
+from backend.app.services.checklist_engine import list_fillable_slot_ids
+from backend.app.services.gradium_voice import synthesize_spoken_prompt, transcribe_voice_note
+from backend.app.services.local_slm import run_offline_audit
+from backend.app.services.vision_tagger import inspect_photo_bytes
+from backend.app.services.visit_store import get_visit_store
+from contracts.schemas import (
+    ChecklistSchema,
+    CustomerCheckLinkResponse,
+    CustomerCheckSubmitRequest,
+    ItemPatchRequest,
+    OfflineAuditEnvelope,
+    OfflineAuditInput,
+    TradeType,
+    VisitAuditResult,
+    VisitReconcileRequest,
+)
+
+app = FastAPI(
+    title="FieldProof AI API",
+    version="0.1.0",
+    description="Offline-first site-visit audit agent for solar PV, battery, heat pump and wallbox installations.",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+_images_dir = settings.resolved_reonic_dir / "images"
+if not _images_dir.exists():
+    _images_dir = REPO_ROOT / "data" / "sample-reonic-challenge" / "images"
+if _images_dir.exists():
+    app.mount("/images", StaticFiles(directory=str(_images_dir)), name="images")
+
+
+class VoiceSpeakRequest(BaseModel):
+    text: str
+
+
+def _parse_str_list(raw: str) -> list[str]:
+    cleaned = raw.strip()
+    if not cleaned:
+        return []
+    if cleaned.startswith("["):
+        try:
+            loaded = json.loads(cleaned)
+            if isinstance(loaded, list):
+                return [str(x).strip() for x in loaded if str(x).strip()]
+        except json.JSONDecodeError:
+            pass
+    return [part.strip() for part in cleaned.split(",") if part.strip()]
+
+
+def _parse_trades(raw: str) -> list[TradeType]:
+    tokens = _parse_str_list(raw)
+    trades: list[TradeType] = []
+    for tok in tokens:
+        try:
+            trades.append(TradeType(tok.upper()))
+        except ValueError:
+            continue
+    return trades or [TradeType.PV]
+
+
+# ---------------------------------------------------------------------------
+# Health & Schema
+# ---------------------------------------------------------------------------
+
+
+@app.get("/health")
+def health_check() -> dict[str, Any]:
+    return {
+        "status": "ok",
+        "service": "fieldproof-ai",
+        "gemini_mode": "gemini_live" if settings.gemini_api_key.strip() else "deterministic_fallback",
+        "gemini_model": settings.gemini_model,
+        "vision_backend": settings.vision_backend,
+        "reonic_data_dir": str(settings.resolved_reonic_dir),
+    }
+
+
+@app.get("/api/schema")
+def get_active_schema() -> ChecklistSchema:
+    return get_visit_store().get_active_schema()
+
+
+# ---------------------------------------------------------------------------
+# Offline Edge Audit (Worker Phone Mode)
+# ---------------------------------------------------------------------------
+
+
+@app.post("/api/offline/audit")
+async def offline_audit(payload: OfflineAuditInput) -> OfflineAuditEnvelope:
+    return await run_offline_audit(payload, vision_mode="caller_supplied")
+
+
+@app.post("/api/offline/audit-photo")
+async def offline_audit_photo(
+    file: Annotated[UploadFile, File()],
+    trades_in_scope: Annotated[str, Form()] = "PV,HEAT_PUMP",
+    captured_slots: Annotated[str, Form()] = "",
+    available_slots: Annotated[str, Form()] = "",
+    field_note: Annotated[str, Form()] = "",
+    visual_tag: Annotated[str | None, Form()] = None,
+) -> OfflineAuditEnvelope:
+    image_bytes = await file.read()
+    if not image_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded image file is empty.")
+
+    trades = _parse_trades(trades_in_scope)
+    captured = _parse_str_list(captured_slots)
+    avail = _parse_str_list(available_slots)
+    if not avail:
+        schema = get_visit_store().get_active_schema()
+        avail = list_fillable_slot_ids(schema, trades)
+
+    photo_check, _, vision_mode = inspect_photo_bytes(
+        image_bytes=image_bytes,
+        filename=file.filename or "capture.jpg",
+        field_note=field_note,
+        visual_tag_override=visual_tag,
+    )
+    audit_input = OfflineAuditInput(
+        trades_in_scope=trades,
+        captured_slots=captured,
+        available_slots=avail,
+        photo_check=photo_check,
+        field_note=field_note,
+    )
+    return await run_offline_audit(audit_input, vision_mode=vision_mode)
+
+
+# ---------------------------------------------------------------------------
+# Online Reconciliation & Planner Cockpit
+# ---------------------------------------------------------------------------
+
+
+@app.get("/api/visits")
+def list_visits() -> list[dict[str, Any]]:
+    return get_visit_store().list_visits()
+
+
+@app.post("/api/visits/reconcile")
+def reconcile_visit_endpoint(payload: VisitReconcileRequest) -> VisitAuditResult:
+    return get_visit_store().reconcile_and_store(payload)
+
+
+@app.post("/api/visits/demo/{visit_id}")
+def load_demo_visit(visit_id: str) -> VisitAuditResult:
+    try:
+        return get_visit_store().load_and_reconcile_demo_visit(visit_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.get("/api/visits/{visit_id}")
+def get_visit(visit_id: str) -> VisitAuditResult:
+    visit = get_visit_store().get_visit(visit_id, auto_load_demo=True)
+    if visit is None:
+        raise HTTPException(status_code=404, detail=f"Visit '{visit_id}' not found")
+    return visit
+
+
+@app.patch("/api/visits/{visit_id}/items/{item_id}")
+def patch_visit_item(
+    visit_id: str,
+    item_id: str,
+    patch: ItemPatchRequest,
+) -> VisitAuditResult:
+    try:
+        return get_visit_store().patch_item(visit_id, item_id, patch)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/api/visits/{visit_id}/photos")
+async def upload_visit_photo(
+    visit_id: str,
+    file: Annotated[UploadFile, File()],
+    field_note: Annotated[str, Form()] = "",
+    visual_tag: Annotated[str | None, Form()] = None,
+    slot_id: Annotated[str | None, Form()] = None,
+) -> VisitAuditResult:
+    image_bytes = await file.read()
+    if not image_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded image file is empty.")
+    try:
+        return get_visit_store().add_photo(
+            visit_id=visit_id,
+            image_bytes=image_bytes,
+            filename=file.filename or "upload.jpg",
+            field_note=field_note,
+            visual_tag_override=visual_tag,
+            slot_hint=slot_id,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+# ---------------------------------------------------------------------------
+# Customer Check Link (/verify/{token})
+# ---------------------------------------------------------------------------
+
+
+@app.post("/api/visits/{visit_id}/customer-link")
+def create_customer_link(visit_id: str) -> CustomerCheckLinkResponse:
+    try:
+        return get_visit_store().create_customer_link(visit_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.get("/api/verify/{token}")
+def get_customer_verification(token: str) -> CustomerCheckLinkResponse:
+    link = get_visit_store().get_customer_link(token)
+    if link is None:
+        raise HTTPException(status_code=404, detail=f"Verification token '{token}' not found")
+    return link
+
+
+@app.post("/api/verify/{token}/photo-check")
+async def customer_photo_check(
+    token: str,
+    file: Annotated[UploadFile, File()],
+    field_note: Annotated[str, Form()] = "",
+    slot_id: Annotated[str | None, Form()] = None,
+) -> dict[str, Any]:
+    image_bytes = await file.read()
+    if not image_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded image file is empty.")
+    try:
+        return await get_visit_store().check_customer_photo(
+            token=token,
+            image_bytes=image_bytes,
+            filename=file.filename or "customer_photo.jpg",
+            field_note=field_note,
+            slot_hint=slot_id,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/api/verify/{token}/submit")
+def submit_customer_verification(
+    token: str,
+    payload: CustomerCheckSubmitRequest,
+) -> VisitAuditResult:
+    try:
+        return get_visit_store().submit_customer_check(token, payload)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+# ---------------------------------------------------------------------------
+# Gradium Voice Adapters
+# ---------------------------------------------------------------------------
+
+
+@app.post("/api/voice/transcribe")
+async def voice_transcribe(
+    file: Annotated[UploadFile | None, File()] = None,
+    fallback_text: Annotated[str, Form()] = "",
+) -> dict[str, Any]:
+    audio_bytes = await file.read() if file is not None else b""
+    filename = (file.filename or "note.webm") if file is not None else "note.webm"
+    return await transcribe_voice_note(
+        audio_bytes=audio_bytes,
+        filename=filename,
+        fallback_text=fallback_text,
+    )
+
+
+@app.post("/api/voice/speak")
+async def voice_speak(payload: VoiceSpeakRequest) -> dict[str, Any]:
+    return await synthesize_spoken_prompt(payload.text)
+
+
+# ---------------------------------------------------------------------------
+# ClickHouse Eval Lab
+# ---------------------------------------------------------------------------
+
+
+@app.get("/api/evals/summary")
+def get_eval_summary() -> dict[str, Any]:
+    return clickhouse_store.get_eval_store().get_eval_summary()
+
+
+@app.get("/api/evals/overrides")
+def list_eval_overrides(
+    limit: Annotated[int, Query(ge=1, le=500)] = 50,
+) -> list[dict[str, Any]]:
+    return clickhouse_store.get_eval_store().list_override_diffs(limit=limit)

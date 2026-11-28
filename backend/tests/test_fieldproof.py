@@ -1,0 +1,724 @@
+"""Comprehensive unit and API integration tests for FieldProof."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from backend.app.config import REPO_ROOT, settings
+from backend.app.services import clickhouse_store, visit_store
+from backend.app.services.checklist_engine import (
+    build_empty_filled_items,
+    collect_active_items,
+    list_fillable_slot_ids,
+    load_schema_from_dict,
+    load_schema_from_dir,
+)
+from backend.app.services.clickhouse_store import ClickHouseEvalStore
+from backend.app.services.local_slm import deterministic_offline_audit
+from backend.app.services.vision_tagger import analyze_image_quality, inspect_photo_bytes
+from backend.app.services.visit_store import VisitStore
+from contracts.schemas import (
+    ChecklistSchema,
+    CustomerCheckLinkResponse,
+    EvalRunRecord,
+    ItemStatus,
+    ItemType,
+    OfflineAuditEnvelope,
+    OfflineAuditInput,
+    OfflineAuditOutput,
+    PhotoAction,
+    PhotoCheckInput,
+    TradeType,
+    VisitAuditResult,
+)
+
+SAMPLE_IMAGES_DIR = REPO_ROOT / "data" / "sample-reonic-challenge" / "images"
+SAMPLE_DATA_DIR = REPO_ROOT / "data" / "sample-reonic-challenge"
+
+ALL_TEST_SLOTS = [
+    "photos_roof_surfaces",
+    "photo_roof_tile_closeup",
+    "photos_meter_cabinet",
+    "photo_house_connection_box",
+    "photo_equipotential_bonding",
+    "photo_heating_system",
+    "photo_heat_pump_location",
+    "photo_wallbox_location",
+]
+
+
+# ---------------------------------------------------------------------------
+# 1. Dynamic Reonic Checklist Schema & Visibility Rules
+# ---------------------------------------------------------------------------
+
+
+def test_dynamic_schema_loading_and_all_seven_item_types() -> None:
+    schema = load_schema_from_dir(SAMPLE_DATA_DIR)
+    assert schema.schema_id == "reonic-default"
+    assert len(schema.blocks) >= 5
+
+    all_trades = [TradeType.PV, TradeType.BATTERY, TradeType.HEAT_PUMP, TradeType.WALLBOX]
+    active = collect_active_items(
+        schema,
+        trades_in_scope=all_trades,
+        current_values={"meter_cabinet_replacement_needed": "Yes"},
+    )
+    observed_types = {item.type for _, _, item in active}
+    assert observed_types == set(ItemType)
+
+
+def test_show_if_visibility_rules_for_trades_and_items() -> None:
+    schema = load_schema_from_dir(SAMPLE_DATA_DIR)
+
+    # Trade-level show_if: PV only excludes Heat Pump, Battery and Wallbox blocks.
+    pv_only_ids = {
+        item.id for _, _, item in collect_active_items(schema, trades_in_scope=[TradeType.PV])
+    }
+    assert "roof_tile_type" in pv_only_ids
+    assert "photos_meter_cabinet" in pv_only_ids
+    assert "hot_water_supply" not in pv_only_ids
+    assert "battery_location_notes" not in pv_only_ids
+    assert "photo_wallbox_location" not in pv_only_ids
+
+    # Item-level show_if: photo_equipotential_bonding only active when replacement == "Yes".
+    assert "photo_equipotential_bonding" not in pv_only_ids
+
+    when_no = {
+        item.id
+        for _, _, item in collect_active_items(
+            schema,
+            trades_in_scope=[TradeType.PV],
+            current_values={"meter_cabinet_replacement_needed": "No"},
+        )
+    }
+    assert "photo_equipotential_bonding" not in when_no
+
+    when_yes = {
+        item.id
+        for _, _, item in collect_active_items(
+            schema,
+            trades_in_scope=[TradeType.PV],
+            current_values={"meter_cabinet_replacement_needed": "Yes"},
+        )
+    }
+    assert "photo_equipotential_bonding" in when_yes
+
+
+def test_external_reonic_schema_dict_adaptation() -> None:
+    custom_raw = {
+        "id": "custom-partner-schema",
+        "name": "Partner Custom Visit",
+        "sections": [
+            {
+                "id": "sec_1",
+                "name": "Roof Check",
+                "groups": [
+                    {
+                        "id": "grp_1",
+                        "name": "Basics",
+                        "fields": [
+                            {"key": "hdr", "title": "Intro", "type": "heading"},
+                            {"key": "hint", "title": "Note", "type": "hint"},
+                            {
+                                "key": "has_asbestos",
+                                "title": "Suspected Asbestos?",
+                                "type": "single_select",
+                                "choices": [{"label": "Yes"}, {"label": "No"}],
+                            },
+                            {
+                                "key": "asbestos_photo",
+                                "title": "Close-up Photo",
+                                "type": "photo",
+                                "condition": {"field": "has_asbestos", "value": "Yes"},
+                            },
+                            {"key": "sig", "title": "Sign Off", "type": "signature"},
+                        ],
+                    }
+                ],
+            }
+        ],
+    }
+    parsed = load_schema_from_dict(custom_raw)
+    assert parsed.schema_id == "custom-partner-schema"
+
+    hidden_ids = {item.id for _, _, item in collect_active_items(parsed, [TradeType.PV], {})}
+    assert "asbestos_photo" not in hidden_ids
+
+    shown_ids = {
+        item.id
+        for _, _, item in collect_active_items(parsed, [TradeType.PV], {"has_asbestos": "Yes"})
+    }
+    assert "asbestos_photo" in shown_ids
+
+
+def test_signature_always_needs_human_and_decorative_items_untouched() -> None:
+    schema = load_schema_from_dir(SAMPLE_DATA_DIR)
+    all_trades = [TradeType.PV, TradeType.BATTERY, TradeType.HEAT_PUMP, TradeType.WALLBOX]
+    items = build_empty_filled_items(schema, all_trades)
+
+    assert items["title_customer_basics"].status == ItemStatus.UNTOUCHED
+    assert items["desc_customer_basics"].status == ItemStatus.UNTOUCHED
+
+    sig = items["customer_signature"]
+    assert sig.type == ItemType.SIGNATURE
+    assert sig.value is None
+    assert sig.status == ItemStatus.NEEDS_HUMAN
+
+    fillable = list_fillable_slot_ids(schema, all_trades)
+    assert "customer_signature" not in fillable
+    assert "title_customer_basics" not in fillable
+    assert "desc_customer_basics" not in fillable
+    assert "roof_tile_type" in fillable
+
+
+# ---------------------------------------------------------------------------
+# 2. Local Vision Tagger Quality Checks on Synthetic Diagnostic JPEGs
+# ---------------------------------------------------------------------------
+
+
+def test_analyze_image_quality_on_real_synthetic_jpegs() -> None:
+    blurry = analyze_image_quality((SAMPLE_IMAGES_DIR / "03_meter_cabinet_blurry.jpg").read_bytes())
+    assert blurry.blur_ok is False
+
+    glare = analyze_image_quality((SAMPLE_IMAGES_DIR / "04_hak_closed_cover_glare.jpg").read_bytes())
+    assert glare.glare_ok is False
+
+    dark = analyze_image_quality((SAMPLE_IMAGES_DIR / "09_basement_too_dark.jpg").read_bytes())
+    assert dark.brightness_ok is False
+
+    diazed = analyze_image_quality(
+        (SAMPLE_IMAGES_DIR / "01_meter_cabinet_old_diazed.jpg").read_bytes()
+    )
+    assert diazed.blur_ok is True
+    assert diazed.glare_ok is True
+    assert diazed.brightness_ok is True
+
+    boiler = analyze_image_quality((SAMPLE_IMAGES_DIR / "07_gas_boiler_with_tank.jpg").read_bytes())
+    assert boiler.blur_ok is True
+    assert boiler.glare_ok is True
+    assert boiler.brightness_ok is True
+
+
+def test_inspect_photo_bytes_heuristic_tagging_and_sealed_flag() -> None:
+    raw = (SAMPLE_IMAGES_DIR / "04_hak_closed_cover_glare.jpg").read_bytes()
+    photo_check, metrics, mode = inspect_photo_bytes(
+        raw,
+        filename="04_hak_closed_cover_glare.jpg",
+        field_note="HAK verplombt, Deckel zu",
+    )
+    assert mode == "heuristic"
+    assert metrics.glare_ok is False
+    assert photo_check.glare_ok is False
+    assert photo_check.visual_tag == "house_connection_box_closed_cover"
+    assert photo_check.is_sealed is True
+
+
+# ---------------------------------------------------------------------------
+# 3. Offline SLM Deterministic Audit Rules
+# ---------------------------------------------------------------------------
+
+
+def _assert_valid_offline_output(output: OfflineAuditOutput) -> None:
+    reparsed = OfflineAuditOutput.model_validate_json(output.model_dump_json())
+    assert reparsed == output
+    words = output.spoken_prompt.split()
+    assert 0 < len(words) < 18, f"spoken_prompt must be <18 words, got {len(words)}: {output.spoken_prompt!r}"
+
+
+def test_local_slm_vde_ar_n_4100_and_missing_hak_pas() -> None:
+    payload = OfflineAuditInput(
+        trades_in_scope=[TradeType.PV, TradeType.HEAT_PUMP],
+        captured_slots=[],
+        available_slots=ALL_TEST_SLOTS,
+        photo_check=PhotoCheckInput(
+            blur_ok=True,
+            glare_ok=True,
+            brightness_ok=True,
+            visual_tag="meter_cabinet_old_diazed_wood_backing",
+        ),
+        field_note="ZSK alt, Diazed Schraubsicherungen, kein SLS, kein APZ",
+    )
+    out = deterministic_offline_audit(payload)
+    _assert_valid_offline_output(out)
+    assert out.photo_action == PhotoAction.ACCEPT
+    assert out.assigned_slot == "photos_meter_cabinet"
+    assert any(
+        h.code == "METER_CABINET_REPLACEMENT" and h.rule == "VDE-AR-N-4100" and h.risk_eur == 2500
+        for h in out.hazards
+    )
+    assert "photo_house_connection_box" in out.missing_slots
+    assert "photo_equipotential_bonding" in out.missing_slots
+
+    # Already captured HAK and PAS should not be re-listed in missing_slots.
+    payload_captured = payload.model_copy(
+        update={"captured_slots": ["photo_house_connection_box", "photo_equipotential_bonding"]}
+    )
+    out_captured = deterministic_offline_audit(payload_captured)
+    _assert_valid_offline_output(out_captured)
+    assert "photo_house_connection_box" not in out_captured.missing_slots
+    assert "photo_equipotential_bonding" not in out_captured.missing_slots
+
+
+def test_local_slm_trgs_519_asbestos_and_missing_closeup_year() -> None:
+    payload = OfflineAuditInput(
+        trades_in_scope=[TradeType.PV],
+        captured_slots=[],
+        available_slots=ALL_TEST_SLOTS,
+        photo_check=PhotoCheckInput(
+            blur_ok=True,
+            glare_ok=True,
+            brightness_ok=True,
+            visual_tag="corrugated_fibre_cement_roof",
+        ),
+        field_note="Eternit Wellplatten Baujahr 1984",
+    )
+    out = deterministic_offline_audit(payload)
+    _assert_valid_offline_output(out)
+    assert out.assigned_slot == "photos_roof_surfaces"
+    assert any(
+        h.code == "ASBESTOS_SUSPICION" and h.rule == "TRGS-519" and h.risk_eur == 3500
+        for h in out.hazards
+    )
+    assert "photo_roof_tile_closeup" in out.missing_slots
+    assert "roof_build_year" in out.missing_slots
+
+
+def test_local_slm_ta_laerm_distance_access_and_no_tank_rules() -> None:
+    # Case 1: Neighbor distance < 3m
+    dist_out = deterministic_offline_audit(
+        OfflineAuditInput(
+            trades_in_scope=[TradeType.HEAT_PUMP],
+            available_slots=ALL_TEST_SLOTS,
+            photo_check=PhotoCheckInput(visual_tag="heat_pump_outdoor_location"),
+            field_note="WP Abstand 2.2m zum Nachbar",
+        )
+    )
+    _assert_valid_offline_output(dist_out)
+    assert any(
+        h.code == "HEAT_PUMP_CLEARANCE_OR_TANK" and h.rule == "TA-LAERM" and h.risk_eur == 1800
+        for h in dist_out.hazards
+    )
+
+    # Case 2: Access width < 0.8m
+    width_out = deterministic_offline_audit(
+        OfflineAuditInput(
+            trades_in_scope=[TradeType.HEAT_PUMP],
+            available_slots=ALL_TEST_SLOTS,
+            photo_check=PhotoCheckInput(visual_tag="gas_boiler_with_tank"),
+            field_note="Cellar door width 0.72m narrow passage",
+        )
+    )
+    _assert_valid_offline_output(width_out)
+    assert any(h.code == "HEAT_PUMP_CLEARANCE_OR_TANK" for h in width_out.hazards)
+
+    # Case 3: Instantaneous water heater with no tank space
+    tank_out = deterministic_offline_audit(
+        OfflineAuditInput(
+            trades_in_scope=[TradeType.HEAT_PUMP],
+            available_slots=ALL_TEST_SLOTS,
+            photo_check=PhotoCheckInput(visual_tag="instantaneous_water_heater"),
+            field_note="Durchlauferhitzer, kein Platz fuer Speicher",
+        )
+    )
+    _assert_valid_offline_output(tank_out)
+    assert any(h.code == "HEAT_PUMP_CLEARANCE_OR_TANK" for h in tank_out.hazards)
+
+    # Case 4: Not flagged when HEAT_PUMP is not in trades_in_scope
+    pv_only_out = deterministic_offline_audit(
+        OfflineAuditInput(
+            trades_in_scope=[TradeType.PV],
+            available_slots=ALL_TEST_SLOTS,
+            photo_check=PhotoCheckInput(visual_tag="heat_pump_outdoor_location"),
+            field_note="WP Abstand 2.2m zum Nachbar",
+        )
+    )
+    _assert_valid_offline_output(pv_only_out)
+    assert not any(h.code == "HEAT_PUMP_CLEARANCE_OR_TANK" for h in pv_only_out.hazards)
+
+
+def test_local_slm_source_conflict_and_closed_cover_sealed_vs_unsealed() -> None:
+    conflict_out = deterministic_offline_audit(
+        OfflineAuditInput(
+            trades_in_scope=[TradeType.PV, TradeType.HEAT_PUMP],
+            available_slots=ALL_TEST_SLOTS,
+            photo_check=PhotoCheckInput(visual_tag="gas_boiler_with_tank"),
+            field_note="Homeowner says only a small under-sink instantaneous heater",
+        )
+    )
+    _assert_valid_offline_output(conflict_out)
+    assert conflict_out.source_conflict.has_conflict is True
+    assert conflict_out.source_conflict.detail
+
+    unsealed_out = deterministic_offline_audit(
+        OfflineAuditInput(
+            trades_in_scope=[TradeType.PV],
+            available_slots=ALL_TEST_SLOTS,
+            photo_check=PhotoCheckInput(
+                visual_tag="house_connection_box_closed_cover",
+                is_sealed=False,
+            ),
+            field_note="HAK cover closed, no seal",
+        )
+    )
+    _assert_valid_offline_output(unsealed_out)
+    assert unsealed_out.photo_action == PhotoAction.OPEN_COVER_AND_RETAKE
+
+    sealed_out = deterministic_offline_audit(
+        OfflineAuditInput(
+            trades_in_scope=[TradeType.PV],
+            available_slots=ALL_TEST_SLOTS,
+            photo_check=PhotoCheckInput(
+                visual_tag="house_connection_box_closed_cover",
+                is_sealed=True,
+            ),
+            field_note="HAK verplombt",
+        )
+    )
+    _assert_valid_offline_output(sealed_out)
+    assert sealed_out.photo_action == PhotoAction.ASK_MAIN_FUSE_RATING
+
+    blur_out = deterministic_offline_audit(
+        OfflineAuditInput(
+            trades_in_scope=[TradeType.PV],
+            available_slots=ALL_TEST_SLOTS,
+            photo_check=PhotoCheckInput(blur_ok=False, visual_tag="meter_cabinet_modern_sls"),
+            field_note="Blurry shot",
+        )
+    )
+    _assert_valid_offline_output(blur_out)
+    assert blur_out.photo_action == PhotoAction.RETAKE_PHOTO
+
+
+# ---------------------------------------------------------------------------
+# 4. FastAPI Endpoints & Isolated Embedded ClickHouse Tests
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="session")
+def isolated_chdb_store(tmp_path_factory: pytest.TempPathFactory):
+    """Create a single process-wide temporary chdb store (chdb EmbeddedServer is a singleton)."""
+    chdb_dir = tmp_path_factory.mktemp("fieldproof_chdb")
+    store = ClickHouseEvalStore(data_dir=chdb_dir)
+    yield store, chdb_dir
+    if hasattr(store, "_sess") and hasattr(store._sess, "close"):
+        store._sess.close()
+
+
+@pytest.fixture()
+def isolated_api(
+    isolated_chdb_store: tuple[ClickHouseEvalStore, Path],
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """Provide a TestClient backed by the isolated tmp chdb store and offline keys."""
+    store, chdb_dir = isolated_chdb_store
+    store._sess.query("TRUNCATE TABLE IF EXISTS fieldproof.eval_runs")
+    store._sess.query("TRUNCATE TABLE IF EXISTS fieldproof.override_diffs")
+
+    monkeypatch.setattr(settings, "chdb_data_dir", str(chdb_dir))
+    monkeypatch.setattr(settings, "gemini_api_key", "")
+    monkeypatch.setattr(settings, "tavily_api_key", "")
+    monkeypatch.setattr(settings, "gradium_api_key", "")
+    monkeypatch.setattr(clickhouse_store, "_STORE", store)
+    monkeypatch.setattr(visit_store, "_VISIT_STORE", VisitStore())
+
+    from backend.app.main import app
+
+    with TestClient(app) as client:
+        yield client, store
+
+
+def test_health_and_schema_endpoints(isolated_api) -> None:
+    client, _ = isolated_api
+
+    health = client.get("/health")
+    assert health.status_code == 200
+    body = health.json()
+    assert body.get("status") in {"ok", "healthy"}
+
+    schema_resp = client.get("/api/schema")
+    assert schema_resp.status_code == 200
+    parsed = ChecklistSchema.model_validate(schema_resp.json())
+    assert parsed.schema_id == "reonic-default"
+    assert len(parsed.blocks) >= 5
+
+
+def test_offline_audit_and_audit_photo_endpoints(isolated_api) -> None:
+    client, _ = isolated_api
+
+    audit_payload = OfflineAuditInput(
+        trades_in_scope=[TradeType.PV, TradeType.HEAT_PUMP],
+        captured_slots=[],
+        available_slots=ALL_TEST_SLOTS,
+        photo_check=PhotoCheckInput(
+            blur_ok=True,
+            glare_ok=True,
+            brightness_ok=True,
+            visual_tag="meter_cabinet_old_diazed_wood_backing",
+        ),
+        field_note="Diazed fuses on wooden backing, no SLS",
+    )
+    resp = client.post("/api/offline/audit", json=audit_payload.model_dump(mode="json"))
+    assert resp.status_code == 200
+    envelope = OfflineAuditEnvelope.model_validate(resp.json())
+    assert any(h.code == "METER_CABINET_REPLACEMENT" for h in envelope.audit.hazards)
+    assert len(envelope.audit.spoken_prompt.split()) < 18
+
+    # Blurry photo upload via multipart form
+    blurry_bytes = (SAMPLE_IMAGES_DIR / "03_meter_cabinet_blurry.jpg").read_bytes()
+    photo_resp = client.post(
+        "/api/offline/audit-photo",
+        files={"file": ("03_meter_cabinet_blurry.jpg", blurry_bytes, "image/jpeg")},
+        data={"field_note": "Meter cabinet check"},
+    )
+    assert photo_resp.status_code == 200
+    photo_env = OfflineAuditEnvelope.model_validate(photo_resp.json())
+    assert photo_env.audit.photo_action == PhotoAction.RETAKE_PHOTO
+
+
+@pytest.mark.parametrize(
+    ("visit_id", "expected_flags", "expected_conflicts"),
+    [
+        ("visit_01", {"METER_CABINET_REPLACEMENT", "SOURCE_CONFLICT"}, {"hot_water_supply"}),
+        ("visit_02", {"ASBESTOS_SUSPICION", "HEAT_PUMP_CLEARANCE_OR_TANK"}, set()),
+        ("visit_03", set(), set()),
+        ("visit_04", {"HEAT_PUMP_CLEARANCE_OR_TANK"}, set()),
+        (
+            "visit_05",
+            {"METER_CABINET_REPLACEMENT", "ASBESTOS_SUSPICION", "HEAT_PUMP_CLEARANCE_OR_TANK"},
+            set(),
+        ),
+    ],
+)
+def test_demo_visits_01_to_05_reconciliation(
+    isolated_api,
+    visit_id: str,
+    expected_flags: set[str],
+    expected_conflicts: set[str],
+) -> None:
+    client, _ = isolated_api
+
+    resp = client.post(f"/api/visits/demo/{visit_id}")
+    assert resp.status_code == 200
+    result = VisitAuditResult.model_validate(resp.json())
+    assert result.visit_id == visit_id
+
+    # Signature MUST NEVER be auto-filled by AI
+    sig = result.items["customer_signature"]
+    assert sig.value is None
+    assert sig.status == ItemStatus.NEEDS_HUMAN
+
+    actual_flags = {f.code for f in result.flags}
+    assert expected_flags.issubset(actual_flags)
+    if not expected_flags:
+        assert actual_flags == set()
+
+    actual_conflicts = {
+        k for k, item in result.items.items() if item.status == ItemStatus.CONFLICT
+    }
+    assert actual_conflicts == expected_conflicts
+
+    if visit_id == "visit_01":
+        assert result.items["meter_cabinet_replacement_needed"].value == "Yes"
+        assert "photo_equipotential_bonding" in result.items
+        assert result.items["photo_equipotential_bonding"].status == ItemStatus.MISSING
+    if visit_id == "visit_04":
+        assert result.items["distance_to_neighbors"].value == "<5 m"
+        assert result.items["photos_meter_cabinet"].status == ItemStatus.MISSING
+        assert result.items["photo_house_connection_box"].status == ItemStatus.MISSING
+
+
+def test_patch_item_preserves_human_locked_and_records_override_diff(isolated_api) -> None:
+    client, store = isolated_api
+
+    demo_resp = client.post("/api/visits/demo/visit_01")
+    assert demo_resp.status_code == 200
+
+    patch_resp = client.patch(
+        "/api/visits/visit_01/items/hot_water_supply",
+        json={
+            "value": ["Hot water tank"],
+            "status": "filled",
+            "note": "Confirmed 160L tank in basement photo",
+            "lock_human": True,
+            "editor": "senior-planner",
+        },
+    )
+    assert patch_resp.status_code == 200
+    updated = VisitAuditResult.model_validate(patch_resp.json())
+    item = updated.items["hot_water_supply"]
+    assert item.human_locked is True
+    assert item.value == ["Hot water tank"]
+    assert item.status == ItemStatus.FILLED
+
+    # Patching another item must NOT overwrite the previously human_locked item.
+    second_patch = client.patch(
+        "/api/visits/visit_01/items/project_timeline",
+        json={
+            "value": "In 2-3 months",
+            "status": "filled",
+            "lock_human": True,
+            "editor": "senior-planner",
+        },
+    )
+    assert second_patch.status_code == 200
+    after_second = VisitAuditResult.model_validate(second_patch.json())
+    assert after_second.items["hot_water_supply"].human_locked is True
+    assert after_second.items["hot_water_supply"].value == ["Hot water tank"]
+
+    # Incremental photo upload must ALSO preserve previously human_locked items.
+    photo_bytes = (SAMPLE_IMAGES_DIR / "07_gas_boiler_with_tank.jpg").read_bytes()
+    upload_resp = client.post(
+        "/api/visits/visit_01/photos",
+        files={"file": ("07_gas_boiler_with_tank.jpg", photo_bytes, "image/jpeg")},
+        data={"field_note": "Additional heating photo"},
+    )
+    assert upload_resp.status_code == 200
+    after_upload = VisitAuditResult.model_validate(upload_resp.json())
+    assert after_upload.items["hot_water_supply"].human_locked is True
+    assert after_upload.items["hot_water_supply"].value == ["Hot water tank"]
+
+    # Toggling meter_cabinet_replacement_needed to "No" hides photo_equipotential_bonding via show_if.
+    toggle_resp = client.patch(
+        "/api/visits/visit_01/items/meter_cabinet_replacement_needed",
+        json={"value": "No", "status": "filled", "lock_human": True, "editor": "senior-planner"},
+    )
+    assert toggle_resp.status_code == 200
+    after_toggle = VisitAuditResult.model_validate(toggle_resp.json())
+    assert "photo_equipotential_bonding" not in after_toggle.items
+
+    # Override diff must be persisted in isolated ClickHouse store and visible via API.
+    diffs = store.list_override_diffs(limit=20)
+    assert any(
+        d["visit_id"] == "visit_01"
+        and d["item_id"] == "hot_water_supply"
+        and d["editor"] == "senior-planner"
+        for d in diffs
+    )
+
+    overrides_resp = client.get("/api/evals/overrides")
+    assert overrides_resp.status_code == 200
+    overrides_body = overrides_resp.json()
+    override_rows = (
+        overrides_body
+        if isinstance(overrides_body, list)
+        else overrides_body.get("overrides", [])
+    )
+    assert any(row["item_id"] == "hot_water_supply" for row in override_rows)
+
+
+def test_customer_link_verify_photo_check_and_submit_human_signature(isolated_api) -> None:
+    client, _ = isolated_api
+
+    demo_resp = client.post("/api/visits/demo/visit_01")
+    assert demo_resp.status_code == 200
+
+    link_resp = client.post("/api/visits/visit_01/customer-link")
+    assert link_resp.status_code == 200
+    link = CustomerCheckLinkResponse.model_validate(link_resp.json())
+    assert link.token
+    assert link.visit_id == "visit_01"
+    assert link.requires_signature is True
+    assert link.signed is False
+    assert len(link.pending_items) > 0
+
+    get_resp = client.get(f"/api/verify/{link.token}")
+    assert get_resp.status_code == 200
+    fetched = CustomerCheckLinkResponse.model_validate(get_resp.json())
+    assert fetched.token == link.token
+    assert fetched.visit_id == "visit_01"
+
+    # Blurry photo check on Customer Check Link must request retake
+    blurry_bytes = (SAMPLE_IMAGES_DIR / "03_meter_cabinet_blurry.jpg").read_bytes()
+    blurry_check = client.post(
+        f"/api/verify/{link.token}/photo-check",
+        files={"file": ("03_meter_cabinet_blurry.jpg", blurry_bytes, "image/jpeg")},
+        data={"slot_id": "photos_meter_cabinet"},
+    )
+    assert blurry_check.status_code == 200
+    blurry_json = blurry_check.json()
+    assert blurry_json["accepted"] is False
+    assert blurry_json["audit"]["photo_action"] == PhotoAction.RETAKE_PHOTO.value
+
+    # Sharp photo check on Customer Check Link must be accepted
+    good_bytes = (SAMPLE_IMAGES_DIR / "02_meter_cabinet_modern_sls.jpg").read_bytes()
+    check_resp = client.post(
+        f"/api/verify/{link.token}/photo-check",
+        files={"file": ("02_meter_cabinet_modern_sls.jpg", good_bytes, "image/jpeg")},
+        data={"slot_id": "photo_house_connection_box"},
+    )
+    assert check_resp.status_code == 200
+    check_json = check_resp.json()
+    assert "audit" in check_json
+    assert check_json["accepted"] is True
+
+    # Submit homeowner answers + explicit human signature
+    submit_resp = client.post(
+        f"/api/verify/{link.token}/submit",
+        json={
+            "answers": {
+                "hot_water_supply": ["Hot water tank"],
+                "project_timeline": "ASAP",
+            },
+            "signature_name": "Markus Weber",
+            "signature_data_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==",
+        },
+    )
+    assert submit_resp.status_code == 200
+
+    visit_resp = client.get("/api/visits/visit_01")
+    assert visit_resp.status_code == 200
+    visit_after = VisitAuditResult.model_validate(visit_resp.json())
+    sig_item = visit_after.items["customer_signature"]
+    assert sig_item.status == ItemStatus.FILLED
+    assert sig_item.value is not None
+
+    verify_after = client.get(f"/api/verify/{link.token}")
+    assert verify_after.status_code == 200
+    assert verify_after.json().get("signed") is True
+
+
+def test_evals_summary_endpoint_reads_isolated_clickhouse(isolated_api) -> None:
+    client, store = isolated_api
+
+    store.insert_eval_run(
+        EvalRunRecord(
+            run_id="test-run-001",
+            visit_id="visit_01",
+            model_name="fieldproof-deterministic-v1",
+            model_variant="rule_fallback",
+            slot_accuracy=1.0,
+            hazard_recall=1.0,
+            conflict_recall=1.0,
+            json_valid_rate=1.0,
+            avg_latency_ms=4.2,
+        )
+    )
+
+    resp = client.get("/api/evals/summary")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["engine"] == "clickhouse-chdb"
+    assert len(data["by_model"]) == 1
+    assert data["by_model"][0]["model_name"] == "fieldproof-deterministic-v1"
+    assert len(data["recent_runs"]) == 1
+    assert data["recent_runs"][0]["run_id"] == "test-run-001"
+
+
+async def test_eval_runner_passes_all_five_visits_in_isolated_chdb(isolated_api) -> None:
+    _, store = isolated_api
+    from evals.run_evals import run_all_evals
+
+    summaries, passed, report = await run_all_evals(store=store)
+    assert len(summaries) == 5
+    assert passed is True
+    assert "## FieldProof Evaluation Summary" in report
+    assert all(s.json_valid_rate == 1.0 for s in summaries)
+    assert all(s.hazard_recall == 1.0 for s in summaries)
+    assert all(s.conflict_recall == 1.0 for s in summaries)
+
+    summary = store.get_eval_summary()
+    assert len(summary["recent_runs"]) == 5
+
