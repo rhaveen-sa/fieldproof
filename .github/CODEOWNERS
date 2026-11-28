@@ -1,0 +1,12 @@
+# Ownership lanes to prevent Git merge conflicts during the hackathon.
+
+# Designer colleague lane (UI tokens, shared primitives and /design-preview sandbox)
+/frontend/src/design-system/ @simonlampertcreativellc
+/frontend/src/app/design-preview/ @simonlampertcreativellc
+
+# Core engineering lanes
+/contracts/ @rhaveen-sa
+/distil/ @rhaveen-sa
+/backend/ @rhaveen-sa
+/evals/ @rhaveen-sa
+/frontend/src/features/ @rhaveen-sa

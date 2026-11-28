@@ -1,0 +1,108 @@
+{
+  "visit_id": "visit_05",
+  "title": "Multi-Hazard Site with Asbestos, Diazed and Space Constraints",
+  "description": "Pre-1990 corrugated Eternit roof, wooden Diazed meter cabinet, and instantaneous heater with no storage cylinder space",
+  "request": {
+    "visit_id": "visit_05",
+    "customer_name": "Heinrich Fischer",
+    "address": "Hauptstrasse 105, 01067 Dresden",
+    "trades_in_scope": ["PV", "HEAT_PUMP"],
+    "checklist_schema": null,
+    "photos": [
+      {
+        "filename": "01_meter_cabinet_old_diazed.jpg",
+        "visual_tag": "meter_cabinet_old_diazed",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": true
+      },
+      {
+        "filename": "06_roof_corrugated_eternit_1984.jpg",
+        "visual_tag": "roof_corrugated_eternit_1984",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": true
+      },
+      {
+        "filename": "09_basement_too_dark.jpg",
+        "visual_tag": "basement_too_dark",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": false
+      }
+    ],
+    "transcript": [
+      {
+        "segment": 1,
+        "speaker": "consultant",
+        "timestamp": "00:10",
+        "text": "Guten Tag Herr Fischer. Wir bewerten die Machbarkeit fuer PV und die Waermepumpenumstellung."
+      },
+      {
+        "segment": 2,
+        "speaker": "consultant",
+        "timestamp": "00:45",
+        "text": "Wann wurde das Dach mit diesen Faserzement-Wellplatten eingedeckt?"
+      },
+      {
+        "segment": 3,
+        "speaker": "homeowner",
+        "timestamp": "01:10",
+        "text": "Ich glaube das Dach ist von vielleicht 1986, maybe 1986, ganz sicher weiss ich es nicht mehr."
+      },
+      {
+        "segment": 4,
+        "speaker": "consultant",
+        "timestamp": "01:50",
+        "text": "Die Platten stammen aus der DDR-Zeit vor 1990 und stehen unter Asbestverdacht gemaess TRGS 519."
+      },
+      {
+        "segment": 5,
+        "speaker": "consultant",
+        "timestamp": "02:30",
+        "text": "Im Zaehlerschrank befinden sich noch alte Diazed-Schraubpatronen auf einer brennbaren Holztafel."
+      },
+      {
+        "segment": 6,
+        "speaker": "homeowner",
+        "timestamp": "03:10",
+        "text": "Warmwasser laeuft ueber einen elektrischen Durchlauferhitzer. Fuer einen Speicher haben wir im ganzen Haus keinen Platz."
+      },
+      {
+        "segment": 7,
+        "speaker": "consultant",
+        "timestamp": "03:50",
+        "text": "Das Kellerfoto ist leider zu dunkel, die Beleuchtung hat nicht ausgereicht."
+      }
+    ],
+    "voice_notes": [
+      "Eternit Dach ca 1986 Asbestrisiko, Diazed Holztafel Zaehler Schrankneubau zwingend, Durchlauferhitzer ohne Speicherplatz."
+    ]
+  },
+  "expected": {
+    "expected_flags": [
+      "METER_CABINET_REPLACEMENT",
+      "ASBESTOS_SUSPICION",
+      "HEAT_PUMP_CLEARANCE_OR_TANK"
+    ],
+    "expected_conflicts": [],
+    "expected_missing_slots": [
+      "photo_house_connection_box",
+      "photo_equipotential_bonding",
+      "photo_roof_tile_closeup"
+    ],
+    "expected_values": {
+      "roof_tile_type": "Corrugated fibre cement",
+      "meter_cabinet_replacement_needed": "Yes",
+      "hot_water_supply": [
+        "Instantaneous water heater"
+      ]
+    }
+  }
+}

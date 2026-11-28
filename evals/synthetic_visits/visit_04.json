@@ -1,0 +1,90 @@
+{
+  "visit_id": "visit_04",
+  "title": "Photo Quality Issues and Tight Neighbor Clearance",
+  "description": "Blurry meter cabinet capture, blown-out glare on sealed HAK cover, and outdoor heat pump unit with 2.2m clearance violating TA-Laerm",
+  "request": {
+    "visit_id": "visit_04",
+    "customer_name": "Claudia Richter",
+    "address": "Kastanienweg 8, 50667 Koeln",
+    "trades_in_scope": ["PV", "HEAT_PUMP"],
+    "checklist_schema": null,
+    "photos": [
+      {
+        "filename": "03_meter_cabinet_blurry.jpg",
+        "visual_tag": "meter_cabinet_blurry",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": false,
+        "glare_ok": true,
+        "brightness_ok": true
+      },
+      {
+        "filename": "04_hak_closed_cover_glare.jpg",
+        "visual_tag": "hak_closed_cover_glare",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": false,
+        "brightness_ok": true
+      },
+      {
+        "filename": "08_heat_pump_outdoor_tight_clearance.jpg",
+        "visual_tag": "heat_pump_outdoor_tight_clearance",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": true
+      }
+    ],
+    "transcript": [
+      {
+        "segment": 1,
+        "speaker": "consultant",
+        "timestamp": "00:10",
+        "text": "Hallo Frau Richter, wir nehmen heute die Gegebenheiten fuer PV und Waermepumpe auf."
+      },
+      {
+        "segment": 2,
+        "speaker": "consultant",
+        "timestamp": "00:40",
+        "text": "Das Foto des Zaehlerschranks ist leider unscharf geworden, das muessen wir wiederholen."
+      },
+      {
+        "segment": 3,
+        "speaker": "consultant",
+        "timestamp": "01:15",
+        "text": "Beim Hausanschlusskasten hat der Blitz reflektiert, das Schild ist durch Ueberblendung nicht lesbar."
+      },
+      {
+        "segment": 4,
+        "speaker": "consultant",
+        "timestamp": "02:00",
+        "text": "Ausseneinheit der Waermepumpe: Der gemessene Abstand zur Grundstuecksgrenze des Nachbarn betraegt nur 2.2 Meter."
+      },
+      {
+        "segment": 5,
+        "speaker": "homeowner",
+        "timestamp": "02:30",
+        "text": "Ja, der Gartenstreifen ist sehr eng, bis zum Nachbarzaun sind es weniger als 5 Meter, genau 2.2 m."
+      }
+    ],
+    "voice_notes": [
+      "HAK verplombt, WP Abstand 2.2m zum Nachbarn",
+      "Zaehlerfoto unscharf und HAK ueberblendet, Retake erforderlich."
+    ]
+  },
+  "expected": {
+    "expected_flags": [
+      "HEAT_PUMP_CLEARANCE_OR_TANK"
+    ],
+    "expected_conflicts": [],
+    "expected_missing_slots": [
+      "photos_meter_cabinet",
+      "photo_house_connection_box"
+    ],
+    "expected_values": {
+      "distance_to_neighbors": "<5 m"
+    }
+  }
+}

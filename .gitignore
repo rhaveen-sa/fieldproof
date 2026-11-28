@@ -1,0 +1,46 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+
+# Node and Next.js
+node_modules/
+frontend/.next/
+frontend/out/
+frontend/.turbo/
+npm-debug.log*
+
+# Local models and large binary artifacts
+*.gguf
+*.bin
+*.safetensors
+*.tar
+*.tar.gz
+distil/models/
+distil/tmp/
+llama.cpp-src/
+
+# Local embedded database runtime files
+*.chdb
+backend/data/chdb/
+backend/data/uploads/
+data/reonic-challenge/
+
+# OS and IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

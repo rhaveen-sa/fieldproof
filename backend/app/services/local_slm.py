@@ -1,0 +1,318 @@
+"""Offline edge audit engine backed by Distil Labs SLM (llama-server) with deterministic fallback."""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+from pathlib import Path
+from typing import Literal
+
+import httpx
+
+from backend.app.config import REPO_ROOT, settings
+from contracts.schemas import (
+    HazardFlag,
+    OfflineAuditEnvelope,
+    OfflineAuditInput,
+    OfflineAuditOutput,
+    PhotoAction,
+    SourceConflict,
+    TradeType,
+)
+
+JOB_DESC_PATH = REPO_ROOT / "distil" / "dataset-uploads" / "v1" / "job_description.json"
+
+
+def _load_system_prompt() -> str:
+    if JOB_DESC_PATH.exists():
+        data = json.loads(JOB_DESC_PATH.read_text(encoding="utf-8"))
+        if data.get("task_description"):
+            return str(data["task_description"])
+    return (
+        "You are an offline site-visit audit engine for solar PV, battery, heat pump and wallbox installations. "
+        "Output only valid JSON with keys assigned_slot, photo_action, hazards, source_conflict, missing_slots, spoken_prompt."
+    )
+
+
+def _pick_slot(visual_tag: str, available_slots: list[str]) -> str:
+    tag = visual_tag.lower()
+    if not available_slots:
+        return "unknown"
+
+    slot_candidates: list[tuple[tuple[str, ...], tuple[str, ...]]] = [
+        (("meter_cabinet", "diazed", "neozed", "zsk", "fuse"), ("photos_meter_cabinet", "meter_cabinet")),
+        (("house_connection", "hak"), ("photo_house_connection_box", "house_connection")),
+        (("equipotential", "bonding", "pas"), ("photo_equipotential_bonding", "equipotential")),
+        (("roof_tile_closeup", "closeup"), ("photo_roof_tile_closeup", "tile_closeup")),
+        (("roof", "eternit", "corrugated", "frankfurt", "tile"), ("photos_roof_surfaces", "photo_roof_tile_closeup", "roof")),
+        (("boiler", "tank", "heating", "instantaneous", "heater"), ("photo_heating_system", "heating")),
+        (("heat_pump", "outdoor"), ("photo_heat_pump_location", "heat_pump")),
+        (("wallbox", "garage", "charger"), ("photo_wallbox_location", "wallbox")),
+    ]
+    for tag_keys, slot_keys in slot_candidates:
+        if any(k in tag for k in tag_keys):
+            for sk in slot_keys:
+                for avail in available_slots:
+                    if sk == avail or sk in avail.lower():
+                        return avail
+    return "unknown"
+
+
+def _extract_float_before(pattern: str, text: str) -> float | None:
+    match = re.search(pattern, text, flags=re.IGNORECASE)
+    if not match:
+        return None
+    raw = match.group(1).replace(",", ".")
+    try:
+        return float(raw)
+    except ValueError:
+        return None
+
+
+def deterministic_offline_audit(payload: OfflineAuditInput) -> OfflineAuditOutput:
+    """Exact rule engine mirroring the Distil Labs task_description for offline fallback and tests."""
+    pc = payload.photo_check
+    tag = pc.visual_tag.lower()
+    note = payload.field_note.lower()
+    combined = f"{tag} {note}"
+    captured = set(payload.captured_slots)
+
+    # 1. Photo quality & cover action rules
+    photo_action = PhotoAction.ACCEPT
+    if not pc.blur_ok or not pc.glare_ok or not pc.brightness_ok:
+        photo_action = PhotoAction.RETAKE_PHOTO
+    elif "closed_cover" in tag or "closed cover" in combined:
+        if any(k in combined for k in ("house_connection", "hak", "meter_cabinet", "zsk")):
+            is_sealed = pc.is_sealed or any(
+                k in combined for k in ("sealed", "verplombt", "plombe")
+            )
+            photo_action = (
+                PhotoAction.ASK_MAIN_FUSE_RATING
+                if is_sealed
+                else PhotoAction.OPEN_COVER_AND_RETAKE
+            )
+
+    # 2. Slot assignment from available_slots
+    assigned_slot = _pick_slot(pc.visual_tag, payload.available_slots)
+
+    hazards: list[HazardFlag] = []
+    missing_slots: list[str] = []
+
+    def require_slot(slot_id: str) -> None:
+        if slot_id not in captured and slot_id not in missing_slots:
+            missing_slots.append(slot_id)
+
+    # 3. METER_CABINET_REPLACEMENT (VDE-AR-N-4100, 2500 EUR)
+    meter_triggers = (
+        "diazed",
+        "neozed",
+        "screw fuse",
+        "screw_fuse",
+        "schraubsicherung",
+        "wooden backing",
+        "wood_backing",
+        "holzplatte",
+        "missing sls",
+        "no sls",
+        "kein sls",
+        "missing apz",
+        "no apz",
+        "kein apz",
+    )
+    if any(t in combined for t in meter_triggers):
+        hazards.append(
+            HazardFlag(
+                code="METER_CABINET_REPLACEMENT",
+                rule="VDE-AR-N-4100",
+                risk_eur=2500,
+                reason="Old meter cabinet shows screw fuses, wooden backing or missing SLS and APZ space.",
+            )
+        )
+        require_slot("photo_house_connection_box")
+        require_slot("photo_equipotential_bonding")
+
+    # 4. ASBESTOS_SUSPICION (TRGS-519, 3500 EUR)
+    asbestos_triggers = (
+        "eternit",
+        "corrugated fibre cement",
+        "corrugated_fibre_cement",
+        "corrugated fiber cement",
+        "wellplatten",
+        "asbest",
+    )
+    if any(t in combined for t in asbestos_triggers):
+        hazards.append(
+            HazardFlag(
+                code="ASBESTOS_SUSPICION",
+                rule="TRGS-519",
+                risk_eur=3500,
+                reason="Corrugated fibre cement or Eternit roof panels require pre-1993 asbestos check.",
+            )
+        )
+        require_slot("photo_roof_tile_closeup")
+        require_slot("roof_build_year")
+
+    # 5. HEAT_PUMP_CLEARANCE_OR_TANK (TA-LAERM, 1800 EUR)
+    if TradeType.HEAT_PUMP in payload.trades_in_scope:
+        neighbor_dist = _extract_float_before(
+            r"(?:neighbor|neighbour|nachbar|boundary|grenze|abstand|fence)[^0-9]{0,25}(\d+(?:[.,]\d+)?)\s*m",
+            note,
+        )
+        if neighbor_dist is None:
+            neighbor_dist = _extract_float_before(
+                r"(\d+(?:[.,]\d+)?)\s*m\s*(?:to|from|zum)\s*(?:neighbor|neighbour|nachbar|boundary|fence)",
+                note,
+            )
+        access_width = _extract_float_before(
+            r"(?:door|access|width|tuer|durchgang|cellar)[^0-9]{0,20}(\d+(?:[.,]\d+)?)\s*m",
+            note,
+        )
+        if access_width is None:
+            access_cm = _extract_float_before(
+                r"(?:door|access|width|tuer|durchgang|cellar)[^0-9]{0,20}(\d{2})\s*cm",
+                note,
+            )
+            if access_cm is not None:
+                access_width = access_cm / 100.0
+
+        no_tank_space = (
+            ("instantaneous" in combined or "durchlauferhitzer" in combined)
+            and any(k in note for k in ("no tank", "kein platz", "no space", "without tank"))
+        )
+        hp_reasons: list[str] = []
+        if neighbor_dist is not None and neighbor_dist < 3.0:
+            hp_reasons.append(f"Neighbor distance is {neighbor_dist:.1f}m, under the 3m limit.")
+        if access_width is not None and access_width < 0.8:
+            hp_reasons.append(f"Access width is {access_width:.2f}m, under the 0.8m minimum.")
+        if no_tank_space:
+            hp_reasons.append("Instantaneous heater setup has no space for a heat pump tank.")
+
+        if hp_reasons:
+            hazards.append(
+                HazardFlag(
+                    code="HEAT_PUMP_CLEARANCE_OR_TANK",
+                    rule="TA-LAERM",
+                    risk_eur=1800,
+                    reason=" ".join(hp_reasons),
+                )
+            )
+
+    # 6. SOURCE_CONFLICT detection (homeowner speech disagrees with visual_tag)
+    source_conflict = SourceConflict(has_conflict=False, detail=None)
+    if (
+        "gas_boiler_with_tank" in tag
+        and any(k in note for k in ("instantaneous", "under-sink", "under sink", "durchlauferhitzer"))
+    ):
+        source_conflict = SourceConflict(
+            has_conflict=True,
+            detail="Homeowner claims an instantaneous under-sink heater, but photo shows a gas boiler with a tank.",
+        )
+    elif (
+        "meter_cabinet_old" in tag
+        and any(k in note for k in ("brand new", "already modernized", "updated last year", "neu gemacht"))
+    ):
+        source_conflict = SourceConflict(
+            has_conflict=True,
+            detail="Homeowner claims a modernized meter cabinet, but photo shows old screw fuses.",
+        )
+    elif (
+        "corrugated_fibre_cement" in tag
+        and any(k in note for k in ("clay tiles", "normal tiles", "frankfurt", "tonziegel"))
+    ):
+        source_conflict = SourceConflict(
+            has_conflict=True,
+            detail="Homeowner describes standard roof tiles, but photo shows corrugated fibre cement panels.",
+        )
+
+    # 7. Concise spoken prompt strictly under 18 words
+    spoken_prompt = _build_spoken_prompt(photo_action, hazards, source_conflict, missing_slots)
+
+    return OfflineAuditOutput(
+        assigned_slot=assigned_slot,
+        photo_action=photo_action,
+        hazards=hazards,
+        source_conflict=source_conflict,
+        missing_slots=missing_slots,
+        spoken_prompt=spoken_prompt,
+    )
+
+
+def _build_spoken_prompt(
+    action: PhotoAction,
+    hazards: list[HazardFlag],
+    conflict: SourceConflict,
+    missing_slots: list[str],
+) -> str:
+    if action == PhotoAction.RETAKE_PHOTO:
+        if hazards:
+            return f"Retake a sharp photo now; {hazards[0].code.lower().replace('_', ' ')} flagged."
+        return "Photo failed quality check; hold steady, improve light and retake now."
+    if action == PhotoAction.OPEN_COVER_AND_RETAKE:
+        return "Cover is closed and unsealed; open the cover and retake the photo."
+    if action == PhotoAction.ASK_MAIN_FUSE_RATING:
+        return "Box cover is sealed; ask the homeowner for the main fuse rating."
+    if conflict.has_conflict:
+        return "Photo disagrees with homeowner claim; confirm equipment in person and note proof."
+    if hazards and missing_slots:
+        next_slots = " and ".join(s.replace("photo_", "").replace("_", " ") for s in missing_slots[:2])
+        return f"Hazard flagged; capture {next_slots} before leaving the basement."
+    if hazards:
+        return f"Hazard flagged under {hazards[0].rule}; document clearances before you leave."
+    return "Photo accepted with no hazards; move to the next checklist item."
+
+
+def _strip_code_fences(raw: str) -> str:
+    cleaned = raw.strip()
+    if cleaned.startswith("```"):
+        cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
+        cleaned = re.sub(r"\s*```$", "", cleaned)
+    return cleaned.strip()
+
+
+async def run_offline_audit(
+    payload: OfflineAuditInput,
+    vision_mode: Literal["clip", "heuristic", "caller_supplied"] = "caller_supplied",
+) -> OfflineAuditEnvelope:
+    """Call local Distil Labs llama-server when reachable, otherwise run deterministic rule engine."""
+    t0 = time.perf_counter()
+    system_prompt = _load_system_prompt()
+    user_json = payload.model_dump_json()
+
+    try:
+        async with httpx.AsyncClient(timeout=4.0) as client:
+            resp = await client.post(
+                settings.local_slm_url,
+                json={
+                    "model": settings.local_slm_model,
+                    "temperature": 0.0,
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_json},
+                    ],
+                },
+            )
+            if resp.status_code == 200:
+                body = resp.json()
+                content = body["choices"][0]["message"]["content"]
+                parsed = OfflineAuditOutput.model_validate_json(_strip_code_fences(content))
+                elapsed = round((time.perf_counter() - t0) * 1000.0, 2)
+                return OfflineAuditEnvelope(
+                    audit=parsed,
+                    engine_mode="distil_slm",
+                    vision_mode=vision_mode,
+                    latency_ms=elapsed,
+                    model_name=settings.local_slm_model,
+                )
+    except Exception:
+        pass
+
+    fallback = deterministic_offline_audit(payload)
+    elapsed = round((time.perf_counter() - t0) * 1000.0, 2)
+    return OfflineAuditEnvelope(
+        audit=fallback,
+        engine_mode="rule_fallback",
+        vision_mode=vision_mode,
+        latency_ms=elapsed,
+        model_name="fieldproof-deterministic-v1",
+    )

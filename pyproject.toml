@@ -1,0 +1,36 @@
+[project]
+name = "fieldproof"
+version = "0.1.0"
+description = "Offline-first site-visit audit copilot for solar PV, battery, heat pump and wallbox installations"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "pydantic>=2.9.0",
+    "pydantic-settings>=2.6.0",
+    "httpx>=0.27.2",
+    "python-multipart>=0.0.12",
+    "pillow>=11.0.0",
+    "numpy>=2.1.0",
+    "pyyaml>=6.0.2",
+    "chdb>=2.0.0",
+    "google-genai>=3.5.0",
+    "tavily-python>=0.5.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "ruff>=0.7.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["backend/tests"]
+asyncio_mode = "auto"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"

@@ -1,0 +1,95 @@
+{
+  "visit_id": "visit_02",
+  "title": "Corrugated Eternit 1984 Roof with Narrow Cellar Door",
+  "description": "Asbestos suspicion from 1984 corrugated fibre cement roof, missing tile close-up photo, and narrow 0.72m indoor clearance",
+  "request": {
+    "visit_id": "visit_02",
+    "customer_name": "Renate Meier",
+    "address": "Am Waldrand 7, 70173 Stuttgart",
+    "trades_in_scope": ["PV", "HEAT_PUMP"],
+    "checklist_schema": null,
+    "photos": [
+      {
+        "filename": "06_roof_corrugated_eternit_1984.jpg",
+        "visual_tag": "roof_corrugated_eternit_1984",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": true
+      },
+      {
+        "filename": "02_meter_cabinet_modern_sls.jpg",
+        "visual_tag": "meter_cabinet_modern_sls",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": true
+      }
+    ],
+    "transcript": [
+      {
+        "segment": 1,
+        "speaker": "consultant",
+        "timestamp": "00:15",
+        "text": "Guten Tag Frau Meier. Wir schauen uns das Dach und die Wege fuer die Waermepumpe an."
+      },
+      {
+        "segment": 2,
+        "speaker": "consultant",
+        "timestamp": "00:45",
+        "text": "Das Dach ist mit grauen Faserzement-Wellplatten eingedeckt. Wissen Sie aus welchem Baujahr die Platten stammen?"
+      },
+      {
+        "segment": 3,
+        "speaker": "homeowner",
+        "timestamp": "01:10",
+        "text": "Das Dach wurde im Fruehjahr 1984 neu gemacht, das sind originale Eternit Welle 8 Platten."
+      },
+      {
+        "segment": 4,
+        "speaker": "consultant",
+        "timestamp": "01:35",
+        "text": "Vor 1993 enthaelt Faserzement in der Regel Asbest gemaess TRGS 519. Eine Nahaufnahme der Plattenkanten fehlt uns noch."
+      },
+      {
+        "segment": 5,
+        "speaker": "consultant",
+        "timestamp": "02:15",
+        "text": "Der Zaehlerschrank ist modern und hat bereits einen SLS Schalter und APZ Platz."
+      },
+      {
+        "segment": 6,
+        "speaker": "consultant",
+        "timestamp": "03:00",
+        "text": "Wie breit ist der Zugang zum Heizungsraum im Keller?"
+      },
+      {
+        "segment": 7,
+        "speaker": "homeowner",
+        "timestamp": "03:20",
+        "text": "Die Kellertuer ist leider sehr schmal, die lichte Durchgangsbreite betraegt genau 0.72 m."
+      }
+    ],
+    "voice_notes": [
+      "Eternit Baujahr 1984 TRGS 519 Asbestverdacht, Nahaufnahme fehlt. Kellertuer 0.72m Engpass fuer Waermepumpenspeicher."
+    ]
+  },
+  "expected": {
+    "expected_flags": [
+      "ASBESTOS_SUSPICION",
+      "HEAT_PUMP_CLEARANCE_OR_TANK"
+    ],
+    "expected_conflicts": [],
+    "expected_missing_slots": [
+      "photo_roof_tile_closeup"
+    ],
+    "expected_values": {
+      "roof_tile_type": "Corrugated fibre cement",
+      "roof_build_year": "1984",
+      "indoor_access_width": "0.72 m",
+      "meter_cabinet_replacement_needed": "No"
+    }
+  }
+}

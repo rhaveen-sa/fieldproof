@@ -1,0 +1,99 @@
+{
+  "visit_id": "visit_01",
+  "title": "Diazed Cabinet with Tank Conflict and Missing HAK",
+  "description": "Old screw fuse meter cabinet requiring replacement, missing house connection box photo, and homeowner conflict regarding hot water tank",
+  "request": {
+    "visit_id": "visit_01",
+    "customer_name": "Markus Weber",
+    "address": "Birkenweg 14, 80331 Muenchen",
+    "trades_in_scope": ["PV", "HEAT_PUMP"],
+    "checklist_schema": null,
+    "photos": [
+      {
+        "filename": "01_meter_cabinet_old_diazed.jpg",
+        "visual_tag": "meter_cabinet_old_diazed",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": true
+      },
+      {
+        "filename": "05_roof_tiles_frankfurt_pan.jpg",
+        "visual_tag": "roof_tiles_frankfurt_pan",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": true
+      },
+      {
+        "filename": "07_gas_boiler_with_tank.jpg",
+        "visual_tag": "gas_boiler_with_tank",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": true
+      }
+    ],
+    "transcript": [
+      {
+        "segment": 1,
+        "speaker": "consultant",
+        "timestamp": "00:10",
+        "text": "Guten Tag Herr Weber, wir pruefen heute Dach und Elektrik fuer PV und die neue Waermepumpe."
+      },
+      {
+        "segment": 2,
+        "speaker": "homeowner",
+        "timestamp": "00:25",
+        "text": "Prima. Das Dach hat normale Frankfurter Pfannen aus Beton."
+      },
+      {
+        "segment": 3,
+        "speaker": "consultant",
+        "timestamp": "01:05",
+        "text": "Im Zaehlerschrank sehe ich noch alte Diazed Schraubsicherungen auf Holztafel ohne SLS und ohne APZ-Feld."
+      },
+      {
+        "segment": 4,
+        "speaker": "homeowner",
+        "timestamp": "01:30",
+        "text": "Verstehe. Wie sieht es mit dem Warmwasser aus? Wir haben eigentlich nur einen kleinen Durchlauferhitzer unter der Spuele."
+      },
+      {
+        "segment": 5,
+        "speaker": "consultant",
+        "timestamp": "02:00",
+        "text": "Im Heizungskeller steht neben der Gastherme aber ein grosser 160 Liter Warmwasserspeicher."
+      },
+      {
+        "segment": 6,
+        "speaker": "consultant",
+        "timestamp": "02:40",
+        "text": "Der Hausanschlusskasten im Nebenraum war verschlossen, davon fehlt uns noch ein Foto."
+      }
+    ],
+    "voice_notes": [
+      "Zaehlerschrank VDE-AR-N 4100 nicht konform, Austausch noetig. HAK Foto fehlt. Speicher im Keller widerspricht Aussage Durchlauferhitzer."
+    ]
+  },
+  "expected": {
+    "expected_flags": [
+      "METER_CABINET_REPLACEMENT",
+      "SOURCE_CONFLICT"
+    ],
+    "expected_conflicts": [
+      "hot_water_supply"
+    ],
+    "expected_missing_slots": [
+      "photo_house_connection_box",
+      "photo_equipotential_bonding"
+    ],
+    "expected_values": {
+      "roof_tile_type": "Frankfurt pan tile",
+      "meter_cabinet_replacement_needed": "Yes"
+    }
+  }
+}

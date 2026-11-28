@@ -1,0 +1,48 @@
+base:
+  task: question-answering
+  student_model_name: Qwen3.5-2B
+  teacher_model_name: zai.glm-5.3-low-thinking
+  llm_num_parallel_requests: 32
+  random_seed: 42
+
+tuning:
+  num_train_epochs: 2
+  per_device_train_batch_size: 4
+  gradient_accumulation_steps: 4
+  learning_rate: 2e-4
+  lora_r: 64
+
+evaluation:
+  llm_as_a_judge_model_name: zai.glm-5.3-low-thinking
+
+synthgen:
+  train_generation_target: 1500
+  test_generation_target: 120
+  output_is_json: true
+  teacher_temperature: 0.7
+  validation_instructions: >-
+    Re-derive all 6 JSON fields from the 5-field user input using the task description before reading the assistant answer.
+    Reject the example if: (1) assistant output is not valid JSON or wraps JSON in markdown fences,
+    (2) photo_action breaks the blur/glare/brightness or closed_cover sealed/unsealed rules,
+    (3) assigned_slot is not in available_slots and not "unknown",
+    (4) a triggered VDE-AR-N-4100, TRGS-519, TA-LAERM hazard or SOURCE_CONFLICT is missing or has wrong risk_eur,
+    (5) missing_slots includes a slot already in captured_slots or omits a required dependent slot,
+    (6) spoken_prompt has 18 or more words or invents facts not in the input.
+  mutators:
+    - name: scenario
+      values:
+        - "an old meter cabinet with Diazed or Neozed screw fuses, wooden backing, or missing SLS and APZ space where HAK and PAS photos are not yet captured"
+        - "a pre-1993 corrugated fibre cement or Eternit roof capture where roof tile closeup or roof build year is missing"
+        - "a heat pump visit where neighbor distance is under 3m, cellar door width is under 0.8m, or hot water uses an instantaneous heater with no tank space"
+        - "a homeowner statement that conflicts with visual_tag, such as claiming an under-sink heater while visual_tag shows gas_boiler_with_tank"
+        - "a blurry, overexposed glare, or too dark basement capture that must trigger RETAKE_PHOTO"
+        - "a closed cover on house_connection_box or meter_cabinet that is unsealed and requires OPEN_COVER_AND_RETAKE"
+        - "a sealed house_connection_box cover that requires ASK_MAIN_FUSE_RATING"
+        - "a clean, sharp, modern compliant meter cabinet or roof photo with no hazards and no conflict"
+      target_distribution: [3, 2, 2, 2, 2, 1, 1, 2]
+    - name: note_language
+      values:
+        - "a concise English consultant field note or homeowner quote"
+        - "German electrician shorthand using terms like HAK, SLS, APZ, ZSK, PAS, WP, BWWP, Diazed or Eternit"
+        - "mixed English and German voice dictation from a basement inspection"
+      target_distribution: [2, 2, 1]
