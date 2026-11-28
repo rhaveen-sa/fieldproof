@@ -774,6 +774,9 @@ def _extract_candidate_facts(
         "battery_evidence": [],
         "asbestos_flagged": False,
         "meter_hazard_flagged": False,
+        "cable_routing_flagged": False,
+        "internet_control_box_flagged": False,
+        "existing_system_flagged": False,
     }
 
     # Usable photo facts (highest trust)
@@ -893,6 +896,56 @@ def _extract_candidate_facts(
                 signals["roof_tile_type"] = "Corrugated fibre cement"
                 signals["roof_tile_evidence"].append(vref)
 
+    all_text_lower = " ".join(
+        [voice_lower]
+        + [c.quote.lower() for c in claims]
+        + [" ".join(p.hazard_clues).lower() for p in usable_photos]
+    )
+    if any(
+        k in all_text_lower
+        for k in (
+            "no conduit",
+            "no empty conduit",
+            "kein leerrohr",
+            "weisse wanne",
+            "weiße wanne",
+            "kernbohrung",
+            "core drill",
+            "blocked cable path",
+        )
+    ):
+        signals["cable_routing_flagged"] = True
+    if any(
+        k in all_text_lower
+        for k in (
+            "no lan",
+            "no ethernet",
+            "no wifi",
+            "no wi-fi",
+            "no internet",
+            "kein wlan",
+            "kein lan",
+            "kein internet",
+            "funkloch",
+            "dead zone",
+            "keine steuerbox",
+        )
+    ):
+        signals["internet_control_box_flagged"] = True
+    if any(
+        k in all_text_lower
+        for k in (
+            "balcony solar",
+            "balkonkraftwerk",
+            "existing pv",
+            "bestands-pv",
+            "bestandsanlage",
+            "solar thermal",
+            "solarthermie",
+        )
+    ):
+        signals["existing_system_flagged"] = True
+
     return signals
 
 
@@ -952,6 +1005,42 @@ def _build_flags(
                     citations=lookup_rule_citations("TA-LAERM"),
                 )
             )
+
+    if signals.get("cable_routing_flagged"):
+        flags.append(
+            VisitFlag(
+                level="medium",
+                code="CABLE_ROUTING_PENETRATION",
+                rule="DIN-18015",
+                risk_eur=1200,
+                text="Missing empty conduit or waterproof basement wall requires core-drilled sealed wall penetration.",
+                citations=lookup_rule_citations("DIN-18015"),
+            )
+        )
+
+    if signals.get("internet_control_box_flagged"):
+        flags.append(
+            VisitFlag(
+                level="medium",
+                code="INTERNET_CONTROL_BOX",
+                rule="ENWG-14A",
+                risk_eur=450,
+                text="Missing basement LAN or signal blocks inverter, HEMS and § 14a EnWG control box communication.",
+                citations=lookup_rule_citations("ENWG-14A"),
+            )
+        )
+
+    if signals.get("existing_system_flagged"):
+        flags.append(
+            VisitFlag(
+                level="medium",
+                code="EXISTING_SYSTEM_CONFLICT",
+                rule="VDE-AR-N-4105",
+                risk_eur=900,
+                text="Existing PV, balcony solar or solar thermal system requires grid registration and roof layout check.",
+                citations=lookup_rule_citations("VDE-AR-N-4105"),
+            )
+        )
 
     if conflicts:
         summaries = [

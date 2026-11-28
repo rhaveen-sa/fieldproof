@@ -304,6 +304,7 @@ def load_reonic_transcript(path: Path) -> tuple[str, list[TranscriptSegment], li
         )
 
     meeting_low = meeting_name.lower()
+    transcript_sample = " ".join(seg.text.lower() for seg in segments[:120])
     trades: list[TradeType] = []
     if "pv" in meeting_low or "solar" in meeting_low:
         trades.append(TradeType.PV)
@@ -313,6 +314,10 @@ def load_reonic_transcript(path: Path) -> tuple[str, list[TranscriptSegment], li
         trades.append(TradeType.HEAT_PUMP)
     if "wallbox" in meeting_low or "charger" in meeting_low:
         trades.append(TradeType.WALLBOX)
+    if any(k in meeting_low or k in transcript_sample for k in ("hems", "smart energy management", "steuerbox", "control box")):
+        trades.append(TradeType.HEMS)
+    if any(k in meeting_low or k in transcript_sample for k in ("grid operator", "14a", "meter registration")):
+        trades.append(TradeType.GRID_REGISTRATION)
     if not trades:
         trades = [TradeType.PV, TradeType.HEAT_PUMP]
 

@@ -933,3 +933,52 @@ def test_real_reonic_transcripts_and_api_endpoints(isolated_api) -> None:
     assert missing_resp.status_code == 404
 
 
+def test_reonic_extended_trades_and_infrastructure_hazards() -> None:
+    payload = OfflineAuditInput(
+        trades_in_scope=[TradeType.PV, TradeType.HEMS, TradeType.GRID_REGISTRATION],
+        captured_slots=[],
+        available_slots=["wall_penetration_inside", "wall_penetration_outside", "photos_meter_cabinet"],
+        photo_check=PhotoCheckInput(
+            blur_ok=True,
+            glare_ok=True,
+            brightness_ok=True,
+            visual_tag="wall_penetration_inside",
+        ),
+        field_note="Weisse Wanne basement, kein Leerrohr, kein WLAN near ZSK and existing balcony solar.",
+    )
+    out = deterministic_offline_audit(payload)
+    codes = {h.code for h in out.hazards}
+    rules = {h.rule for h in out.hazards}
+    assert out.assigned_slot == "wall_penetration_inside"
+    assert {"CABLE_ROUTING_PENETRATION", "INTERNET_CONTROL_BOX", "EXISTING_SYSTEM_CONFLICT"}.issubset(codes)
+    assert {"DIN-18015", "ENWG-14A", "VDE-AR-N-4105"}.issubset(rules)
+    assert "wall_penetration_inside" in out.missing_slots
+    assert "wall_penetration_outside" in out.missing_slots
+
+
+def test_reconcile_emits_cable_internet_and_existing_system_flags(isolated_api) -> None:
+    client, _ = isolated_api
+    resp = client.post(
+        "/api/visits/reconcile",
+        json={
+            "visit_id": "test_infra_flags",
+            "customer_name": "Infra Check",
+            "address": "Kabelweg 4, Berlin",
+            "trades_in_scope": ["PV", "HEMS", "GRID_REGISTRATION"],
+            "photos": [],
+            "transcript": [],
+            "voice_notes": [
+                "No empty conduit from roof to cellar, no LAN or Wi-Fi for Steuerbox, customer has balcony solar."
+            ],
+        },
+    )
+    assert resp.status_code == 200
+    audit = VisitAuditResult.model_validate(resp.json())
+    flag_codes = {f.code for f in audit.flags}
+    assert {"CABLE_ROUTING_PENETRATION", "INTERNET_CONTROL_BOX", "EXISTING_SYSTEM_CONFLICT"}.issubset(flag_codes)
+    for flag in audit.flags:
+        if flag.code in {"CABLE_ROUTING_PENETRATION", "INTERNET_CONTROL_BOX", "EXISTING_SYSTEM_CONFLICT"}:
+            assert len(flag.citations) >= 1
+
+
+

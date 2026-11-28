@@ -50,6 +50,26 @@ OFFLINE_RULE_CITATIONS: dict[str, ComplianceCitation] = {
         url="https://www.bmuv.de/themen/luft-laerm-verkehr/laermschutz/ta-laerm",
         source_mode="offline_reference",
     ),
+    "ENWG-14A": ComplianceCitation(
+        rule_code="ENWG-14A",
+        title="§ 14a EnWG Controllable Consumption Devices and Control Box (Steuerbox)",
+        summary=(
+            "Heat pumps, wallboxes and home batteries above 4.2 kW require controllable grid integration "
+            "(Steuerbox / HEMS) and reliable LAN or smart-meter gateway communication in the utility room."
+        ),
+        url="https://www.bundesnetzagentur.de/DE/Vportal/Energie/SteuerbareVerbrauchseinrichtungen/start.html",
+        source_mode="offline_reference",
+    ),
+    "DIN-18015": ComplianceCitation(
+        rule_code="DIN-18015",
+        title="DIN 18015 Cable Conduits and Sealed Building Wall Penetrations",
+        summary=(
+            "Defines protected DC/AC cable routing, reserve conduits (Leerrohr) and waterproof core-drilled "
+            "wall penetrations (especially for pressurized groundwater / Weisse Wanne basements)."
+        ),
+        url="https://www.din.de/de/mitwirken/normenausschuesse/dke",
+        source_mode="offline_reference",
+    ),
 }
 
 
@@ -65,8 +85,11 @@ def lookup_rule_citations(rule_code: str, max_results: int = 2) -> list[Complian
             client = TavilyClient(api_key=settings.tavily_api_key)
             query_map = {
                 "VDE-AR-N-4100": "VDE-AR-N 4100 Zaehlerschrank SLS APZ PV Waermepumpe Anforderungen",
+                "VDE-AR-N-4105": "VDE-AR-N 4105 Bestands-PV Balkonkraftwerk Erweiterung Einspeisung",
                 "TRGS-519": "TRGS 519 Asbest Eternit Dach Photovoltaik Montage Verbot",
                 "TA-LAERM": "TA Laerm Waermepumpe Mindestabstand Nachbar Wohngebiet",
+                "ENWG-14A": "Paragraph 14a EnWG Steuerbox HEMS Waermepumpe Wallbox Netzwerk Anforderung",
+                "DIN-18015": "DIN 18015 Leerrohr Kabelweg Wanddurchfuehrung Weisse Wanne Photovoltaik",
             }
             query = query_map.get(normalized, f"{normalized} solar PV heat pump Germany requirements")
             res = client.search(query=query, max_results=max_results, search_depth="basic")
