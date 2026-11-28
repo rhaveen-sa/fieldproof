@@ -54,6 +54,14 @@ if not _images_dir.exists():
 if _images_dir.exists():
     app.mount("/images", StaticFiles(directory=str(_images_dir)), name="images")
 
+_real_reonic_images_dir = REPO_ROOT / "data" / "reonic-challenge" / "images"
+if _real_reonic_images_dir.exists():
+    app.mount(
+        "/reonic-images",
+        StaticFiles(directory=str(_real_reonic_images_dir)),
+        name="reonic-images",
+    )
+
 
 class VoiceSpeakRequest(BaseModel):
     text: str
@@ -104,6 +112,33 @@ def health_check() -> dict[str, Any]:
 @app.get("/api/schema")
 def get_active_schema() -> ChecklistSchema:
     return get_visit_store().get_active_schema()
+
+
+@app.get("/api/reonic/real-pack")
+def get_real_reonic_pack() -> dict[str, Any]:
+    return get_visit_store().get_real_reonic_pack_summary()
+
+
+@app.get("/api/reonic/real-pack/schema")
+def get_real_reonic_pack_schema() -> ChecklistSchema:
+    try:
+        return get_visit_store().get_real_reonic_schema()
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/api/visits/reonic/{transcript_idx}")
+def load_real_reonic_visit(
+    transcript_idx: int,
+    max_photos: Annotated[int, Query(ge=0, le=48)] = 6,
+) -> VisitAuditResult:
+    try:
+        return get_visit_store().load_and_reconcile_real_reonic_visit(
+            transcript_idx=transcript_idx,
+            max_photos=max_photos,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 # ---------------------------------------------------------------------------

@@ -13,6 +13,7 @@ from backend.app.services.checklist_engine import (
     build_empty_filled_items,
     collect_active_items,
     list_fillable_slot_ids,
+    load_reonic_transcript,
     load_schema_from_dict,
     load_schema_from_dir,
 )
@@ -37,6 +38,7 @@ from contracts.schemas import (
 
 SAMPLE_IMAGES_DIR = REPO_ROOT / "data" / "sample-reonic-challenge" / "images"
 SAMPLE_DATA_DIR = REPO_ROOT / "data" / "sample-reonic-challenge"
+REAL_REONIC_DIR = REPO_ROOT / "data" / "reonic-challenge"
 
 ALL_TEST_SLOTS = [
     "photos_roof_surfaces",
@@ -721,4 +723,173 @@ async def test_eval_runner_passes_all_five_visits_in_isolated_chdb(isolated_api)
 
     summary = store.get_eval_summary()
     assert len(summary["recent_runs"]) == 5
+
+
+# ---------------------------------------------------------------------------
+# 5. Real Reonic Challenge Pack Adapter (parts[], conditionalAction, Transcripts)
+# ---------------------------------------------------------------------------
+
+
+def test_real_reonic_schema_parts_options_and_multipart_images(tmp_path: Path) -> None:
+    assert REAL_REONIC_DIR.is_dir()
+    schema = load_schema_from_dir(REAL_REONIC_DIR)
+    assert len(schema.blocks) == 4
+
+    all_items = [
+        item
+        for block in schema.blocks
+        for seg in block.segments
+        for item in seg.items
+    ]
+    assert len(all_items) == 78
+
+    choice_items = [it for it in all_items if it.type in {ItemType.RADIO, ItemType.CHECKBOX}]
+    assert len(choice_items) == 23
+    assert all(len(it.options) > 0 for it in choice_items)
+
+    image_items = [it for it in all_items if it.type == ItemType.IMAGE]
+    assert len(image_items) == 18
+    assert sum(1 for it in image_items if it.required) >= 10
+
+    sig_items = [it for it in all_items if it.type == ItemType.SIGNATURE]
+    assert len(sig_items) == 7
+
+    empty = build_empty_filled_items(schema, list(TradeType))
+    for sig in sig_items:
+        assert empty[sig.id].value is None
+        assert empty[sig.id].status == ItemStatus.NEEDS_HUMAN
+
+    # Fallback filename: directory containing only checklist.example.en.json loads cleanly
+    fallback_dir = tmp_path / "reonic_fallback"
+    (fallback_dir / "checklist").mkdir(parents=True)
+    src = REAL_REONIC_DIR / "checklist" / "checklist.example.en.json"
+    (fallback_dir / "checklist" / "checklist.example.en.json").write_text(
+        src.read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    loaded_fallback = load_schema_from_dir(fallback_dir)
+    assert len(loaded_fallback.blocks) == 4
+
+
+def test_reonic_conditional_action_show_hide_and_h360_installation_types() -> None:
+    raw = {
+        "type": "h360Installation",
+        "blocks": [
+            {
+                "id": "b1",
+                "title": "Installation",
+                "segments": [
+                    {
+                        "id": "s1",
+                        "title": "Controls",
+                        "items": [
+                            {
+                                "id": "q_replace",
+                                "title": "Replace cabinet?",
+                                "type": "Radio",
+                                "parts": [
+                                    {"id": "p_yes", "text": "Yes"},
+                                    {"id": "p_no", "text": "No"},
+                                ],
+                            },
+                            {
+                                "id": "shown_on_yes",
+                                "title": "PAS Photo",
+                                "type": "Image",
+                                "conditionalAction": {
+                                    "action": "show",
+                                    "condition": {
+                                        "type": "partFilled",
+                                        "filled": True,
+                                        "itemId": "q_replace",
+                                        "partId": "p_yes",
+                                    },
+                                },
+                            },
+                            {
+                                "id": "hidden_on_yes",
+                                "title": "Legacy Note",
+                                "type": "Freetext",
+                                "conditionalAction": {
+                                    "action": "hide",
+                                    "condition": {
+                                        "type": "partFilled",
+                                        "filled": True,
+                                        "itemId": "q_replace",
+                                        "partId": "p_yes",
+                                    },
+                                },
+                            },
+                            {"id": "d_layout", "title": "Layout", "type": "PlannedLayout"},
+                            {"id": "d_sheets", "title": "Sheets", "type": "Datasheets"},
+                            {"id": "d_bom", "title": "BOM", "type": "ComponentList"},
+                            {"id": "d_circuit", "title": "Circuit", "type": "CircuitPlan"},
+                        ],
+                    }
+                ],
+            }
+        ],
+    }
+    schema = load_schema_from_dict(raw)
+
+    when_no = {
+        it.id
+        for _, _, it in collect_active_items(schema, [TradeType.PV], {"q_replace": "No"})
+    }
+    assert "shown_on_yes" not in when_no
+    assert "hidden_on_yes" in when_no
+
+    when_yes = {
+        it.id
+        for _, _, it in collect_active_items(schema, [TradeType.PV], {"q_replace": "Yes"})
+    }
+    assert "shown_on_yes" in when_yes
+    assert "hidden_on_yes" not in when_yes
+
+    empty = build_empty_filled_items(schema, [TradeType.PV], {})
+    for disp_id in ("d_layout", "d_sheets", "d_bom", "d_circuit"):
+        assert empty[disp_id].type == ItemType.DESCRIPTION
+        assert empty[disp_id].status == ItemStatus.UNTOUCHED
+
+
+def test_real_reonic_transcripts_and_api_endpoints(isolated_api) -> None:
+    client, _ = isolated_api
+
+    # Direct loader check on all 3 real Reonic transcripts
+    for idx in (1, 2, 3):
+        tpath = REAL_REONIC_DIR / "transcripts" / f"transcript-{idx}.json"
+        meeting_name, segs, trades = load_reonic_transcript(tpath)
+        assert meeting_name
+        assert len(segs) > 100
+        assert len(trades) >= 1
+        assert all(s.speaker in {"consultant", "homeowner"} for s in segs)
+
+    pack_resp = client.get("/api/reonic/real-pack")
+    assert pack_resp.status_code == 200
+    pack = pack_resp.json()
+    assert pack["available"] is True
+    assert pack["photos_count"] == 48
+    assert pack["image_slots_count"] == 18
+    assert pack["signature_slots_count"] == 7
+    assert len(pack["transcripts"]) == 3
+
+    schema_resp = client.get("/api/reonic/real-pack/schema")
+    assert schema_resp.status_code == 200
+    real_schema = ChecklistSchema.model_validate(schema_resp.json())
+    assert len(real_schema.blocks) == 4
+
+    for idx in (1, 2, 3):
+        visit_resp = client.post(f"/api/visits/reonic/{idx}?max_photos=3")
+        assert visit_resp.status_code == 200
+        visit = VisitAuditResult.model_validate(visit_resp.json())
+        assert visit.visit_id == f"reonic_transcript_{idx}"
+        assert visit.filled_count > 0
+
+        sig_items = [it for it in visit.items.values() if it.type == ItemType.SIGNATURE]
+        assert len(sig_items) == 7
+        assert all(it.value is None and it.status == ItemStatus.NEEDS_HUMAN for it in sig_items)
+
+    missing_resp = client.post("/api/visits/reonic/99")
+    assert missing_resp.status_code == 404
+
 
