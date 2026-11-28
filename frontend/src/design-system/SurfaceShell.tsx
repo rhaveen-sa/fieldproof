@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
   ClipboardCheck,
+  ClipboardList,
   Columns2,
   Palette,
   ShieldCheck,
@@ -11,7 +12,7 @@ import {
 import { cn } from "@/lib/utils";
 import { StatusBadge, type StatusBadgeStatus } from "./StatusBadge";
 
-export type SurfaceMode = "worker" | "planner" | "verify" | "stage" | "design-preview";
+export type SurfaceMode = "worker" | "planner" | "verify" | "stage" | "checklist" | "design-preview";
 
 export interface SurfaceShellProps {
   mode: SurfaceMode;
@@ -35,6 +36,7 @@ const NAV_ITEMS: Array<{
   { mode: "planner", label: "Planner Cockpit", to: "/planner", Icon: ClipboardCheck },
   { mode: "verify", label: "Customer Pass", to: "/verify/demo", Icon: UserCheck },
   { mode: "stage", label: "Split Stage", to: "/stage", Icon: Columns2 },
+  { mode: "checklist", label: "Filled Checklist", to: "/checklist-preview", Icon: ClipboardList },
   { mode: "design-preview", label: "Design Preview", to: "/design-preview", Icon: Palette },
 ];
 
