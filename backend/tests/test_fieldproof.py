@@ -420,6 +420,7 @@ def isolated_api(
     store._sess.query("TRUNCATE TABLE IF EXISTS fieldproof.override_diffs")
 
     monkeypatch.setattr(settings, "chdb_data_dir", str(chdb_dir))
+    monkeypatch.setattr(settings, "reonic_data_dir", str(SAMPLE_DATA_DIR))
     monkeypatch.setattr(settings, "gemini_api_key", "")
     monkeypatch.setattr(settings, "tavily_api_key", "")
     monkeypatch.setattr(settings, "gradium_api_key", "")
@@ -722,7 +723,46 @@ async def test_eval_runner_passes_all_five_visits_in_isolated_chdb(isolated_api)
     assert all(s.conflict_recall == 1.0 for s in summaries)
 
     summary = store.get_eval_summary()
-    assert len(summary["recent_runs"]) == 5
+    assert len(summary["recent_runs"]) == 8
+    by_model = {row["model_name"]: row for row in summary["by_model"]}
+    assert "Qwen3.5-0.8B (Base Zero-Shot)" in by_model
+    assert "Qwen3.5-0.8B (Distil SFT d29d43b7)" in by_model
+    assert "zai.glm-5.3-low-thinking (Distil Teacher)" in by_model
+
+
+def test_record_distil_benchmarks_idempotent_and_exposed_in_summary(isolated_api) -> None:
+    client, store = isolated_api
+    from evals.run_evals import record_distil_benchmarks
+
+    first = record_distil_benchmarks(store=store)
+    assert len(first) == 3
+
+    # Calling a second time must be idempotent (0 duplicate rows inserted)
+    second = record_distil_benchmarks(store=store)
+    assert second == []
+
+    resp = client.get("/api/evals/summary")
+    assert resp.status_code == 200
+    data = resp.json()
+    by_model = {row["model_name"]: row for row in data["by_model"]}
+
+    base_row = by_model["Qwen3.5-0.8B (Base Zero-Shot)"]
+    assert base_row["model_variant"] == "base"
+    assert base_row["runs"] == 1
+    assert base_row["avg_slot_accuracy"] == pytest.approx(0.007, abs=0.001)
+
+    tuned_row = by_model["Qwen3.5-0.8B (Distil SFT d29d43b7)"]
+    assert tuned_row["model_variant"] == "distilled"
+    assert tuned_row["runs"] == 1
+    assert tuned_row["avg_slot_accuracy"] == pytest.approx(0.556, abs=0.001)
+    assert tuned_row["avg_hazard_recall"] == pytest.approx(0.965, abs=0.001)
+    assert tuned_row["avg_conflict_recall"] == pytest.approx(0.92, abs=0.001)
+    assert tuned_row["avg_json_valid_rate"] == pytest.approx(1.0, abs=0.001)
+
+    teacher_row = by_model["zai.glm-5.3-low-thinking (Distil Teacher)"]
+    assert teacher_row["runs"] == 1
+    assert teacher_row["avg_slot_accuracy"] == pytest.approx(0.796, abs=0.001)
+    assert teacher_row["avg_json_valid_rate"] == pytest.approx(1.0, abs=0.001)
 
 
 # ---------------------------------------------------------------------------
