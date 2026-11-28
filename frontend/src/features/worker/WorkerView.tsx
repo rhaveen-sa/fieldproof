@@ -1,15 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Volume2 } from "lucide-react";
+import { Mic, MicOff, Sparkles, Volume2 } from "lucide-react";
 import { CaptureButton, StatusBadge, SurfaceShell } from "@/design-system";
 import { ReonicHqExportBar } from "@/features/shared/ReonicHqExportBar";
-import { isLoopbackApiBase, postOfflineAuditPhoto, speakAlert, syncQueuedPhotoToBackend } from "@/lib/api";
+import {
+  finishVisitAndReconcile,
+  isLoopbackApiBase,
+  postOfflineAuditPhoto,
+  speakAlert,
+  syncQueuedPhotoToBackend,
+  transcribeVoiceNoteAudio,
+} from "@/lib/api";
 import {
   analyzePhotoQualityInBrowser,
   createSyntheticDemoPhoto,
   type CanvasQualityResult,
   type SyntheticSampleKind,
 } from "@/lib/canvasQuality";
+import { DEMO_VISITS } from "@/lib/mockData";
 import {
   dataUrlToFile,
   enqueueCapture,
@@ -18,8 +26,14 @@ import {
   type QueuedCapture,
 } from "@/lib/offlineQueue";
 import { ALL_TRADES, getHazardMeta, TRADE_META } from "@/lib/tradeHazardMeta";
-import type { OfflineAuditEnvelope, PhotoAction, TradeType } from "@/lib/types";
+import type { OfflineAuditEnvelope, PhotoAction, TradeType, VisitAuditResult } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import {
+  isMediaRecorderSupported,
+  startBrowserSpeechRecognition,
+  VoiceRecorder,
+  type BrowserSpeechHandle,
+} from "@/lib/voiceRecorder";
 
 const REQUIRED_SLOTS_BY_TRADE: Record<TradeType, string[]> = {
   PV: [
@@ -66,6 +80,8 @@ const DEMO_SAMPLES: Array<{ kind: SyntheticSampleKind; label: string }> = [
   { kind: "cabinet_blurry", label: "Blurry Cabinet" },
   { kind: "hak_glare", label: "HAK Flash Glare" },
   { kind: "basement_dark", label: "Too Dark" },
+  { kind: "finger_lens", label: "Finger on Lens" },
+  { kind: "blurred_plate", label: "Blurred Numbers" },
   { kind: "eternit_roof", label: "Eternit 1984" },
   { kind: "gas_boiler_tank", label: "160L Tank Conflict" },
 ];
@@ -85,11 +101,21 @@ export interface WorkerViewProps {
 
 export function WorkerView({ embedded = false }: WorkerViewProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const recorderRef = useRef<VoiceRecorder | null>(null);
+  const speechRef = useRef<BrowserSpeechHandle | null>(null);
+  const [visitId, setVisitId] = useState("visit_01");
   const [trades, setTrades] = useState<TradeType[]>(["PV", "HEAT_PUMP"]);
   const [capturedSlots, setCapturedSlots] = useState<string[]>(["photos_roof_surfaces"]);
   const [fieldNote, setFieldNote] = useState("");
+  const [voiceNotes, setVoiceNotes] = useState<string[]>([]);
+  const [recording, setRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [voiceProvider, setVoiceProvider] = useState<string | null>(null);
+  const [voiceMode, setVoiceMode] = useState<"gradium_live" | "browser_speech" | "offline_fallback" | null>(null);
+  const [autoSpeak, setAutoSpeak] = useState(false);
   const [busy, setBusy] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [speakProvider, setSpeakProvider] = useState<string | null>(null);
   const [latest, setLatest] = useState<AuditLogEntry | null>(null);
   const [history, setHistory] = useState<AuditLogEntry[]>([]);
   const [isOnline, setIsOnline] = useState<boolean>(
@@ -98,6 +124,9 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   const [queued, setQueued] = useState<QueuedCapture[]>([]);
   const [syncing, setSyncing] = useState(false);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const [verifyingVisit, setVerifyingVisit] = useState(false);
+  const [verifiedResult, setVerifiedResult] = useState<VisitAuditResult | null>(null);
+  const [verifiedSource, setVerifiedSource] = useState<"live" | "mock_fallback" | null>(null);
   const [resolvedConflicts, setResolvedConflicts] = useState<string[]>([]);
   const [onSiteSigned, setOnSiteSigned] = useState(false);
 
@@ -223,6 +252,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         availableSlots: requiredSlots,
         fieldNote: effectiveNote,
         visualTag,
+        visitId,
       });
 
       const entry: AuditLogEntry = {
@@ -260,6 +290,10 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
             : [...prev, envelope.audit.assigned_slot]
         );
       }
+
+      if (autoSpeak && envelope.audit.spoken_prompt) {
+        void handleSpeak(envelope.audit.spoken_prompt);
+      }
     } finally {
       setBusy(false);
     }
@@ -278,16 +312,104 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           availableSlots: item.available_slots,
           fieldNote: item.field_note,
           visualTag: item.visual_tag,
+          visitId,
         });
       });
       setQueued(await listQueuedCaptures());
       setSyncNotice(
         result.synced > 0
-          ? `Synced ${result.synced} queued capture(s) to FastAPI (${result.remaining} remaining).`
+          ? `Synced ${result.synced} queued capture(s) to ${visitId} (${result.remaining} remaining).`
           : `Backend unreachable or offline — ${result.remaining} capture(s) safely kept in local queue.`
       );
     } finally {
       setSyncing(false);
+    }
+  };
+
+  const handleToggleMic = async () => {
+    if (recording) {
+      setRecording(false);
+      if (speechRef.current) {
+        speechRef.current.stop();
+        speechRef.current = null;
+        return;
+      }
+      if (recorderRef.current) {
+        setTranscribing(true);
+        try {
+          const audio = await recorderRef.current.stop();
+          recorderRef.current = null;
+          const res = await transcribeVoiceNoteAudio(audio.blob, audio.filename, fieldNote);
+          setVoiceMode(res.mode);
+          setVoiceProvider(res.provider);
+          if (res.text.trim()) {
+            setFieldNote((prev) => (prev.trim() ? `${prev.trim()}; ${res.text.trim()}` : res.text.trim()));
+            setVoiceNotes((prev) => [...prev, res.text.trim()]);
+          }
+        } catch {
+          setVoiceMode("offline_fallback");
+          setVoiceProvider("mic-stopped-fallback");
+        } finally {
+          setTranscribing(false);
+        }
+      }
+      return;
+    }
+
+    const preferRecorder = (isOnline || isLoopbackApiBase()) && isMediaRecorderSupported();
+    if (preferRecorder) {
+      try {
+        const rec = new VoiceRecorder();
+        await rec.start();
+        recorderRef.current = rec;
+        setRecording(true);
+        setVoiceProvider("gradium-recording");
+        return;
+      } catch {
+        recorderRef.current = null;
+      }
+    }
+
+    const speech = startBrowserSpeechRecognition({
+      lang: "de-DE",
+      onTranscript: (text, isFinal) => {
+        setVoiceMode("browser_speech");
+        setVoiceProvider("web-speech-api");
+        if (isFinal) {
+          setFieldNote((prev) => (prev.trim() ? `${prev.trim()}; ${text}` : text));
+          setVoiceNotes((prev) => [...prev, text]);
+        }
+      },
+      onError: () => {
+        setRecording(false);
+        setVoiceMode("offline_fallback");
+        setVoiceProvider("speech-unavailable");
+      },
+      onEnd: () => setRecording(false),
+    });
+    if (speech) {
+      speechRef.current = speech;
+      setRecording(true);
+      setVoiceMode("browser_speech");
+      setVoiceProvider("web-speech-api");
+    } else {
+      setVoiceMode("offline_fallback");
+      setVoiceProvider("mic-unavailable");
+    }
+  };
+
+  const handleFinishVisitGemini = async () => {
+    setVerifyingVisit(true);
+    try {
+      const notes = [...voiceNotes];
+      if (fieldNote.trim() && !notes.includes(fieldNote.trim())) {
+        notes.push(fieldNote.trim());
+      }
+      const res = await finishVisitAndReconcile(visitId, { voiceNotes: notes });
+      setVerifiedResult(res.data);
+      setVerifiedSource(res.source);
+    } finally {
+      setVerifyingVisit(false);
     }
   };
 
@@ -307,7 +429,8 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   const handleSpeak = async (text: string) => {
     setSpeaking(true);
     try {
-      await speakAlert(text);
+      const res = await speakAlert(text);
+      setSpeakProvider(res.provider);
     } finally {
       setSpeaking(false);
     }
@@ -337,6 +460,18 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           ok: latest.quality.brightness_ok,
           fail: "DARK",
         },
+        {
+          label: "Lens",
+          value: `${Math.round(latest.quality.obstruction_score * 100)}%`,
+          ok: latest.quality.obstruction_ok,
+          fail: "FINGER",
+        },
+        {
+          label: "Text",
+          value: String(latest.quality.text_acutance),
+          ok: latest.quality.text_legible_ok,
+          fail: "BLURRY",
+        },
       ]
     : [];
 
@@ -362,12 +497,29 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         />
       )}
 
-      {/* Connectivity + offline sync queue */}
+      {/* Connectivity + visit target + offline sync queue */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-2">
         <StatusBadge
           status={isOnline ? "live" : "offline"}
-          label={isOnline ? "Online · ready to sync" : "Offline · local queue"}
+          label={isOnline ? "Online · local SLM QA" : "Offline · local queue"}
         />
+        <label className="inline-flex items-center gap-1.5 fp-micro text-ink-muted">
+          <span>Visit</span>
+          <select
+            value={visitId}
+            onChange={(e) => {
+              setVisitId(e.target.value);
+              setVerifiedResult(null);
+            }}
+            className="border border-border bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink"
+          >
+            {DEMO_VISITS.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.id}
+              </option>
+            ))}
+          </select>
+        </label>
         {queued.length > 0 && (
           <button
             type="button"
@@ -495,17 +647,38 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         <SectionHeader
           index={2}
           id="fp-field-note"
-          label="Field note · shorthand"
+          label="Field note · voice · shorthand"
           aside={
-            fieldNote ? (
+            <div className="flex items-center gap-2">
+              {voiceProvider && (
+                <span className="fp-micro border border-border-subtle px-1.5 py-0.5 text-ink-muted">
+                  {voiceMode === "gradium_live" ? "Gradium STT" : voiceProvider}
+                </span>
+              )}
               <button
                 type="button"
-                onClick={() => setFieldNote("")}
-                className="fp-label text-ink-muted underline-offset-4 hover:text-ink hover:underline"
+                disabled={transcribing}
+                onClick={() => void handleToggleMic()}
+                className={cn(
+                  "fp-label inline-flex h-8 items-center gap-1.5 border px-2.5 transition-colors duration-150 disabled:opacity-50",
+                  recording
+                    ? "border-[var(--fp-status-conflict)] bg-[var(--fp-status-conflict)] text-[var(--fp-status-conflict-fg)]"
+                    : "border-border text-ink hover:border-ink"
+                )}
               >
-                Clear ×
+                {recording ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+                <span>{transcribing ? "Transcribing…" : recording ? "Stop mic" : "Mic note"}</span>
               </button>
-            ) : null
+              {fieldNote ? (
+                <button
+                  type="button"
+                  onClick={() => setFieldNote("")}
+                  className="fp-label text-ink-muted underline-offset-4 hover:text-ink hover:underline"
+                >
+                  Clear ×
+                </button>
+              ) : null}
+            </div>
           }
         />
 
@@ -703,7 +876,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
             <blockquote className="text-xl font-medium leading-tight tracking-[-0.01em] text-ink">
               “{latestAudit.spoken_prompt}”
             </blockquote>
-            <figcaption className="mt-3">
+            <figcaption className="mt-3 flex flex-wrap items-center justify-between gap-3">
               <button
                 type="button"
                 disabled={speaking}
@@ -713,6 +886,17 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
                 <Volume2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                 {speaking ? "Speaking…" : "Speak alert"}
               </button>
+              <label className="fp-micro inline-flex cursor-pointer items-center gap-1.5 text-ink-muted">
+                <input
+                  type="checkbox"
+                  checked={autoSpeak}
+                  onChange={(e) => setAutoSpeak(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-[var(--fp-accent)]"
+                />
+                <span>
+                  Auto Gradium TTS{speakProvider ? ` · ${speakProvider}` : ""}
+                </span>
+              </label>
             </figcaption>
           </figure>
         </section>
@@ -740,12 +924,42 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           />
           <span>Homeowner verified findings and signed before departure</span>
         </label>
-        <Link
-          to="/planner"
-          className="fp-label mt-3 inline-block text-ink underline-offset-4 hover:underline"
-        >
-          Checklist review & Reonic export →
-        </Link>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <CaptureButton
+            variant="secondary"
+            label={
+              verifyingVisit
+                ? "Running Gemini verifier"
+                : "Finish visit & run Gemini verifier"
+            }
+            busy={verifyingVisit}
+            disabled={!isOnline && !isLoopbackApiBase()}
+            onClick={() => void handleFinishVisitGemini()}
+            className="min-h-[48px] text-xs"
+          />
+          <Link
+            to={`/planner?visit=${encodeURIComponent(visitId)}`}
+            className="fp-label inline-flex items-center gap-1 text-ink underline-offset-4 hover:underline"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>Checklist review ({visitId}) →</span>
+          </Link>
+        </div>
+        {verifiedResult && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border border-border px-3 py-2 text-xs">
+            <span className="font-mono text-ink">
+              Verified {verifiedResult.visit_id}: {verifiedResult.readiness_score}% ready ·{" "}
+              {verifiedResult.flags.length} flag(s) · {verifiedResult.conflict_count} conflict(s) (
+              {verifiedSource === "live" ? verifiedResult.pipeline_mode : "offline_preview"})
+            </span>
+            <Link
+              to={`/planner?visit=${encodeURIComponent(verifiedResult.visit_id)}`}
+              className="fp-label text-ink underline"
+            >
+              Open /planner →
+            </Link>
+          </div>
+        )}
       </section>
 
       {/* 05 — Capture queue */}
