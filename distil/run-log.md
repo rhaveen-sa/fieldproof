@@ -153,3 +153,8 @@
 
 - **Contingency vs Teacher Run 1 (`0.8000`):** Both right `97`, **Only student right (beat teacher!) `24`**, Only teacher right `11`, Neither `3`. Zero missed hazards (`TP=115, FP=0, FN=0`), zero missed conflicts (`TP=25, FN=0`), zero schema/JSON/fence errors.
 - **Dashboard & Spend:** https://app.distillabs.ai/slms/0f07dac5-8c72-4cfe-bd59-043b73e95379 | Total net spend `$48.38` | Live balance `$345.10`. Adapter unpacked in `distil/models/qwen3.5-4b-iter2/` (`343 MB`).
+
+- **Champion `Qwen3.5-4B` Apple M4 `Q4_K_M` Local Verification (2026-11-28 23:57 CET):**
+  - Quantized to gitignored `distil/models/fieldproof-qwen3.5-4b-iter2-q4_k_m.gguf` (**`2,583.32 MiB`**, `Q4_K_M`, 5.13 BPW, built in 83.0s with subprocess-isolated merge & 2 GB sharding; intermediates deleted).
+  - Hardened `distil/scripts/serve_local_slm.sh` for 16 GB Apple Silicon: keeps fast `0.8B` (`774.23 MiB`, `~2.5s`) as safe default (`SLM_TIER=0.8b`), enforces `SLM_CTX_SIZE=2048` + `SLM_PARALLEL=1` + single-instance guard, and caps opt-in `SLM_TIER=4b` strictly at `SLM_GPU_LAYERS=20` (`1,800 MiB` Metal VRAM).
+  - Direct 4B smoke test (`-ngl 20`): **3/3 exact hazard/action/conflict/missing_slots & valid 6-key Pydantic JSON** (`11.2–12.5s` per audit; safe default remains `0.8B` at `~2.5s` inside backend `8.0s` timeout).
