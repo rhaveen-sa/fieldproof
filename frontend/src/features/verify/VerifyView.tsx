@@ -244,8 +244,8 @@ export function VerifyView() {
   return (
     <SurfaceShell
       mode="verify"
-      title="Homeowner Check Pass"
-      subtitle="Confirm open site-visit questions, snap any missing photo with instant quality QA, and add your signature."
+      title="Optional Post-Visit Homeowner Check Pass"
+      subtitle="Only if homeowner confirmation or signature is needed after the visit — answer open questions, verify any follow-up photo, and sign."
       status={source === "live" ? "live" : "offline"}
       statusLabel={source === "live" ? `Token: ${token}` : `Demo Pass (${token})`}
     >
