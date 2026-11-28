@@ -3,6 +3,7 @@ import { Lock, Upload } from "lucide-react";
 import { StatusBadge, type StatusBadgeStatus } from "@/design-system";
 import { resolveImageUrl } from "@/lib/api";
 import { evaluateShowIf } from "@/lib/mockSchema";
+import { getTradeMeta } from "@/lib/tradeHazardMeta";
 import type {
   ChecklistItem,
   ChecklistSchema,
@@ -217,8 +218,11 @@ export function ChecklistRenderer({
             <div className="flex items-center justify-between border-b border-border pb-2">
               <h3 className="text-sm font-semibold text-ink">{block.title}</h3>
               {block.trade && (
-                <span className="rounded bg-surface-muted px-2 py-0.5 font-mono text-[11px] text-ink-muted">
-                  {block.trade}
+                <span
+                  title={`${block.trade}: ${getTradeMeta(block.trade).description}`}
+                  className="rounded bg-surface-muted px-2 py-0.5 font-mono text-[11px] text-ink-muted"
+                >
+                  {getTradeMeta(block.trade).label}
                 </span>
               )}
             </div>

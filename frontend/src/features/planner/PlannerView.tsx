@@ -24,6 +24,7 @@ import {
 } from "@/lib/api";
 import { DEMO_VISITS, REAL_REONIC_VISITS } from "@/lib/mockData";
 import { MOCK_SCHEMA } from "@/lib/mockSchema";
+import { getHazardMeta, getTradeMeta } from "@/lib/tradeHazardMeta";
 import type {
   ChecklistSchema,
   CustomerCheckLinkResponse,
@@ -305,14 +306,22 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
                 <h2 className="text-sm font-semibold text-ink">{visit.customer_name}</h2>
                 <p className="text-xs text-ink-muted">{visit.address}</p>
                 <div className="mt-1.5 flex flex-wrap gap-1">
-                  {visit.trades_in_scope.map((t) => (
-                    <span
-                      key={t}
-                      className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] font-medium text-ink"
-                    >
-                      {t}
-                    </span>
-                  ))}
+                  {visit.trades_in_scope.map((t) => {
+                    const meta = getTradeMeta(t);
+                    return (
+                      <span
+                        key={t}
+                        title={`${t}: ${meta.description}`}
+                        className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium ${
+                          meta.accent
+                            ? "border-accent/40 bg-accent/10 text-ink"
+                            : "border-transparent bg-surface-muted text-ink"
+                        }`}
+                      >
+                        {meta.label}
+                      </span>
+                    );
+                  })}
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-1.5 text-center font-mono text-[11px]">
@@ -477,29 +486,69 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
               </div>
 
               {visit.flags.length === 0 ? (
-                <p className="text-xs text-ink-muted">No VDE / TRGS / TA Laerm hazards flagged.</p>
+                <p className="text-xs text-ink-muted">
+                  No VDE / TRGS / TA Laerm / DIN-18015 / EnWG §14a hazards flagged.
+                </p>
               ) : (
                 <div className="space-y-3">
-                  {visit.flags.map((flag) => (
-                    <div key={flag.code} className="space-y-2 rounded-fp border border-border bg-surface p-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-ink">
-                          {flag.rule} — {flag.code}
+                  <div className="flex flex-wrap gap-1.5">
+                    {visit.flags.map((flag) => {
+                      const meta = getHazardMeta(flag.code, flag.rule);
+                      return (
+                        <span
+                          key={`chip-${flag.code}`}
+                          title={`${meta.shortTitle} (${flag.code})`}
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                            meta.isInfrastructure
+                              ? "border-status-hazard/50 bg-surface text-status-hazard"
+                              : "border-border bg-surface-muted text-ink"
+                          }`}
+                        >
+                          <span>{meta.ruleBadge}</span>
+                          <span className="font-sans font-normal text-ink-muted">
+                            {meta.category}
+                          </span>
                         </span>
-                        <StatusBadge status="hazard" label={`EUR ${flag.risk_eur.toLocaleString()}`} />
+                      );
+                    })}
+                  </div>
+                  {visit.flags.map((flag) => {
+                    const meta = getHazardMeta(flag.code, flag.rule);
+                    return (
+                      <div
+                        key={flag.code}
+                        className="space-y-2 rounded-fp border border-border bg-surface p-3"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="rounded border border-status-hazard/40 bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-status-hazard">
+                                {meta.ruleBadge}
+                              </span>
+                              <span className="rounded bg-surface-muted px-1.5 py-0.5 text-[10px] font-medium text-ink-muted">
+                                {meta.category}
+                              </span>
+                            </div>
+                            <div className="text-xs font-semibold text-ink">
+                              {meta.shortTitle}
+                            </div>
+                            <div className="font-mono text-[10px] text-ink-muted">{flag.code}</div>
+                          </div>
+                          <StatusBadge status="hazard" label={`EUR ${flag.risk_eur.toLocaleString()}`} />
+                        </div>
+                        <p className="text-xs text-ink-muted">{flag.text}</p>
+                        {flag.citations.map((cit, i) => (
+                          <EvidenceCard
+                            key={`${flag.code}-${i}`}
+                            sourceType="rule"
+                            title={`${cit.rule_code} (${cit.source_mode === "tavily_live" ? "Tavily Live" : "Offline Ref"})`}
+                            detail={cit.summary}
+                            citationUrl={cit.url ?? undefined}
+                          />
+                        ))}
                       </div>
-                      <p className="text-xs text-ink-muted">{flag.text}</p>
-                      {flag.citations.map((cit, i) => (
-                        <EvidenceCard
-                          key={`${flag.code}-${i}`}
-                          sourceType="rule"
-                          title={`${cit.rule_code} (${cit.source_mode === "tavily_live" ? "Tavily Live" : "Offline Ref"})`}
-                          detail={cit.summary}
-                          citationUrl={cit.url ?? undefined}
-                        />
-                      ))}
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>

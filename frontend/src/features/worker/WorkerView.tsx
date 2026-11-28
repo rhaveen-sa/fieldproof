@@ -11,7 +11,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { CaptureButton, StatusBadge, SurfaceShell } from "@/design-system";
-import { postOfflineAuditPhoto, speakAlert, syncQueuedPhotoToBackend } from "@/lib/api";
+import { isLoopbackApiBase, postOfflineAuditPhoto, speakAlert, syncQueuedPhotoToBackend } from "@/lib/api";
 import {
   analyzePhotoQualityInBrowser,
   createSyntheticDemoPhoto,
@@ -25,9 +25,8 @@ import {
   listQueuedCaptures,
   type QueuedCapture,
 } from "@/lib/offlineQueue";
+import { ALL_TRADES, getHazardMeta, TRADE_META } from "@/lib/tradeHazardMeta";
 import type { OfflineAuditEnvelope, TradeType } from "@/lib/types";
-
-const ALL_TRADES: TradeType[] = ["PV", "BATTERY", "HEAT_PUMP", "WALLBOX"];
 
 const REQUIRED_SLOTS_BY_TRADE: Record<TradeType, string[]> = {
   PV: [
@@ -40,9 +39,11 @@ const REQUIRED_SLOTS_BY_TRADE: Record<TradeType, string[]> = {
   BATTERY: ["photos_meter_cabinet"],
   HEAT_PUMP: ["photo_heating_system", "photo_heat_pump_location"],
   WALLBOX: ["photo_wallbox_location"],
+  HEMS: ["photos_meter_cabinet", "wall_penetration_inside"],
+  GRID_REGISTRATION: ["photos_meter_cabinet", "photo_house_connection_box"],
 };
 
-const SHORTHAND_CHIPS: Array<{ code: string; snippet: string }> = [
+const SHORTHAND_CHIPS: Array<{ code: string; snippet: string; ruleBadge?: string }> = [
   { code: "HAK", snippet: "HAK verplombt, Hauptanschlusskasten" },
   { code: "SLS", snippet: "kein SLS Schalter vorhanden" },
   { code: "APZ", snippet: "kein APZ Feld im Schrank" },
@@ -50,6 +51,21 @@ const SHORTHAND_CHIPS: Array<{ code: string; snippet: string }> = [
   { code: "PAS", snippet: "PAS Potentialausgleichsschiene geprueft" },
   { code: "WP", snippet: "WP Aussengeraet Abstand <5m zum Nachbarn" },
   { code: "Eternit", snippet: "Eternit Wellplatten Baujahr 1984" },
+  {
+    code: "Leerrohr",
+    ruleBadge: "DIN-18015",
+    snippet: "Weisse Wanne Keller, kein Leerrohr, Kernbohrung noetig",
+  },
+  {
+    code: "Steuerbox",
+    ruleBadge: "ENWG-14A",
+    snippet: "Kein LAN / kein WLAN im Keller fuer HEMS & § 14a Steuerbox",
+  },
+  {
+    code: "Bestands-PV",
+    ruleBadge: "VDE-AR-N-4105",
+    snippet: "Bestands-PV / Balkonkraftwerk / Solarthermie vorhanden",
+  },
 ];
 
 const DEMO_SAMPLES: Array<{ kind: SyntheticSampleKind; label: string }> = [
@@ -155,7 +171,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
       setLatest(entry);
       setHistory((prev) => [entry, ...prev].slice(0, 6));
 
-      if (!isOnline || source === "mock_fallback") {
+      if (source === "mock_fallback") {
         await enqueueCapture({
           filename: file.name,
           mime_type: file.type || "image/jpeg",
@@ -251,7 +267,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           {queued.length > 0 && (
             <button
               type="button"
-              disabled={syncing || !isOnline}
+              disabled={syncing || (!isOnline && !isLoopbackApiBase())}
               onClick={() => void handleSyncQueue()}
               className="inline-flex items-center gap-1.5 rounded-fp border border-border bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground hover:opacity-90 disabled:opacity-50"
             >
@@ -294,10 +310,12 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         <div className="flex flex-wrap gap-1.5">
           {ALL_TRADES.map((trade) => {
             const active = trades.includes(trade);
+            const meta = TRADE_META[trade];
             return (
               <button
                 key={trade}
                 type="button"
+                title={`${trade}: ${meta.description}`}
                 onClick={() => toggleTrade(trade)}
                 className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors ${
                   active
@@ -305,7 +323,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
                     : "border-border bg-surface text-ink-muted hover:text-ink"
                 }`}
               >
-                {trade}
+                {meta.label}
               </button>
             );
           })}
@@ -352,10 +370,20 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
             <button
               key={chip.code}
               type="button"
+              title={chip.snippet}
               onClick={() => appendChip(chip.snippet)}
-              className="rounded-md border border-border bg-surface px-2.5 py-1 font-mono text-xs font-medium text-ink hover:bg-surface-muted"
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 font-mono text-xs font-medium transition-colors ${
+                chip.ruleBadge
+                  ? "border-status-hazard/40 bg-surface text-ink hover:bg-surface-muted"
+                  : "border-border bg-surface text-ink hover:bg-surface-muted"
+              }`}
             >
-              +{chip.code}
+              <span>+{chip.code}</span>
+              {chip.ruleBadge && (
+                <span className="rounded bg-surface-muted px-1 py-0.5 text-[10px] font-semibold text-status-hazard">
+                  {chip.ruleBadge}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -459,23 +487,33 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           {/* Hazards */}
           {latest.envelope.audit.hazards.length > 0 && (
             <div className="space-y-2">
-              {latest.envelope.audit.hazards.map((h) => (
-                <div
-                  key={h.code}
-                  className="flex items-start justify-between gap-2 rounded-fp border border-border bg-surface p-2.5"
-                >
-                  <div className="flex items-start gap-2">
-                    <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-status-hazard" />
-                    <div className="text-xs">
-                      <div className="font-semibold text-ink">
-                        {h.rule} — {h.code}
+              {latest.envelope.audit.hazards.map((h) => {
+                const meta = getHazardMeta(h.code, h.rule);
+                return (
+                  <div
+                    key={h.code}
+                    className="flex items-start justify-between gap-2 rounded-fp border border-border bg-surface p-2.5"
+                  >
+                    <div className="flex items-start gap-2 min-w-0">
+                      <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-status-hazard" />
+                      <div className="min-w-0 space-y-1 text-xs">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded border border-status-hazard/40 bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-status-hazard">
+                            {meta.ruleBadge}
+                          </span>
+                          <span className="rounded bg-surface-muted px-1.5 py-0.5 text-[10px] font-medium text-ink-muted">
+                            {meta.category}
+                          </span>
+                          <span className="font-semibold text-ink">{meta.shortTitle}</span>
+                        </div>
+                        <p className="text-ink-muted">{h.reason}</p>
+                        <p className="font-mono text-[10px] text-ink-muted">{h.code}</p>
                       </div>
-                      <p className="text-ink-muted">{h.reason}</p>
                     </div>
+                    <StatusBadge status="hazard" label={`EUR ${h.risk_eur.toLocaleString()}`} />
                   </div>
-                  <StatusBadge status="hazard" label={`EUR ${h.risk_eur.toLocaleString()}`} />
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
 
