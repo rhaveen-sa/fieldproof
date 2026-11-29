@@ -569,19 +569,35 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
       ].filter((x): x is string => Boolean(x))
     : [];
 
+  /**
+   * Only say "No signal" when the device is really offline. With a connection, a failed
+   * stream means the transcription server is down, so say that instead.
+   */
+  const fallbackNotice = (kind: "dictation" | "kept") => {
+    const offline = typeof navigator !== "undefined" && !navigator.onLine;
+    if (kind === "dictation") {
+      return offline
+        ? "No signal. Using the phone's own dictation."
+        : "Live transcription is not reachable. Using the phone's own dictation.";
+    }
+    return offline
+      ? "No signal. Recording is kept and transcribed when you're back online."
+      : "Live transcription is not reachable. Recording is kept and transcribed when you stop.";
+  };
+
   const startOfflineCapture = async (startedAt: number, lang: DictationLanguage) => {
     if (await isDeviceDictationAvailable()) {
       const dictation = new DeviceDictation(lang, startedAt);
       if (await dictation.start()) {
         dictationRef.current = dictation;
-        setRecordingNotice("No signal. Using the phone's own dictation.");
+        setRecordingNotice(fallbackNotice("dictation"));
         return true;
       }
     }
     return false;
   };
 
-  /** Gradium unreachable (at start or mid-visit): switch to phone dictation, else keep the WAV for later. */
+  /** Gradium stream failed (no signal or server down): switch to phone dictation, else keep the WAV for later. */
   const goOffline = async () => {
     if (offlineRef.current || !recActiveRef.current) return;
     offlineRef.current = true;
@@ -592,7 +608,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
       partialAudioRef.current = rec.audio;
       if (await startOfflineCapture(startedAtRef.current, dictationLang)) return;
     }
-    setRecordingNotice("No signal. Recording is kept and transcribed when you're back online.");
+    setRecordingNotice(fallbackNotice("kept"));
   };
 
   const handleStart = async (withRecording: boolean) => {
@@ -613,7 +629,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           ok = await startOfflineCapture(startedAt, dictationLang);
           if (!ok) {
             ok = await recorder.start();
-            if (ok) setRecordingNotice("No signal. Recording is kept and transcribed when you're back online.");
+            if (ok) setRecordingNotice(fallbackNotice("kept"));
           }
         } else {
           const live = new LiveTranscriptionStream({
