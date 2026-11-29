@@ -2,7 +2,7 @@
 
 # Designer colleague lane (UI tokens, shared primitives and /design-preview sandbox)
 /frontend/src/design-system/ @simonlampertcreativellc
-/frontend/src/app/design-preview/ @simonlampertcreativellc
+/frontend/src/routes/DesignPreview.tsx @simonlampertcreativellc
 
 # Core engineering lanes
 /contracts/ @rhaveen-sa
@@ -10,3 +10,10 @@
 /backend/ @rhaveen-sa
 /evals/ @rhaveen-sa
 /frontend/src/features/ @rhaveen-sa
+
+# Shared agent rules and their CI checks
+/AGENTS.md @rhaveen-sa
+/docs/FACTS.md @rhaveen-sa
+/scripts/check_context.py @rhaveen-sa
+/scripts/claims.py @rhaveen-sa
+/.github/ @rhaveen-sa
