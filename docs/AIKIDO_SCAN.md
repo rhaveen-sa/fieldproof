@@ -21,7 +21,7 @@ Aikido scans the public repo `rhaveen-sa/fieldproof-ai` for leaked secrets, vuln
 
 ## Aikido result (2026-11-29, about 10:45 CET)
 
-The first Aikido scan of `main` found **7 issues**. The screenshot shows the top 4.
+The first Aikido scan of `main` found **7 issues**. The screenshot shows the top 4. All 7 are listed below.
 
 ![Aikido scan of fieldproof-ai](assets/aikido-scan.png)
 
@@ -31,6 +31,8 @@ The first Aikido scan of `main` found **7 issues**. The screenshot shows the top
 | 3rd-party GitHub Actions should be pinned | High | `.github/workflows/ci.yml` | `astral-sh/setup-uv` pinned to a commit SHA. | Fixed by Aikido AutoFix PR #46 |
 | Overly broad permissions in a workflow | Medium | `.github/workflows/auto-merge.yml` | Top-level `permissions: {}`. Only the one job gets `contents: write` and `pull-requests: write`. | Fixed in the same PR |
 | Unsafe GitHub Actions trigger (privilege escalation) | Medium | `.github/workflows/auto-merge.yml` | `pull_request_target` replaced with `pull_request`. The job runs only for branches in this repo, never for forks. | Fixed in the same PR |
-| 3 more findings | not shown | | Not visible in the screenshot. To be checked in the Aikido dashboard after a rescan. | Open |
+| Potential file inclusion via reading a file | Medium | `backend/app/services/gradium_voice.py` | The audio read itself uses memory only (`io.BytesIO`). The real risk was the transcript log: a client `visit_id` such as `../../x` could write outside the folder. Names now keep only safe characters, and the write must stay in `backend/data/transcripts/`. Uploaded file names are cut to a base name. New test `test_transcript_path_safety.py`. | Fixed in the same PR |
+| `actions/checkout` keeps Git credentials | Low | `ci.yml`, `pages.yml`, `pr-review.yml` | `persist-credentials: false` on all 6 checkout steps. | Fixed in the same PR |
+| Dangerous use of `assert` | Low | `generate_sample_images.py`, `clickhouse_store.py` | Replaced with explicit `if ...: raise` checks, which still run with `python -O`. | Fixed in the same PR |
 
 Next step: press **Start Scan** in Aikido after these PRs merge, then replace the screenshot with the new result.

@@ -82,7 +82,8 @@ class ClickHouseEvalStore:
                 if not _is_chdb_lock_error(exc) or idx == attempts - 1:
                     raise
                 time.sleep(0.12 * (idx + 1))
-        assert last_exc is not None
+        if last_exc is None:
+            raise RuntimeError("ClickHouse retry loop ended without a result")
         raise last_exc
 
     def _init_tables(self) -> None:

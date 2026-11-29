@@ -23,6 +23,8 @@ jobs:
     steps:
       - name: Checkout PR head
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Audit PR diff and post review checklist
         env:

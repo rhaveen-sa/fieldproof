@@ -411,15 +411,18 @@ def main() -> None:
     # Assert diagnostic properties
     blurry_img = Image.open(IMAGES_DIR / "03_meter_cabinet_blurry.jpg")
     lap_blurry = compute_laplacian_var(blurry_img)
-    assert lap_blurry < 30.0, f"Blurry image LapVar too high: {lap_blurry:.1f}"
+    if not (lap_blurry < 30.0):
+        raise ValueError(f"Blurry image LapVar too high: {lap_blurry:.1f}")
 
     glare_img = Image.open(IMAGES_DIR / "04_hak_closed_cover_glare.jpg")
     glare_pct = compute_glare_percentage(glare_img)
-    assert glare_pct >= 25.0, f"Glare image glare pct too low: {glare_pct:.1f}%"
+    if not (glare_pct >= 25.0):
+        raise ValueError(f"Glare image glare pct too low: {glare_pct:.1f}%")
 
     dark_img = Image.open(IMAGES_DIR / "09_basement_too_dark.jpg")
     dark_mean = compute_brightness_mean(dark_img)
-    assert dark_mean < 35.0, f"Dark image mean brightness too high: {dark_mean:.1f}"
+    if not (dark_mean < 35.0):
+        raise ValueError(f"Dark image mean brightness too high: {dark_mean:.1f}")
 
     print("All 10 synthetic diagnostic images generated and verified successfully!")
 
