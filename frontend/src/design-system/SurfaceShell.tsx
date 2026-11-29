@@ -17,15 +17,6 @@ export interface SurfaceShellProps {
   className?: string;
 }
 
-const NAV_ITEMS: Array<{ mode: SurfaceMode; label: string; to: string }> = [
-  { mode: "worker", label: "Worker", to: "/worker" },
-  { mode: "planner", label: "Planner", to: "/planner" },
-  { mode: "verify", label: "Customer", to: "/verify/demo" },
-  { mode: "stage", label: "Stage", to: "/stage" },
-  { mode: "checklist", label: "Checklist", to: "/checklist-preview" },
-  { mode: "design-preview", label: "Design", to: "/design-preview" },
-];
-
 /**
  * DESIGN.md §6 SurfaceShell: wordmark left, mono status right, 1px ink rule below.
  * Worker = dark basement surface, mobile-first column. Others = light paper, wide grid.
@@ -64,32 +55,6 @@ export function SurfaceShell({
           </div>
         </div>
 
-        <nav
-          aria-label="FieldProof modes"
-          className="hidden border-t border-border-subtle md:block"
-        >
-          <div className={cn("mx-auto flex overflow-x-auto px-4", width)}>
-            {NAV_ITEMS.map(({ mode: itemMode, label, to }, i) => {
-              const active = mode === itemMode;
-              return (
-                <Link
-                  key={itemMode}
-                  to={to}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "fp-micro flex shrink-0 items-center gap-1.5 border-b-2 px-2 py-2 no-underline first:pl-0",
-                    active
-                      ? "border-accent text-ink"
-                      : "border-transparent text-ink-muted hover:text-ink"
-                  )}
-                >
-                  <span className="tabular-nums">{String(i + 1).padStart(2, "0")}</span>
-                  <span>{label}</span>
-                </Link>
-              );
-            })}
-          </div>
-        </nav>
       </header>
 
       <main className={cn("mx-auto px-4 pb-8 pt-6", width)}>

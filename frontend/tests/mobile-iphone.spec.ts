@@ -155,12 +155,19 @@ async function saveIphoneScreenshot(page: Page, projectName: string, filename: s
 async function enterInspection(page: Page) {
   await expect(page.getByRole("radiogroup")).toHaveCount(0);
   await page.getByRole("button", { name: /Continue without recording/i }).click();
-  await expect(page.getByRole("region", { name: /Photo progress/i })).toBeVisible();
+  await expect(page.getByRole("region", { name: /Visit progress/i })).toBeVisible();
+  // One view only: no tab bar next to the form
+  await expect(page.getByRole("tablist")).toHaveCount(0);
 }
 
-async function openMoreOptions(page: Page) {
-  await page.getByText(/More options \+/i).click();
+/** Tap a form row's library button and hand the file chooser one or more files. */
+async function pickPhotoFor(page: Page, itemLabel: RegExp, files: string | string[]) {
+  const chooserPromise = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: new RegExp(`Choose from library: ${itemLabel.source}`, "i") }).click();
+  const chooser = await chooserPromise;
+  await chooser.setFiles(files);
 }
+
 
 /** The mode tab bar is hidden below 768px, so navigate client-side through react-router's history. */
 async function spaNavigate(page: Page, route: string) {
@@ -274,10 +281,9 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
     await expect(cameraInput).toHaveCount(1);
     await expect(libraryInput).toHaveCount(1);
 
-    // Add shorthand note for legacy Diazed cabinet before uploading real meter cabinet photo
-    await openMoreOptions(page);
-    await page.getByRole("button", { name: /^\+ Old fuse box$/ }).click();
-    await expect(page.locator("#fp-note")).toContainText(/Diazed/i);
+    // Field note box stays on the main view (no More options)
+    await page.locator("#fp-note").fill("Alter Zaehlerschrank, Schraubsicherungen");
+    await expect(page.getByText(/More options/i)).toHaveCount(0);
 
     // 1. Upload real sharp meter cabinet photo (01_meter_cabinet_old_diazed.jpg)
     await cameraInput.setInputFiles(SHARP_DIAZED_IMAGE);
@@ -285,11 +291,18 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
     const resultSection = page.getByRole("region", { name: /Latest photo result/i });
     await expect(resultSection).toBeVisible();
     await expect(resultSection).toContainText(/Photo accepted/i);
-    await expect(resultSection).toContainText(/Old fuse box must be replaced|Fuse box needs an upgrade/i);
-    await expect(resultSection).toContainText(/€2,500/);
+    // The risk leads: hazard card sits above the photo verdict
+    const hazard = resultSection.getByTestId("hazard-alert").first();
+    await expect(hazard).toContainText(/Old fuse box must be replaced|Fuse box needs an upgrade/i);
+    await expect(hazard).toContainText(/€2,500/);
+    await expect(hazard).not.toContainText(/VDE/);
+    const hazardTop = (await hazard.boundingBox())!.y;
+    const verdictTop = (await resultSection.getByText(/Photo accepted/i).boundingBox())!.y;
+    expect(hazardTop).toBeLessThan(verdictTop);
 
-    // Verify required slots progressed from 1/7 to 2/7
-    await expect(page.getByRole("region", { name: /Photo progress/i })).toContainText("2/7");
+    // The photo filled its form row, and the Next control shows one count
+    await expect(page.locator("#fp-item-photos_meter_cabinet")).toHaveAttribute("data-status", "filled");
+    await expect(page.getByTestId("next-item")).toContainText(/\d+\/\d+/);
 
     await saveIphoneScreenshot(page, testInfo.project.name, "iphone15_upload_sharp_diazed.png");
 
@@ -318,21 +331,28 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
   }, testInfo) => {
     const telemetry = attachTelemetry(page);
 
-    // 1. Worker view: Send Report & Finish Visit are never disabled despite missing items / unsigned
+    // 1. Worker view: step 1 form -> step 2 flagged points -> send, never blocked by open items
     await page.goto("./", { waitUntil: "networkidle" });
     await enterInspection(page);
-    await openMoreOptions(page);
     await expect(page.locator("#root")).not.toContainText(/Departure Blocked/i);
+    await expect(page.getByTestId("site-visit-form")).toContainText(/Customer Signature/i);
 
-    const workerSendBtn = page.getByRole("button", { name: /Send Report to Reonic HQ/i });
+    const nextBtn = page.getByRole("button", { name: /Check flagged points/i });
+    await expect(nextBtn).toBeEnabled();
+    await nextBtn.click();
+
+    const review = page.getByTestId("visit-review");
+    await expect(review).toContainText(/Step 2 of 2/i);
+    await expect(review).toContainText(/not answered/i);
+    await expect(review).toContainText(/photo missing/i);
+    const workerSendBtn = page.getByRole("button", { name: /Send anyway \(\d+ critical open\)|Confirm & send/i });
+    await expect(workerSendBtn).toHaveAttribute("data-muted", "true");
     await expect(workerSendBtn).toBeEnabled();
     await workerSendBtn.click();
-    await expect(page.locator("#root")).toContainText(/Sent w\/ Warnings/i);
-    await expect(page.locator("pre")).toContainText(/"submission_mode":\s*"submitted_with_warnings"/);
-    await expect(page.locator("pre")).toContainText(/"open_warnings":\s*\[/);
-
-    const finishVisitBtn = page.getByRole("button", { name: /Finish visit/i });
-    await expect(finishVisitBtn).toBeEnabled();
+    await expect(page.getByTestId("visit-review-sent")).toContainText(/sent to\s*the office/i);
+    const saved = await page.evaluate(() => window.localStorage.getItem("fieldproof_last_submission_v1"));
+    expect(saved).toContain('"submission_mode":"submitted_with_warnings"');
+    expect(saved).toContain('"question_answers"');
 
     await saveIphoneScreenshot(page, testInfo.project.name, "iphone15_nonblocking_reonic_send.png");
 
@@ -365,14 +385,8 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
     await page.goto("./", { waitUntil: "networkidle" });
     await enterInspection(page);
 
-    // Select a mismatched target slot (Roof surfaces) then upload a real meter cabinet photo
-    const slotSelect = page.getByLabel("Target photo slot");
-    await expect(slotSelect).toBeVisible();
-    await slotSelect.selectOption("photos_roof_surfaces");
-
-    await openMoreOptions(page);
-    await page.getByRole("button", { name: /^\+ Old fuse box$/ }).click();
-    await page.locator('input[type="file"][capture="environment"]').setInputFiles(SHARP_DIAZED_IMAGE);
+    // Upload a real meter cabinet photo from the Roof surfaces row (mismatched target)
+    await pickPhotoFor(page, /Photos of Roof Surfaces/, SHARP_DIAZED_IMAGE);
 
     const resultSection = page.getByRole("region", { name: /Latest photo result/i });
     await expect(resultSection).toBeVisible();
@@ -383,7 +397,7 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
       /Auto-filed to Meter cabinet \(looks like Meter cabinet, not Roof surfaces\)/i
     );
 
-    // Ensure target slot selector + plain-text amber advisory fit cleanly in 393px iPhone width
+    // Ensure the form + plain-text amber advisory fit cleanly in 393px iPhone width
     const layout = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
@@ -407,7 +421,7 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
     expect(telemetry.badStaticResponses).toEqual([]);
   });
 
-  test("5-photo consecutive offline + multi-select upload never stalls and updates Live Checklist", async ({
+  test("5-photo consecutive offline + multi-select upload never stalls and fills the form", async ({
     context,
     page,
   }, testInfo) => {
@@ -426,17 +440,15 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
     await page.goto("./", { waitUntil: "networkidle" });
     await enterInspection(page);
 
-    const takePhotoBtn = page.getByRole("button", { name: /Take photo/i });
-    const libraryBtn = page.getByRole("button", { name: /Choose photos from library|Library/i });
+    const form = page.getByTestId("site-visit-form");
+    const photoBtn = page.getByRole("button", { name: /Take photo: Photos of Meter Cabinet/i });
+    const libraryBtn = page.getByRole("button", { name: /Choose from library: Photos of Meter Cabinet/i });
     const cameraInput = page.locator('input[type="file"][capture="environment"]');
     const libraryInput = page.locator('input[type="file"][multiple]:not([capture])');
 
-    await expect(takePhotoBtn).toBeEnabled();
+    await expect(photoBtn).toBeEnabled();
     await expect(libraryBtn).toBeEnabled();
     await expect(libraryInput).toHaveCount(1);
-    await expect(page.getByLabel("Target photo slot").locator('option[value=""]')).toHaveText(
-      "Auto-detect slot"
-    );
 
     // Go offline (Airplane Mode) before multi-select + consecutive captures
     await context.setOffline(true);
@@ -445,74 +457,41 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
     // 1. Multi-select 3 photos at once from Library
     await libraryInput.setInputFiles([SHARP_DIAZED_IMAGE, ROOF_TILES_IMAGE, GAS_BOILER_IMAGE]);
 
-    // Capture buttons MUST stay unlocked immediately (zero blocking wait)
-    await expect(takePhotoBtn).toBeEnabled();
+    // Photo buttons MUST stay unlocked immediately (zero blocking wait)
+    await expect(photoBtn).toBeEnabled();
     await expect(libraryBtn).toBeEnabled();
 
     // 2. Immediately add 2 more consecutive photos via camera input -> 5 total
     await cameraInput.setInputFiles(HEAT_PUMP_IMAGE);
-    await expect(takePhotoBtn).toBeEnabled();
+    await expect(photoBtn).toBeEnabled();
     await cameraInput.setInputFiles(MODERN_SLS_IMAGE);
-    await expect(takePhotoBtn).toBeEnabled();
-
-    // Verify all 5 photos are retained (counter never stalls at 2) and background queue drains
-    const progressRegion = page.getByRole("region", { name: /Photo progress/i });
-    await expect(progressRegion).toContainText(/· 5 captured/i);
-    await expect(page.getByRole("region", { name: /Captured photos/i })).toContainText(
-      /Captured photos \(5\)/i
-    );
-    await expect(page.locator('[role="tab"]', { hasText: /Capture \(5\)/i })).toBeVisible();
+    await expect(photoBtn).toBeEnabled();
 
     // Wait for serial background queue to finish analyzing all 5 photos
-    await expect(progressRegion).not.toContainText(/Analyzing \d+ photo/i);
+    const progressRegion = page.getByRole("region", { name: /Visit progress/i });
+    await expect(progressRegion).not.toContainText(/Checking \d+ photo/i);
 
-    // Required slots progressed cleanly past 2/7
-    const slotCounterText = await progressRegion.locator("p").first().innerText();
-    const match = slotCounterText.match(/(\d+)\s*\/\s*(\d+)/);
-    expect(match, `Unexpected slot counter text: ${slotCounterText}`).not.toBeNull();
-    const coveredSlots = Number(match![1]);
+    // Required photos progressed cleanly past 2 (filled photo rows with a thumbnail)
+    const coveredSlots = await form.locator('li[data-status="filled"] img').count();
     expect(coveredSlots, `Expected >2 covered slots after 5 distinct photos, got ${coveredSlots}`).toBeGreaterThan(2);
 
-    // Verify 0px overflow on iPhone width with filmstrip & 5 captures
-    const captureLayout = await page.evaluate(() => ({
-      scrollWidth: document.documentElement.scrollWidth,
-      clientWidth: document.documentElement.clientWidth,
-    }));
-    expect(captureLayout.scrollWidth).toBeLessThanOrEqual(captureLayout.clientWidth + 2);
-
-    await saveIphoneScreenshot(page, testInfo.project.name, "iphone15_five_photo_multiselect.png");
-
-    // 3. Switch to 1-tap Live Checklist tab inside WorkerView
-    const checklistTab = page.getByRole("tab", { name: /Live Checklist/i });
-    await expect(checklistTab).toBeVisible();
-    await checklistTab.click();
-
-    const checklistRegion = page.getByRole("region", { name: /Live checklist/i });
-    await expect(checklistRegion).toBeVisible();
-    await expect(checklistRegion).toContainText(/Live Reonic checklist/i);
-    await expect(checklistRegion).toContainText(/\d+\/\d+ filled/i);
-    await expect(checklistRegion).toContainText(/Captured photo|Photo matches this item/i);
-    await expect(checklistRegion).not.toContainText(/Gemini_Generated_Image_|\.jpe?g/i);
+    // 3. The form shows the photos in their rows, never raw file names
+    await expect(form).toContainText(/Captured photo|Photo matches this item/i);
+    await expect(form).not.toContainText(/Gemini_Generated_Image_|\.jpe?g/i);
     // Customer Signature stays strictly human-only (never auto-signed)
-    await expect(checklistRegion).toContainText(/Customer Signature/i);
-    await expect(checklistRegion).toContainText(/Human only/i);
+    await expect(page.getByRole("checkbox", { name: /Customer Signature/i })).not.toBeChecked();
 
-    const checklistLayout = await page.evaluate(() => ({
+    // 4. Questions can be answered with one tap
+    await page.getByRole("radio", { name: "Owner", exact: true }).click();
+    await expect(page.getByRole("radio", { name: "Owner", exact: true })).toHaveAttribute("aria-checked", "true");
+
+    const formLayout = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
     }));
-    expect(checklistLayout.scrollWidth).toBeLessThanOrEqual(checklistLayout.clientWidth + 2);
+    expect(formLayout.scrollWidth).toBeLessThanOrEqual(formLayout.clientWidth + 2);
 
-    await saveIphoneScreenshot(page, testInfo.project.name, "iphone15_live_checklist_tab.png");
-
-    // 4. Tap "Capture →" on an open photo item -> jumps back to Capture tab with Target slot pre-selected
-    const captureJumpBtn = checklistRegion.getByRole("button", { name: /Capture →/i }).first();
-    if ((await captureJumpBtn.count()) > 0) {
-      await captureJumpBtn.click();
-      await expect(page.getByRole("region", { name: /Photo progress/i })).toBeVisible();
-      const preselectedSlot = await page.getByLabel("Target photo slot").inputValue();
-      expect(preselectedSlot.length).toBeGreaterThan(0);
-    }
+    await saveIphoneScreenshot(page, testInfo.project.name, "iphone15_five_photo_form.png");
 
     await context.setOffline(false);
 
@@ -535,10 +514,9 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
     await context.setOffline(true);
     await page.evaluate(() => window.dispatchEvent(new Event("offline")));
 
-    // 1. Shorthand chips + textarea remain interactive offline
-    await openMoreOptions(page);
-    await page.getByRole("button", { name: /^\+ Main box sealed$/ }).click();
-    await expect(page.locator("#fp-note")).toContainText(/HAK verplombt/i);
+    // 1. Field notes remain interactive offline
+    await page.locator("#fp-note").fill("Main box sealed");
+    await expect(page.locator("#fp-note")).toHaveValue(/Main box sealed/i);
 
     // 2. Real photo upload + Canvas QA + on-device audit work completely offline
     await page.locator('input[type="file"][capture="environment"]').setInputFiles(SHARP_DIAZED_IMAGE);
@@ -546,9 +524,9 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
     await expect(resultSection).toBeVisible();
     await expect(resultSection).toContainText(/Photo accepted|Retake photo|Ask main fuse rating|Open cover/i);
 
-    // 3. Synthetic demo audit (Old Diazed) works offline
-    await page.getByRole("button", { name: /Photo: old fuse box/i }).click();
-    await expect(resultSection).toContainText(/Old fuse box must be replaced|Fuse box needs an upgrade/i);
+    await expect(resultSection.getByTestId("hazard-alert").first()).toContainText(
+      /Old fuse box must be replaced|Fuse box needs an upgrade/i
+    );
 
     await saveIphoneScreenshot(page, testInfo.project.name, "iphone15_offline_airplane_worker.png");
 

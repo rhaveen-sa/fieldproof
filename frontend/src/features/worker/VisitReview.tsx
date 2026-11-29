@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { CaptureButton } from "@/design-system";
 import { cn } from "@/lib/utils";
+import { FixAction } from "./actions";
 
-export type ReviewIssueKind = "hazard" | "conflict" | "quality" | "signature" | "missing";
+export type ReviewIssueKind = "hazard" | "conflict" | "quality" | "signature" | "missing" | "unanswered";
 
 export interface ReviewIssue {
   id: string;
@@ -43,6 +43,7 @@ const KIND_ORDER: Record<ReviewIssueKind, number> = {
   missing: 2,
   quality: 3,
   signature: 4,
+  unanswered: 5,
 };
 
 const KIND_GLYPH: Record<ReviewIssueKind, string> = {
@@ -51,6 +52,7 @@ const KIND_GLYPH: Record<ReviewIssueKind, string> = {
   quality: "◐",
   signature: "",
   missing: "□",
+  unanswered: "?",
 };
 
 const KIND_LABEL: Record<ReviewIssueKind, string> = {
@@ -59,6 +61,7 @@ const KIND_LABEL: Record<ReviewIssueKind, string> = {
   quality: "Photo quality",
   signature: "Signature",
   missing: "Missing",
+  unanswered: "Not answered",
 };
 
 export function sortReviewIssues(issues: ReviewIssue[]): ReviewIssue[] {
@@ -103,7 +106,7 @@ export function VisitReview({
     return (
       <div className={shell} data-testid="visit-review-sending">
         <div className="flex flex-1 flex-col justify-center" role="status" aria-live="polite">
-          <p className="fp-label text-ink-muted">[REONIC] · Uploading</p>
+          <p className="fp-label text-ink-muted">Uploading</p>
           <h1 ref={headingRef} tabIndex={-1} className="fp-display mt-3 text-[3.5rem] text-ink outline-none">
             Sending
             <br />
@@ -119,7 +122,7 @@ export function VisitReview({
             ))}
           </div>
           <p className="fp-micro mt-3 text-ink-muted">
-            {filledCount}/{totalCount} items · {photoCount} photos
+            {filledCount}/{totalCount} items · {photoCount} photo{photoCount === 1 ? "" : "s"}
           </p>
         </div>
         <style>{SEND_KEYFRAMES}</style>
@@ -140,7 +143,7 @@ export function VisitReview({
             <br />
             sent to
             <br />
-            Reonic
+            the office
           </h1>
           <p className="mt-5 max-w-[22rem] text-base leading-snug text-ink-muted">
             The office now sees every answer with its photo.
@@ -158,7 +161,7 @@ export function VisitReview({
           <button
             type="button"
             onClick={onBack}
-            className="fp-label block min-h-[48px] w-full py-2 text-left text-ink underline-offset-4 hover:underline"
+            className="fp-action block min-h-[48px] w-full py-2 text-left text-ink underline underline-offset-4"
           >
             ← Back to visit
           </button>
@@ -172,7 +175,7 @@ export function VisitReview({
 
   return (
     <div className={cn(shell, !embedded && "pb-28")} data-testid="visit-review">
-      <p className="fp-label text-ink-muted">All photos taken · Review</p>
+      <p className="fp-label text-ink-muted">Step 2 of 2 · Check flagged points</p>
       <h1 ref={headingRef} tabIndex={-1} className="fp-display mt-3 text-[3.5rem] text-ink outline-none">
         {critical.length > 0 ? (
           <>
@@ -189,7 +192,7 @@ export function VisitReview({
         )}
       </h1>
       {totalRisk > 0 && (
-        <p className="fp-label mt-4 inline-flex w-fit items-center gap-2 bg-accent px-2 py-1 text-accent-foreground">
+        <p className="fp-label mt-4 inline-flex w-fit items-center gap-2 bg-[var(--fp-danger)] px-2 py-1 text-[var(--fp-danger-fg)]">
           ▲ About €{totalRisk.toLocaleString("en-US")} at risk
         </p>
       )}
@@ -229,7 +232,7 @@ export function VisitReview({
       )}
 
       <p className="fp-micro mt-4 text-ink-muted">
-        {filledCount}/{totalCount} items · {photoCount} photos · open points travel with the report
+        {filledCount}/{totalCount} items · {photoCount} photo{photoCount === 1 ? "" : "s"} · open points travel with the report
       </p>
 
       <div
@@ -249,19 +252,24 @@ export function VisitReview({
           <button
             type="button"
             onClick={onBack}
-            className="fp-label inline-flex min-h-[56px] shrink-0 items-center justify-center bg-surface-muted px-4 text-ink transition-colors duration-150 active:bg-ink active:text-surface"
+            className="fp-action inline-flex min-h-[56px] shrink-0 items-center justify-center bg-surface-muted px-4 text-ink transition-colors duration-150 active:bg-ink active:text-surface"
           >
             Back
           </button>
-          <CaptureButton
-            label={
-              critical.length > 0
-                ? `Send with ${critical.length} critical open`
-                : "Confirm & send to Reonic"
-            }
+          {/* Muted while critical points are open. Still allowed: open points travel with the report. */}
+          <button
+            type="button"
             onClick={() => setStage("sending")}
-            className="min-h-[56px] flex-1 text-sm"
-          />
+            data-muted={critical.length > 0}
+            className={cn(
+              "fp-action inline-flex min-h-[56px] flex-1 items-center justify-center gap-2 border px-4 transition-colors duration-150",
+              critical.length > 0
+                ? "border-border bg-surface text-ink-muted active:bg-surface-muted"
+                : "border-ink bg-ink text-surface active:bg-surface active:text-ink"
+            )}
+          >
+            {critical.length > 0 ? `Send anyway (${critical.length} critical open)` : "Confirm & send"}
+          </button>
         </div>
       </div>
     </div>
@@ -316,23 +324,17 @@ function IssueRow({
             </p>
             {issue.detail && <p className="mt-0.5 text-sm leading-snug text-ink-muted">{issue.detail}</p>}
             {issue.riskEur ? (
-              <p className="mt-0.5 text-sm font-semibold text-accent-text">
+              <p className="mt-0.5 text-sm font-semibold text-status-hazard">
                 Extra cost if missed: about €{issue.riskEur.toLocaleString("en-US")}
               </p>
             ) : null}
             {issue.action && (
-              <button
-                type="button"
+              <FixAction
+                label={issue.action.label}
                 onClick={issue.action.onSelect}
-                className={cn(
-                  "fp-label mt-3 inline-flex min-h-[44px] items-center gap-2 px-3 transition-colors duration-150",
-                  strong
-                    ? "border border-ink text-ink active:bg-ink active:text-surface"
-                    : "-ml-3 text-ink underline underline-offset-4"
-                )}
-              >
-                {issue.action.label} →
-              </button>
+                quiet={!strong}
+                className="mt-3"
+              />
             )}
           </div>
         </div>

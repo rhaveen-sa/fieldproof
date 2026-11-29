@@ -181,7 +181,7 @@ export const MOCK_SCHEMA: ChecklistSchema = {
               id: "meter_cabinet_replacement_needed",
               label: "Meter Cabinet Replacement Needed",
               type: "Radio",
-              description: "Does the cabinet require full replacement according to VDE-AR-N-4100?",
+              description: "Does the old fuse box need to be replaced before solar can connect?",
               options: ["Yes", "No", "Not sure"],
               required: true,
               show_if: [],

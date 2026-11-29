@@ -42,6 +42,7 @@ FieldProof AI helps a solar or heat-pump consultant during a site visit.
 | PR | Owner | Status |
 | :--- | :--- | :--- |
 | #35 | design review | Architecture doc and design suggestions. Waits for Simon |
+| #62 | claude-code | Worker is one form: questions and photos (step 1), flagged points and send (step 2). No mode tabs, no "No signal" note. Waits for Simon (design file) |
 | #43 | old bot branch | Closed. Replaced by #48 |
 | #60 | claude-code | Review issues: critical (risks, conflicts, missing) vs "can follow later" (quality, signature). Each issue links to the screen where it is fixed. "Back to review" in the bottom dock. Design PR: waits for Simon |
 | #57 | claude-code | Worker review screen after the last photo, 1 s send animation, "Checklist sent to Reonic" state. New Swiss favicon (orange block, ink F). Design PR: waits for Simon |

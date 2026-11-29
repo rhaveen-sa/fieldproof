@@ -14,7 +14,7 @@ export interface CaptureButtonProps {
 }
 
 /**
- * DESIGN.md §6: square, 56px min height, mono caps label.
+ * DESIGN.md §6: square, 56px min height. Sans action label, so it never reads as a mono tag.
  * primary = orange fill + ink label; pressed inverts to ink fill + orange label.
  */
 const VARIANT_CLASSES: Record<CaptureButtonVariant, string> = {
@@ -59,7 +59,7 @@ export function CaptureButton({
       onClick={onClick}
       aria-busy={busy}
       className={cn(
-        "fp-label relative inline-flex min-h-[56px] items-center justify-center gap-3 overflow-hidden border px-5 py-3 transition-colors duration-150",
+        "fp-action relative inline-flex min-h-[56px] items-center justify-center gap-3 overflow-hidden border px-5 py-3 transition-colors duration-150",
         "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--fp-accent)]",
         "disabled:cursor-not-allowed",
         !busy && "disabled:border-border-subtle disabled:bg-transparent disabled:text-ink-muted",
