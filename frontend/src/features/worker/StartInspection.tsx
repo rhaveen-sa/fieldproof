@@ -27,7 +27,6 @@ export function StartInspection({
       )}
     >
       <div className="flex flex-1 flex-col justify-center">
-        <span aria-hidden="true" className="mb-6 block h-2 w-16 bg-accent" />
         <p className="fp-label flex items-center gap-2 text-ink-muted">
           <span aria-hidden="true" className="inline-block h-2.5 w-2.5 bg-accent" />
           Site visit
