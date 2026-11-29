@@ -74,7 +74,10 @@ def split_wav(audio_bytes: bytes, max_seconds: int | None = None) -> list[tuple[
                 break
             buf = io.BytesIO()
             with wave.open(buf, "wb") as dst:
-                dst.setparams(params)
+                # Set fields one by one: streamed WAVs carry a 0xFFFFFFFF frame count.
+                dst.setnchannels(params.nchannels)
+                dst.setsampwidth(params.sampwidth)
+                dst.setframerate(params.framerate)
                 dst.writeframes(frames)
             chunks.append((buf.getvalue(), offset_frames / rate))
             offset_frames += len(frames) // (params.sampwidth * params.nchannels)
@@ -271,22 +274,33 @@ async def synthesize_spoken_prompt(text: str) -> dict[str, Any]:
     """Generate spoken audio via Gradium TTS when key is set, else signal browser offline speech."""
     if settings.gradium_api_key and text.strip():
         try:
+            base = settings.gradium_api_base.rstrip("/")
+            if not base.endswith("/api"):
+                base = "https://api.gradium.ai/api"
             async with httpx.AsyncClient(timeout=15.0) as client:
                 resp = await client.post(
-                    f"{settings.gradium_api_base.rstrip('/')}/audio/speech",
+                    f"{base}/speech/tts",
                     headers={
-                        "Authorization": f"Bearer {settings.gradium_api_key}",
+                        "x-api-key": settings.gradium_api_key,
                         "Content-Type": "application/json",
                     },
-                    json={"model": "phonon-31m", "input": text},
+                    json={
+                        "text": text,
+                        "voice_id": settings.gradium_voice_id,
+                        "model_name": "default",
+                        "output_format": "wav",
+                        "only_audio": True,
+                    },
                 )
+                if resp.status_code != 200:
+                    logger.warning("Gradium TTS HTTP %s: %s", resp.status_code, resp.text[:200])
                 if resp.status_code == 200:
                     return {
                         "text": text,
                         "audio_base64": base64.b64encode(resp.content).decode("ascii"),
                         "mime_type": resp.headers.get("content-type", "audio/wav"),
                         "mode": "gradium_live",
-                        "provider": "gradium-phonon",
+                        "provider": "gradium-tts",
                     }
         except (httpx.HTTPError, ValueError) as exc:
             logger.warning("Gradium voice call failed; using offline fallback: %s", exc)

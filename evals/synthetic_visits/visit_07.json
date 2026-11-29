@@ -1,0 +1,103 @@
+{
+  "visit_id": "visit_07",
+  "title": "R290 Heat Pump Schutzbereich, Wallbox and Balkonkraftwerk",
+  "description": "PV, R290 heat pump, wallbox and grid registration visit with 2.4m neighbor clearance, 0.7m light-well R290 Schutzbereich violation and existing 800 VA Balkonkraftwerk",
+  "request": {
+    "visit_id": "visit_07",
+    "customer_name": "Lukas Schneider",
+    "address": "Gartenstrasse 8, 60311 Frankfurt",
+    "trades_in_scope": ["PV", "HEAT_PUMP", "WALLBOX", "GRID_REGISTRATION"],
+    "checklist_schema": null,
+    "photos": [
+      {
+        "filename": "02_meter_cabinet_modern_sls.jpg",
+        "visual_tag": "meter_cabinet_modern_sls",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": true
+      },
+      {
+        "filename": "05_roof_tiles_frankfurt_pan.jpg",
+        "visual_tag": "roof_tiles_frankfurt_pan",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": true
+      },
+      {
+        "filename": "08_heat_pump_outdoor_tight_clearance.jpg",
+        "visual_tag": "heat_pump_outdoor_tight_clearance",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": true
+      },
+      {
+        "filename": "10_wallbox_garage_wall.jpg",
+        "visual_tag": "wallbox_garage_wall",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": true
+      }
+    ],
+    "transcript": [
+      {
+        "segment": 1,
+        "speaker": "consultant",
+        "timestamp": "00:10",
+        "text": "Guten Tag Herr Schneider. Wir besichtigen das Objekt fuer PV, R290 Waermepumpe, Wallbox und Netzanmeldung."
+      },
+      {
+        "segment": 2,
+        "speaker": "consultant",
+        "timestamp": "00:45",
+        "text": "Zaehlerschrank ist modern mit SLS und APZ, kein Austausch noetig. Dach mit Frankfurter Pfannen in gutem Zustand."
+      },
+      {
+        "segment": 3,
+        "speaker": "homeowner",
+        "timestamp": "01:20",
+        "text": "Auf dem Balkon betreiben wir bereits ein Balkonkraftwerk mit 800 VA und im Heizungskeller steht ein Warmwasserspeicher."
+      },
+      {
+        "segment": 4,
+        "speaker": "consultant",
+        "timestamp": "02:00",
+        "text": "Der Abstand zur Nachbargrenze betraegt nur 2.4 Meter und der R290 Schutzbereich von 1.0 m ueberlappt bei 0.7 m Abstand einen Lichtschacht."
+      },
+      {
+        "segment": 5,
+        "speaker": "consultant",
+        "timestamp": "02:35",
+        "text": "Die Garage bietet eine stabile Wand fuer die 11 kW Wallbox nach § 14a EnWG."
+      }
+    ],
+    "voice_notes": [
+      "R290 Waermepumpe: 2.4m Abstand zum Nachbarn und Lichtschacht 0.7m im 1.0m Schutzbereich. Bestehendes Balkonkraftwerk 800 VA fuer VDE-AR-N 4105 anmelden."
+    ]
+  },
+  "expected": {
+    "expected_flags": [
+      "HEAT_PUMP_CLEARANCE_OR_TANK",
+      "EXISTING_SYSTEM_CONFLICT"
+    ],
+    "expected_conflicts": [],
+    "expected_missing_slots": [
+      "photo_house_connection_box"
+    ],
+    "expected_values": {
+      "roof_tile_type": "Frankfurt pan tile",
+      "meter_cabinet_replacement_needed": "No",
+      "distance_to_neighbors": "<5 m",
+      "hot_water_supply": [
+        "Hot water tank"
+      ]
+    }
+  }
+}

@@ -1189,7 +1189,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
                     title={TRADE_META[trade].description}
                     onClick={() => toggleTrade(trade)}
                     className={cn(
-                      "fp-label h-10 px-3 transition-colors duration-150",
+                      "fp-label min-h-[44px] px-3 transition-colors duration-150",
                       active ? "bg-ink text-surface" : "bg-surface-muted text-ink-muted hover:text-ink"
                     )}
                   >
@@ -1230,7 +1230,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
                   type="button"
                   title={chip.snippet}
                   onClick={() => appendChip(chip.snippet)}
-                  className="fp-label h-9 bg-surface-muted px-2.5 text-ink transition-colors duration-150 active:bg-ink active:text-surface"
+                  className="fp-label min-h-[44px] bg-surface-muted px-3 text-ink transition-colors duration-150 active:bg-ink active:text-surface"
                 >
                   +{chip.code}
                 </button>
@@ -1271,7 +1271,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
                 type="button"
                 disabled={syncing || (!isOnline && !isLoopbackApiBase())}
                 onClick={() => void handleSyncQueue()}
-                className="fp-label h-10 bg-ink px-3 text-surface disabled:opacity-50"
+                className="fp-label min-h-[44px] bg-ink px-4 text-surface disabled:opacity-50"
               >
                 {syncing ? "Syncing…" : `Sync ${queued.length} now`}
               </button>

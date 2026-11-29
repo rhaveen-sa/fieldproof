@@ -1,0 +1,91 @@
+{
+  "visit_id": "visit_08",
+  "title": "Meter Cabinet Conflict with Finger Obstruction Retake",
+  "description": "Homeowner claims meter cabinet was modernized last year while photo shows old Diazed screw fuses; wallbox photo fails deterministic finger-on-lens obstruction gate",
+  "request": {
+    "visit_id": "visit_08",
+    "customer_name": "Thomas Richter",
+    "address": "Schlossallee 31, 50667 Koeln",
+    "trades_in_scope": ["PV", "BATTERY", "WALLBOX"],
+    "checklist_schema": null,
+    "photos": [
+      {
+        "filename": "01_meter_cabinet_old_diazed.jpg",
+        "visual_tag": "meter_cabinet_old_diazed",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": true
+      },
+      {
+        "filename": "05_roof_tiles_frankfurt_pan.jpg",
+        "visual_tag": "roof_tiles_frankfurt_pan",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": true
+      },
+      {
+        "filename": "10_finger_on_lens_wallbox.jpg",
+        "visual_tag": "wallbox_garage_wall",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": true,
+        "obstruction_ok": false,
+        "text_legible_ok": true
+      }
+    ],
+    "transcript": [
+      {
+        "segment": 1,
+        "speaker": "consultant",
+        "timestamp": "00:15",
+        "text": "Guten Tag Herr Richter. Wir dokumentieren PV, Batteriespeicher und Wallbox."
+      },
+      {
+        "segment": 2,
+        "speaker": "homeowner",
+        "timestamp": "00:40",
+        "text": "Der Zaehlerschrank wurde erst letztes Jahr neu gemacht und ist schon modernisiert, kein Austausch noetig."
+      },
+      {
+        "segment": 3,
+        "speaker": "consultant",
+        "timestamp": "01:15",
+        "text": "Auf dem Foto des Zaehlerschranks sitzen allerdings alte Diazed Schraubsicherungen auf Holztafel ohne SLS und ohne APZ."
+      },
+      {
+        "segment": 4,
+        "speaker": "consultant",
+        "timestamp": "01:55",
+        "text": "Beim Foto fuer den Wallbox-Standort war leider ein Finger vor der Linse, das Foto muss wiederholt werden."
+      }
+    ],
+    "voice_notes": [
+      "Diazed Holztafel am Zaehlerschrank widerspricht Kundenaussage. Wallbox Foto durch Finger verdeckt, Retake noetig."
+    ]
+  },
+  "expected": {
+    "expected_flags": [
+      "METER_CABINET_REPLACEMENT",
+      "SOURCE_CONFLICT"
+    ],
+    "expected_conflicts": [
+      "meter_cabinet_replacement_needed"
+    ],
+    "expected_missing_slots": [
+      "photo_house_connection_box",
+      "photo_equipotential_bonding",
+      "photo_wallbox_location"
+    ],
+    "expected_values": {
+      "roof_tile_type": "Frankfurt pan tile",
+      "meter_cabinet_replacement_needed": "Yes",
+      "photo_quality_check_ok": "No"
+    }
+  }
+}

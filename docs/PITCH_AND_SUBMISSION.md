@@ -63,7 +63,7 @@ Note: In `/stage`, the advisory export bar renders inside the **right pane (`Pla
 | `0:00-0:20` | Hook & Problem | Slide 1 -> `/stage` | "A solar consultant drives 40 kilometers to inspect a basement. Cell bars drop to zero. One blurry fuse photo or missed Diazed board adds EUR 2,500 on install day. FieldProof AI prevents second truck rolls without trapping reps inside a strict form." |
 | `0:20-0:55` | Deterministic + Edge SLM | `/stage` left pane (`Worker`), click `Finger on Lens`, then `+ZSK` + `Old Diazed (Sharp)` | "First we use zero AI where math works faster. A finger on the lens fails in 18 milliseconds at zero SLM cost. Yet the rep can tap Keep photo anyway if rushed. Next I tap meter-cabinet shorthand (`+ZSK`) plus sharp Diazed in Airplane Mode. Pixel tags plus voice notes run locally on Distil Labs Qwen3.5. It flags VDE-AR-N-4100 for EUR 2,500 and speaks the alert via Gradium." |
 | `0:55-1:35` | Gemini Reconcile & Non-Blocking Submit | Turn Wi-Fi ON -> click `Finish visit & run Gemini verifier` -> `/stage` right pane (`Planner`: `Reonic #1` + `visit_01` + `Send Report to Reonic HQ`) | "When back online, one end-of-visit Gemini call reconciles photos, transcripts and voice notes into Reonic's 78-item schema. Here it catches the homeowner claiming electric hot water while photos show a gas tank. Notice the planner lets consultants click Send Report to Reonic HQ anytime (`Sent w/ Warnings`). Open gaps show cleanly in HQ instead of blocking the rep." |
-| `1:35-1:55` | Eval Proof & Close | Click `ClickHouse Eval Lab` tab | "We proved this across 57 backend tests, 10 of 10 ClickHouse ground-truth visits, 6 partner APIs and 51 of 51 Playwright checks across iPhone, Android and Desktop. Champion Qwen3.5-4B reaches 89.63% on our 135-row held-out exam. Faster visits with zero wasted drives." |
+| `1:35-1:55` | Eval Proof & Close | Click `ClickHouse Eval Lab` tab | "We proved this across 57 backend tests, 10 of 10 ClickHouse ground-truth visits, 6 partners and 28 of 28 Playwright checks on iPhone and Android browsers. Champion Qwen3.5-4B reaches 89.63% on our 135-row held-out exam. Faster visits with zero wasted drives." |
 
 ---
 
@@ -89,7 +89,7 @@ Aligned to Reonic judging sequence:
 
 ### Beat 4: How we know it works + where it still fails (`3:45-5:00`)
 - **Action:** Open **ClickHouse Eval Lab** tab in `/planner` and show Deck Slide 6.
-- **Say:** "Automated checks verify every layer across all 6 partner integrations. We run 57 backend pytest tests, 51 Playwright checks (iPhone WebKit, Pixel 7 Android, Desktop), 10 of 10 ClickHouse ground-truth visits (`32` offline checks) and our 135-row Distil Labs exam. Fine-tuned Qwen3.5-0.8B jumps from 0.74% to 77.78%. Champion Qwen3.5-4B hits 89.63%, beating the 79.63% teacher by 10 points with 100% hazard recall. Four honest limits remain open. On-device 0.8B evaluates tags and notes rather than dense blueprints. Closed steel panels require opening (`OPEN_COVER_AND_RETAKE`), while sealed `verplombt` HAK boxes ask the fuse rating instead. Heavy glare on metal nameplates can trigger blur warnings. Non-blocking submit protects the crew whenever edge heuristics play it safe."
+- **Say:** "Automated checks verify every layer across all 6 partner integrations. We run 57 backend pytest tests, 28 Playwright checks (iPhone 15 WebKit and mobile Chromium), 10 of 10 ClickHouse ground-truth visits (`32` offline checks) and our 135-row Distil Labs exam. Fine-tuned Qwen3.5-0.8B jumps from 0.74% to 77.78%. Champion Qwen3.5-4B hits 89.63%, beating the 79.63% teacher by 10 points. The 16 GB demo laptop runs the 0.8B with 100% hazard recall. Four honest limits remain open. On-device 0.8B evaluates tags and notes rather than dense blueprints. Closed steel panels require opening (`OPEN_COVER_AND_RETAKE`), while sealed `verplombt` HAK boxes ask the fuse rating instead. Heavy glare on metal nameplates can trigger blur warnings. Non-blocking submit protects the crew whenever edge heuristics play it safe."
 
 ---
 
@@ -100,7 +100,7 @@ Open the live web deck at https://rhaveen-sa.github.io/fieldproof-ai/pitch.html 
 1. **Slide 1: Title:** FieldProof AI: Non-blocking Site-Visit Copilot for Reonic
 2. **Slide 2: Problem and UX Principle:** Why basements break cloud forms and rigid gates slow crews
 3. **Slide 3: Architecture:** Deterministic CV (`<18 ms`) -> Local Distil SLM + Gradium -> Single Gemini Pass -> Reonic HQ
-4. **Slide 4: Verification:** Distil Labs 135-row chart (`0.74% -> 77.78%` vs `42.96% -> 89.63%` vs `79.63%` teacher) plus `57/57` pytest, `51/51` Playwright checks and `10/10` ClickHouse visits (`1,104 ms` avg Q6_K M4)
+4. **Slide 4: Verification:** Distil Labs 135-row chart (`0.74% -> 77.78%` vs `42.96% -> 89.63%` vs `79.63%` teacher) plus `57/57` pytest, `28/28` Playwright checks and `10/10` ClickHouse visits (`1,104 ms` avg Q6_K M4)
 5. **Slide 5: Installer Impact:** Fewer return drives, automatic 78-item schema population, traceable conflicts and zero form lockouts
 6. **Slide 6: Limits and Live Demo:** Closed cabinets, schematic limits, 16 GB laptop GPU memory cap, human signatures and live `/stage` links
 

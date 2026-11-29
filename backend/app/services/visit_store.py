@@ -50,6 +50,7 @@ from contracts.schemas import (
 logger = logging.getLogger(__name__)
 DEMO_VISITS_DIR = REPO_ROOT / "evals" / "synthetic_visits"
 REAL_REONIC_DIR = REPO_ROOT / "data" / "reonic-challenge"
+REONIC_CACHE_DIR = REPO_ROOT / "backend" / "data" / "reonic_cache"
 
 
 def _stringify_value(value: Any) -> str:
@@ -113,6 +114,8 @@ class VisitStore:
         self._requests: dict[str, VisitReconcileRequest] = {}
         self._schemas: dict[str, ChecklistSchema] = {}
         self._tokens: dict[str, str] = {}
+        self._reonic_cache: dict[tuple[int, int], VisitAuditResult] = {}
+        self.reonic_cache_dir = REONIC_CACHE_DIR
 
     def get_active_schema(self) -> ChecklistSchema:
         return load_schema_from_dir(settings.resolved_reonic_dir)
@@ -176,7 +179,13 @@ class VisitStore:
         self,
         transcript_idx: int,
         max_photos: int = 6,
+        refresh: bool = False,
     ) -> VisitAuditResult:
+        """Reconcile a real Reonic visit. Results are cached in memory and on disk.
+
+        A live Gemini run takes about 2 minutes, so the planner must not rerun it on
+        every open. Pass refresh=True to force a new run.
+        """
         if transcript_idx < 1 or transcript_idx > 20:
             raise KeyError(f"Invalid Reonic transcript index: {transcript_idx}")
         tpath = REAL_REONIC_DIR / "transcripts" / f"transcript-{transcript_idx}.json"
@@ -212,7 +221,39 @@ class VisitStore:
             transcript=segments,
             voice_notes=[],
         )
-        return self.reconcile_and_store(request)
+        key = (transcript_idx, max_photos)
+        if not refresh:
+            cached = self._reonic_cache.get(key) or self._read_reonic_cache(key)
+            if cached is not None:
+                self._reonic_cache[key] = cached
+                self._visits[request.visit_id] = cached
+                self._requests[request.visit_id] = request
+                self._schemas[request.visit_id] = schema
+                return cached
+        result = self.reconcile_and_store(request)
+        self._reonic_cache[key] = result
+        self._write_reonic_cache(key, result)
+        return result
+
+    def _reonic_cache_path(self, key: tuple[int, int]) -> Path:
+        return self.reonic_cache_dir / f"visit-{key[0]}-photos-{key[1]}.json"
+
+    def _read_reonic_cache(self, key: tuple[int, int]) -> VisitAuditResult | None:
+        path = self._reonic_cache_path(key)
+        if not path.is_file():
+            return None
+        try:
+            return VisitAuditResult.model_validate_json(path.read_text(encoding="utf-8"))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Ignoring bad Reonic cache file %s: %s", path, exc)
+            return None
+
+    def _write_reonic_cache(self, key: tuple[int, int], result: VisitAuditResult) -> None:
+        try:
+            self.reonic_cache_dir.mkdir(parents=True, exist_ok=True)
+            self._reonic_cache_path(key).write_text(result.model_dump_json(), encoding="utf-8")
+        except OSError as exc:
+            logger.warning("Could not write Reonic cache: %s", exc)
 
     def _demo_fixture_path(self, visit_id: str) -> Path:
         safe = _safe_visit_id(visit_id)
