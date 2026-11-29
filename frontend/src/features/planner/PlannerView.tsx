@@ -139,10 +139,27 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
         note: i.note ?? null,
         evidence: i.evidence,
       }));
+    const openWarnings: string[] = [];
+    if (visit.missing_count > 0) {
+      openWarnings.push(`${visit.missing_count} missing item${visit.missing_count === 1 ? "" : "s"}`);
+    }
+    if (visit.conflict_count > 0) {
+      openWarnings.push(
+        `${visit.conflict_count} unresolved conflict${visit.conflict_count === 1 ? "" : "s"}`
+      );
+    }
+    if (signaturePendingCount > 0) {
+      openWarnings.push(
+        `${signaturePendingCount} signature${signaturePendingCount === 1 ? "" : "s"} pending`
+      );
+    }
+    const isComplete = openWarnings.length === 0;
     return {
       format: "reonic-h360-site-visit-report-v1",
       destination: "reonic_hq_planning",
       exported_at: new Date().toISOString(),
+      submission_mode: isComplete ? "complete" : "submitted_with_warnings",
+      open_warnings: openWarnings,
       visit_id: visit.visit_id,
       schema_id: visit.schema_id,
       customer_name: visit.customer_name,
@@ -150,11 +167,8 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
       trades_in_scope: visit.trades_in_scope,
       readiness_score: visit.readiness_score,
       pipeline_mode: visit.pipeline_mode,
-      pre_departure_gate: {
-        passed:
-          visit.missing_count === 0 &&
-          visit.conflict_count === 0 &&
-          signaturePendingCount === 0,
+      advisory_readiness: {
+        complete: isComplete,
         missing_items: visit.missing_count,
         unresolved_conflicts: visit.conflict_count,
         signatures_pending: signaturePendingCount,
@@ -312,7 +326,7 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
         )}
       </div>
 
-      {/* Pre-Departure Gate -> Send Complete Report to Reonic HQ */}
+      {/* Non-Blocking Advisory Bar -> Send Report to Reonic HQ */}
       {tab === "cockpit" && visit && (
         <ReonicHqExportBar
           activeStep={2}
@@ -669,7 +683,7 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
     <SurfaceShell
       mode="planner"
       title="Checklist Review & Send to Reonic HQ"
-      subtitle="Verify auto-filled Reonic checklist answers with per-item photo/transcript evidence, clear pre-departure blockers, and export directly to Reonic HQ."
+      subtitle="Verify auto-filled Reonic checklist answers with per-item photo/transcript evidence, review open advisories, and export to Reonic HQ anytime."
       status={source === "live" ? "live" : "offline"}
       statusLabel={source === "live" ? "Live" : "Offline"}
     >

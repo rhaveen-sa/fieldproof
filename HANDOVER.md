@@ -1,7 +1,7 @@
 # FieldProof AI — Handover and Shared Cowork Log
 
 **Product:** **FieldProof AI** (*Offline Site-Visit Audit Agent*)  
-**Last updated:** 2026-11-29 00:43 CET  
+**Last updated:** 2026-11-29 01:15 CET  
 **Hard deadline:** Sunday, Nov 29, 2026 at 12:00 noon CET  
 **Primary track:** Reonic: Site Visit Copilot (EUR 2,500 + EUR 10,000 Finals)  
 **Repository:** `https://github.com/rhaveen-sa/fieldproof-ai`  
@@ -47,6 +47,9 @@
 - **iPhone Safari Mobile Fixes, Capacitor iOS/Android & Automated Playwright Mobile QA (`feat/iphone-mobile-pwa-and-playwright-qa`):**
   - Fixed Mixed-Content / dead `http://localhost:8000` hangs on iPhone HTTPS via `isStandaloneMobileMode()` instant client-side audit engine, synchronous tap-gesture `speechSynthesis`, Workbox `sameOrigin` caching, inline SVG demo evidence thumbnails, 12–48MP `createImageBitmap` downscaling, IndexedDB timeout & `localStorage` quota guard, real PNG iOS icons (`apple-touch-icon.png`, `pwa-192.png`, `pwa-512.png`), top-level `AppErrorBoundary`, `0px` horizontal overflow across `/`, `/worker`, `/planner`, `/checklist-preview`, `/stage`, `/verify/demo`, and `@capacitor/ios` + `@capacitor/android` readiness (0 edits to `frontend/src/design-system/` or `DesignPreview.tsx`).
   - Added permanent `frontend/playwright.config.ts`, `frontend/tests/mobile-iphone.spec.ts` (`npm run test:mobile`), and `frontend-mobile-qa` CI job in `.github/workflows/ci.yml` verifying **20/20 PASS** across `iPhone 15` WebKit + Mobile Chromium (all 7 routes, real photo uploads, Airplane Mode offline audit & navigation).
+- **Non-Blocking Advisory Copilot UX (`feat/non-blocking-advisory-copilot`):**
+  - Removed all hard locks (`disabled`, `Departure Blocked`, `Locked`) from `ReonicHqExportBar.tsx`, `WorkerView.tsx`, `PlannerView.tsx`, and `VerifyView.tsx`: consultants can always keep a photo anyway (`kept_with_qa_warning: true`), finish early, or send/export the Reonic HQ JSON report with clear advisory warnings (`"submission_mode": "complete" | "submitted_with_warnings"`, `"open_warnings": [...]`), while keeping `Signature` strictly human-only (`needs_human` if unsigned).
+  - Extended `frontend/tests/mobile-iphone.spec.ts` to **22/22 PASS** across iPhone 15 WebKit + Mobile Chromium (0 edits to `src/design-system/` or `DesignPreview.tsx`).
 ---
 
 ## Active Branches & Ownership Split
