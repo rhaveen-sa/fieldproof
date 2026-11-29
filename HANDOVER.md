@@ -43,7 +43,8 @@ FieldProof AI helps a solar or heat-pump consultant during a site visit.
 1. Do not restart the backend. Reonic visits 1 to 3 are warm. See [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md).
 2. The demo videos in `../demo-videos/` show the old button names. Record a new video from `../VIDEO_SCRIPT_2MIN.md`, or say the video shows an earlier build.
 3. Tavily has no key. It uses saved citations.
-4. The online review fills only about 1 in 10 items. The offline warnings are the strong part. Say this honestly.
+4. Aikido is clean: 0 open issues after the rescan (see docs/AIKIDO_SCAN.md).
+5. The online review fills only about 1 in 10 items. The offline warnings are the strong part. Say this honestly.
 
 ## Next steps
 

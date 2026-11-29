@@ -43,7 +43,7 @@ Live speed: about 1.3 to 1.5 s per photo on the M4 laptop (`Q6_K`, `llama-server
 | Gradium | Live speech out and speech in |
 | ClickHouse | Live, embedded `chdb` only. No ClickHouse Cloud |
 | Tavily | Code ready. Saved citations only, because `TAVILY_API_KEY` is empty |
-| Aikido | First scan: 7 findings. All 7 fixed in PR #47 (merged). Rescan pending |
+| Aikido | First scan: 7 findings. Fixed in PRs #46 and #47. Rescan at 10:52 CET: 0 open issues |
 
 ## Not true, do not claim
 
