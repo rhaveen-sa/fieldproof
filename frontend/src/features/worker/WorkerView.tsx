@@ -25,7 +25,7 @@ import {
   listQueuedCaptures,
   type QueuedCapture,
 } from "@/lib/offlineQueue";
-import { ALL_TRADES, getHazardMeta, TRADE_META } from "@/lib/tradeHazardMeta";
+import { ALL_TRADES, getHazardMeta, plainRisk, TRADE_META } from "@/lib/tradeHazardMeta";
 import type {
   OfflineAuditEnvelope,
   PhotoAction,
@@ -61,40 +61,43 @@ const REQUIRED_SLOTS_BY_TRADE: Record<TradeType, string[]> = {
   GRID_REGISTRATION: ["photos_meter_cabinet", "photo_house_connection_box"],
 };
 
-const SHORTHAND_CHIPS: Array<{ code: string; snippet: string; ruleBadge?: string }> = [
-  { code: "HAK", snippet: "HAK verplombt, Hauptanschlusskasten" },
-  { code: "SLS", snippet: "kein SLS Schalter vorhanden" },
-  { code: "APZ", snippet: "kein APZ Feld im Schrank" },
-  { code: "ZSK", snippet: "ZSK alt, Diazed Schraubsicherungen auf Holzplatte" },
-  { code: "PAS", snippet: "PAS Potentialausgleichsschiene geprueft" },
-  { code: "WP", snippet: "WP Aussengeraet Abstand <5m zum Nachbarn" },
-  { code: "Eternit", snippet: "Eternit Wellplatten Baujahr 1984" },
+const SHORTHAND_CHIPS: Array<{ code: string; label: string; snippet: string; ruleBadge?: string }> = [
+  { code: "HAK", label: "Main box sealed", snippet: "HAK verplombt, Hauptanschlusskasten" },
+  { code: "SLS", label: "No main switch", snippet: "kein SLS Schalter vorhanden" },
+  { code: "APZ", label: "No space for new meter", snippet: "kein APZ Feld im Schrank" },
+  { code: "ZSK", label: "Old fuse box", snippet: "ZSK alt, Diazed Schraubsicherungen auf Holzplatte" },
+  { code: "PAS", label: "Earthing bar checked", snippet: "PAS Potentialausgleichsschiene geprueft" },
+  { code: "WP", label: "Heat pump near neighbour", snippet: "WP Aussengeraet Abstand <5m zum Nachbarn" },
+  { code: "Eternit", label: "Old roof sheets (asbestos?)", snippet: "Eternit Wellplatten Baujahr 1984" },
   {
     code: "Leerrohr",
+    label: "No cable pipe in wall",
     ruleBadge: "DIN-18015",
     snippet: "Weisse Wanne Keller, kein Leerrohr, Kernbohrung noetig",
   },
   {
     code: "Steuerbox",
+    label: "No internet in basement",
     ruleBadge: "ENWG-14A",
     snippet: "Kein LAN / kein WLAN im Keller fuer HEMS & § 14a Steuerbox",
   },
   {
     code: "Bestands-PV",
+    label: "Solar already installed",
     ruleBadge: "VDE-AR-N-4105",
     snippet: "Bestands-PV / Balkonkraftwerk / Solarthermie vorhanden",
   },
 ];
 
 const DEMO_SAMPLES: Array<{ kind: SyntheticSampleKind; label: string }> = [
-  { kind: "diazed_sharp", label: "Old Diazed (Sharp)" },
-  { kind: "cabinet_blurry", label: "Blurry Cabinet" },
-  { kind: "hak_glare", label: "HAK Flash Glare" },
-  { kind: "basement_dark", label: "Too Dark" },
-  { kind: "finger_lens", label: "Finger on Lens" },
-  { kind: "blurred_plate", label: "Blurred Numbers" },
-  { kind: "eternit_roof", label: "Eternit 1984" },
-  { kind: "gas_boiler_tank", label: "160L Tank Conflict" },
+  { kind: "diazed_sharp", label: "Photo: old fuse box" },
+  { kind: "cabinet_blurry", label: "Photo: blurry fuse box" },
+  { kind: "hak_glare", label: "Photo: flash glare" },
+  { kind: "basement_dark", label: "Photo: too dark" },
+  { kind: "finger_lens", label: "Photo: finger on lens" },
+  { kind: "blurred_plate", label: "Photo: unreadable label" },
+  { kind: "eternit_roof", label: "Photo: old roof (1984)" },
+  { kind: "gas_boiler_tank", label: "Photo: gas tank owner forgot" },
 ];
 
 type AuditLogEntry = LivePhotoEntry;
@@ -900,7 +903,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
                       : formatPhotoCaption(latest.filename, history.length)}
                     {qaIssues.length > 0 && <> · {qaIssues.join(", ")}</>}
                     {typeof latest.envelope?.vision_confidence === "number" && (
-                      <> · {Math.round(latest.envelope.vision_confidence * 100)}% CLIP</>
+                      <> · photo matches ({Math.round(latest.envelope.vision_confidence * 100)}% sure)</>
                     )}
                   </p>
                 </div>
@@ -996,10 +999,11 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
                   <div key={h.code} className="flex gap-3">
                     <span aria-hidden="true" className="fp-hazard-stripes w-1.5 shrink-0" />
                     <div className="min-w-0">
-                      <p className="text-base font-semibold text-ink">▲ {meta.shortTitle}</p>
-                      <p className="mt-0.5 text-sm leading-snug text-ink-muted">
-                        {meta.ruleBadge} · {h.reason} · €{h.risk_eur.toLocaleString()}
-                      </p>
+                      <p className="text-base font-semibold text-ink" title={`${meta.ruleBadge} · ${h.code}`}>▲ {meta.shortTitle}</p>
+                      <p className="mt-0.5 text-sm leading-snug text-ink">{meta.meaning}</p>
+                      {h.risk_eur > 0 && (
+                        <p className="mt-0.5 text-sm font-semibold leading-snug text-status-hazard">{plainRisk(h.risk_eur)}</p>
+                      )}
                     </div>
                   </div>
                 );
@@ -1228,11 +1232,11 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
                 <button
                   key={chip.code}
                   type="button"
-                  title={chip.snippet}
+                  title={`${chip.code}: ${chip.snippet}`}
                   onClick={() => appendChip(chip.snippet)}
                   className="fp-label min-h-[44px] bg-surface-muted px-3 text-ink transition-colors duration-150 active:bg-ink active:text-surface"
                 >
-                  +{chip.code}
+                  + {chip.label}
                 </button>
               ))}
             </div>

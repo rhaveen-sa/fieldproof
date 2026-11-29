@@ -60,10 +60,10 @@ Note: In `/stage`, the advisory export bar renders inside the **right pane (`Pla
 
 | Time | Segment | Screen / Click | Spoken Script |
 | :--- | :--- | :--- | :--- |
-| `0:00-0:20` | Hook & Problem | Slide 1 -> `/stage` | "A solar consultant drives 40 kilometers to inspect a basement. Cell bars drop to zero. One blurry fuse photo or missed Diazed board adds EUR 2,500 on install day. FieldProof AI prevents second truck rolls without trapping reps inside a strict form." |
-| `0:20-0:55` | Deterministic + Edge SLM | `/stage` left pane (`Worker`), click `Finger on Lens`, then `+ZSK` + `Old Diazed (Sharp)` | "First we use zero AI where math works faster. A finger on the lens fails in 18 milliseconds at zero SLM cost. Yet the rep can tap Keep photo anyway if rushed. Next I tap meter-cabinet shorthand (`+ZSK`) plus sharp Diazed in Airplane Mode. Pixel tags plus voice notes run locally on Distil Labs Qwen3.5. It flags VDE-AR-N-4100 for EUR 2,500 and speaks the alert via Gradium." |
-| `0:55-1:35` | Gemini Reconcile & Non-Blocking Submit | Turn Wi-Fi ON -> click `Finish visit & run Gemini verifier` -> `/stage` right pane (`Planner`: `Reonic #1` + `visit_01` + `Send Report to Reonic HQ`) | "When back online, one end-of-visit Gemini call reconciles photos, transcripts and voice notes into Reonic's 78-item schema. Here it catches the homeowner claiming electric hot water while photos show a gas tank. Notice the planner lets consultants click Send Report to Reonic HQ anytime (`Sent w/ Warnings`). Open gaps show cleanly in HQ instead of blocking the rep." |
-| `1:35-1:55` | Eval Proof & Close | Click `ClickHouse Eval Lab` tab | "We proved this across 57 backend tests, 10 of 10 ClickHouse ground-truth visits, 6 partners and 28 of 28 Playwright checks on iPhone and Android browsers. Champion Qwen3.5-4B reaches 89.63% on our 135-row held-out exam. Faster visits with zero wasted drives." |
+| `0:00-0:20` | Hook & Problem | Slide 1 -> `/stage` | "A solar consultant drives 40 kilometres to a house and goes into the basement. There is no signal. One blurry photo or one missed old fuse box means €2,500 extra on install day, or a second drive. FieldProof catches that while the consultant is still in the basement." |
+| `0:20-0:55` | Offline check | `/stage` left pane (`Worker`), Wi-Fi OFF. Click `Photo: finger on lens`, then `+ Old fuse box` and `Photo: old fuse box` | "We are offline now. First a simple check: a finger on the lens, so the app asks for a new photo. The worker can still keep it. Now the old fuse box. A small AI that we trained runs right here on the laptop, with no internet. It says: this fuse box must be replaced, about €2,500 extra if missed. Then it says which photo is still missing, out loud." |
+| `0:55-1:35` | Office view and open items | Wi-Fi ON -> `/stage` right pane (`Planner`), pick the pre-loaded `Reonic #1`, then `visit_01` and `Send Report to Reonic HQ` | "Back online, a cloud AI drafts the Reonic checklist once per visit and links each answer to its photo. Here the homeowner said they have small electric heaters, but the photo shows a gas tank. The office fixes that in one click. The report can always be sent, with the open items listed, so nobody gets stuck." |
+| `1:35-1:55` | Proof & Close | Click `ClickHouse Eval Lab` tab | "Does it work? Before training, the small model got 0.7% of our 135 test cases right. After training: 77.8%, and it caught every hazard. 57 backend tests and 28 phone tests pass. The cloud draft is still early: on a real Reonic visit it filled 8%. The offline warnings are what we are proud of." |
 
 ---
 
@@ -76,7 +76,7 @@ Aligned to Reonic judging sequence:
 4. **How we know it works + where it still fails** (`3:45-5:00`)
 
 ### Beat 1: A visit happens (`0:00-1:10`)
-- **Action:** Show `/worker` with Wi-Fi OFF. Tap **Finger on Lens**, then tap **meter cabinet shorthand (`+ZSK`)** or Mic note, then **Old Diazed (Sharp)**.
+- **Action:** Show `/worker` with Wi-Fi OFF. Tap **Photo: finger on lens**, then tap **meter cabinet shorthand (`+ Old fuse box`)** or Mic note, then **Photo: old fuse box**.
 - **Say:** "Wasted truck rolls start in damp basements without reception. FieldProof runs right on the consultant's device. Before spending one AI token, pixel math catches blur, glare, dark shots, corner fingertips and blurry nameplates in 18 milliseconds. Clean photos produce structured visual tags using fast image taggers in milliseconds. Our fine-tuned Distil Labs Qwen3.5 edge model pairs those tags with Gradium voice shorthand across all 6 trades. Right away it flags old Diazed screw fuses (`EUR 2,500`, `VDE-AR-N-4100`) or pre-1993 Eternit roof sheets (`TRGS-519`)."
 
 ### Beat 2: The checklist fills itself (`1:10-2:25`)

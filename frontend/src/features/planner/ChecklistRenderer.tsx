@@ -198,7 +198,7 @@ export function ChecklistRenderer({
         <p className="text-xs text-ink-muted">
           {filled.status === "filled" && sigObj?.signature_name
             ? `Signed by ${sigObj.signature_name}${sigObj.signed_at ? ` (${sigObj.signed_at})` : ""}`
-            : "Stays needs_human — AI never auto-signs. Send Customer Check Link for human signature."}
+            : "Only the customer can sign. The AI never signs. Send the customer link to get a signature."}
         </p>
       );
     }

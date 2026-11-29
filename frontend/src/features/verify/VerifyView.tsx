@@ -169,10 +169,11 @@ export function VerifyView() {
                   />
                   <div className="min-w-0 text-xs">
                     <div className="truncate font-semibold text-ink">{check.filename}</div>
-                    <div className="font-mono text-[11px] text-ink-muted">
-                      Blur {check.quality.blur_score} • Glare{" "}
-                      {(check.quality.glare_ratio * 100).toFixed(1)}% • Bright{" "}
-                      {check.quality.brightness_mean}
+                    <div
+                      className="text-[11px] text-ink-muted"
+                      title={`Blur ${check.quality.blur_score} · Glare ${(check.quality.glare_ratio * 100).toFixed(1)}% · Brightness ${check.quality.brightness_mean}`}
+                    >
+                      {check.response.accepted ? "Photo is sharp and clear" : "Photo is unclear. Please take it again."}
                     </div>
                   </div>
                 </div>
