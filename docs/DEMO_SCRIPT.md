@@ -32,31 +32,35 @@ Numbers come from [FACTS.md](FACTS.md) only.
 
 ## Read-aloud version (lines only, Reonic first)
 
-Follows the 4 beats Reonic asked for: a visit happens, the checklist fills itself, gaps and conflicts, how we know it works.
+Follows the 4 beats Reonic asked for. Screen cues are in brackets.
 
-**1. A visit happens**
-1. After every site visit, someone fills out the Reonic checklist by hand.
-2. It is slow. And things get missed: an old meter cabinet, an asbestos roof, a photo nobody took.
-3. FieldProof fills the checklist for you, from the photos and the conversation.
-4. The consultant takes photos and talks to the homeowner, as always.
+**Hook** [Pitch slide 8]
+1. One real Reonic site visit. 5 risks worth EUR 8,100. All found before install day.
+2. Today, someone fills the Reonic checklist by hand after each visit. It is slow, and things get missed.
+3. They miss an old meter cabinet, an asbestos roof or a photo nobody took.
+4. FieldProof is a copilot for this. It reads the photos and the conversation, starts the checklist and flags what is missing or does not match.
 
-**2. The checklist fills itself**
-5. This is the Office Desk, for the planner. It shows real Reonic visit 1.
-6. Each answer shows where it comes from: a photo or a line from the conversation.
-7. Photos go into the right checklist slots by themselves.
-8. The planner can correct any answer. The checklist updates at once.
+**1. A visit happens** [Field App, `/worker`]
+5. On site, the consultant takes photos and talks to the homeowner, as always.
+6. Gradium turns the conversation into text.
 
-**3. Gaps and conflicts**
-9. The homeowner said clay tiles. The photos show fibre cement. That can contain asbestos.
-10. FieldProof flags the conflict. The planner picks the photo, and the answer is fixed.
-11. On this one visit: 5 risks worth EUR 8,100, found before install day.
-12. Missing photos are flagged on site. The homeowner can send them later by link and sign.
+**2. The checklist fills itself** [Office Desk, `/planner?visit=reonic_1`]
+7. Back in the office, the planner opens the Office Desk.
+8. Every answer shows its proof: the photo or the line from the conversation.
+9. The photos are already sorted into the right slots.
+10. The planner can change any answer. The checklist updates at once.
 
-**4. How we know it works**
-13. We built 10 test visits where we know the right answers. All 10 pass.
-14. Where it still fails: on real Reonic visits the Gemini review fills about 1 in 10 items. The rest stay open for the planner to fill.
-15. On site it also works with no signal. A small offline model warns about an old fuse box in about 1.5 seconds.
-16. Try it yourself. The links are at the top of our README.
+**3. Gaps and conflicts** [Office Desk, red conflict card]
+11. Here is a conflict. The homeowner said clay tiles. The photos show fibre cement, which can contain asbestos.
+12. FieldProof flags it. The planner trusts the photo, and the answer is fixed.
+13. A photo is missing? The homeowner sends it later by link and signs. The AI never signs.
+
+**4. How we know it works** [Pitch slide 6, then slide 10]
+14. We tested it on 10 visits where we wrote the right answers first. It caught every hazard and every conflict.
+15. ClickHouse stores every test run, so we can compare each change.
+16. Where it still fails: on real visits, the Gemini review fills about 1 in 10 items. The planner fills the rest, with the proof in front of them.
+17. On site, a small offline model trained with Distil Labs warns about an old fuse box in about 1.5 seconds. It needs no signal.
+18. Find the gaps before install day, not on it. The links are at the top of our README.
 
 ## If something goes wrong
 
