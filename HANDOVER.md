@@ -43,6 +43,7 @@ FieldProof AI helps a solar or heat-pump consultant during a site visit.
 | :--- | :--- | :--- |
 | #35 | design review | Architecture doc and design suggestions. Waits for Simon |
 | #43 | old bot branch | Closed. Replaced by #48 |
+| voice notice | claude-code | Worker shows "No signal" only when the device is offline. Same file as #57, different lines |
 
 ## Open risks before the pitch
 
@@ -51,6 +52,7 @@ FieldProof AI helps a solar or heat-pump consultant during a site visit.
 3. Tavily has no key. It uses saved citations.
 4. Aikido is clean: 0 open issues after the rescan (see docs/AIKIDO_SCAN.md).
 5. The online review (Gemini) fills only about 1 in 10 items. The offline warnings are the strong part. Say this honestly.
+6. Voice notes need the backend on port 8000 with `GRADIUM_API_KEY` set. There is no local speech model. Without the backend, the browser keeps the recording until it can upload it.
 
 ## Next steps
 
