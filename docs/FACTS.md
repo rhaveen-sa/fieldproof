@@ -10,7 +10,7 @@ If you measure a new number, change it here first, in the same PR.
 | Check | Result | How to rerun |
 | :--- | :--- | :--- |
 | Backend tests | 62/62 pass on `main` | `uv run pytest -q` |
-| Mobile browser tests | 28/28 pass on 2 browsers: iPhone 15 WebKit and mobile Chromium | `cd frontend && npx playwright test` |
+| Mobile browser tests | 56/56 pass on 4 device profiles: iPhone 15 WebKit, mobile Chromium, Android Pixel 7 and desktop Chrome | `cd frontend && npx playwright test` |
 | Synthetic visits | 10/10 pass: 100% hazard recall, 100% conflict recall, 100% valid JSON | `uv run python evals/run_evals.py` |
 
 If a PR adds browser projects (for example Pixel 7 or desktop), update the mobile test row here.

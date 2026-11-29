@@ -36,7 +36,7 @@ FieldProof AI helps a solar or heat-pump consultant during a site visit.
 | PR | Owner | Status |
 | :--- | :--- | :--- |
 | #35 | design review | Architecture doc and design suggestions. Waits for Simon |
-| #43 | old bot branch | Being replaced by a small clean PR (3 useful parts: Pixel 7 and desktop tests, real visits on the public link, platform detection). Do not merge #43 |
+| #43 | old bot branch | Closed. Replaced by #48 (merged): Pixel 7 and desktop tests (56/56 on 4 devices), real Reonic visits 1 to 3 on the public link from live runs, native app detection |
 
 ## Open risks before the pitch
 

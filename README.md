@@ -123,7 +123,7 @@ We tested every model on a held-out **135-row exam** scored by `zai.glm-5.3-low-
 Additional verification suites:
 - **End-to-end evals (`evals/run_evals.py`):** `10/10` synthetic ground-truth visits pass `100.00%` of slot, hazard, conflict and schema checks.
 - **Backend API & unit tests (`pytest`):** `62/62` tests pass across contracts, dynamic schema, deterministic CV, local SLM, Gemini, Gradium and Tavily.
-- **Mobile browser QA (`npm run test:mobile`):** `28/28` Playwright checks pass on `iPhone 15` WebKit and Mobile Chromium. They cover all routes (including `/pitch`), uploads, advisory warnings and offline mode.
+- **Mobile browser QA (`npm run test:mobile`):** `56/56` Playwright checks pass on `iPhone 15` WebKit, mobile Chromium, Android `Pixel 7` and desktop Chrome. They cover all routes (including `/pitch`), uploads, advisory warnings and offline mode.
 
 ---
 
