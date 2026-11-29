@@ -1,0 +1,1755 @@
+{
+  "visit_id": "reonic_transcript_1",
+  "customer_name": "First appointment - heat pump and PV",
+  "address": "Reonic Hackathon Real Site Visit",
+  "trades_in_scope": [
+    "PV",
+    "HEAT_PUMP"
+  ],
+  "schema_id": "h360Offer",
+  "readiness_score": 0,
+  "total_active_items": 64,
+  "filled_count": 7,
+  "missing_count": 48,
+  "conflict_count": 2,
+  "needs_human_count": 7,
+  "pipeline_mode": "deterministic_fallback",
+  "items": {
+    "9ad18d00-d779-4868-b1d8-475aca011906": {
+      "item_id": "9ad18d00-d779-4868-b1d8-475aca011906",
+      "label": "Customer's PV product wishes",
+      "type": "Title",
+      "block_id": "block_0",
+      "segment_id": "segment_0_0",
+      "value": "Customer's PV product wishes",
+      "status": "untouched",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": null,
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "6c27d96c-a094-4a04-a792-66b929c22029": {
+      "item_id": "6c27d96c-a094-4a04-a792-66b929c22029",
+      "label": "Desired system size in kWp",
+      "type": "Radio",
+      "block_id": "block_0",
+      "segment_id": "segment_0_0",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Desired system size in kWp?",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "b5e75f13-f2fc-4213-8877-e749616d3f8e": {
+      "item_id": "b5e75f13-f2fc-4213-8877-e749616d3f8e",
+      "label": "Does the customer want smart energy management?",
+      "type": "Radio",
+      "block_id": "block_0",
+      "segment_id": "segment_0_0",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Does the customer want smart energy management??",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "9e6950c6-70b7-4121-acb7-f4a348826585": {
+      "item_id": "9e6950c6-70b7-4121-acb7-f4a348826585",
+      "label": "When should the project be carried out?",
+      "type": "Radio",
+      "block_id": "block_0",
+      "segment_id": "segment_0_0",
+      "value": "In 6-12 months",
+      "status": "filled",
+      "confidence": 0.92,
+      "evidence": [
+        {
+          "type": "transcript",
+          "file": null,
+          "segment": 28,
+          "quote": "Hm. But the feed-in tariff, that's going away next year anyway, isn't it?",
+          "detail": "Later"
+        },
+        {
+          "type": "transcript",
+          "file": null,
+          "segment": 217,
+          "quote": "Let me get a close-up of one later.",
+          "detail": "Later"
+        },
+        {
+          "type": "transcript",
+          "file": null,
+          "segment": 295,
+          "quote": "That's too soon. Realistically, beginning of next year. So four, five, six months from now. Not before.",
+          "detail": "Later"
+        },
+        {
+          "type": "transcript",
+          "file": null,
+          "segment": 313,
+          "quote": "Last thing, for the grid operator registration later I need a date of birth. Yours?",
+          "detail": "Later"
+        }
+      ],
+      "note": null,
+      "customer_question": null,
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "b9ff8b42-c19f-4c29-977e-0a5eaaf41984": {
+      "item_id": "b9ff8b42-c19f-4c29-977e-0a5eaaf41984",
+      "label": "Competing offer received?",
+      "type": "Radio",
+      "block_id": "block_0",
+      "segment_id": "segment_0_0",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Competing offer received??",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "3a610b58-00e9-4a9f-8250-dfde30075803": {
+      "item_id": "3a610b58-00e9-4a9f-8250-dfde30075803",
+      "label": "Other customer wishes",
+      "type": "Freetext",
+      "block_id": "block_0",
+      "segment_id": "segment_0_0",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Other customer wishes?",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "6d9e0476-771e-44d3-85ce-acdcaf314f5e": {
+      "item_id": "6d9e0476-771e-44d3-85ce-acdcaf314f5e",
+      "label": "Building",
+      "type": "Title",
+      "block_id": "block_0",
+      "segment_id": "segment_0_1",
+      "value": "Building",
+      "status": "untouched",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": null,
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "e38f2040-5ad2-462f-8bc6-6a44b1dc9762": {
+      "item_id": "e38f2040-5ad2-462f-8bc6-6a44b1dc9762",
+      "label": "Is the building listed (heritage protection)?",
+      "type": "Radio",
+      "block_id": "block_0",
+      "segment_id": "segment_0_1",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Is the building listed (heritage protection)??",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "f2e029d6-2700-460b-b79b-1c1789c52e39": {
+      "item_id": "f2e029d6-2700-460b-b79b-1c1789c52e39",
+      "label": "Ownership",
+      "type": "Radio",
+      "block_id": "block_0",
+      "segment_id": "segment_0_1",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Ownership?",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "aab954c2-fdb2-41b5-8880-6efe16b6f01b": {
+      "item_id": "aab954c2-fdb2-41b5-8880-6efe16b6f01b",
+      "label": "Scaffolding",
+      "type": "Title",
+      "block_id": "block_0",
+      "segment_id": "segment_0_1",
+      "value": "Scaffolding",
+      "status": "untouched",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": null,
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "bd6aa2b7-d067-4bd8-8f8b-f002d9411e13": {
+      "item_id": "bd6aa2b7-d067-4bd8-8f8b-f002d9411e13",
+      "label": "Can scaffolding be put up?",
+      "type": "Radio",
+      "block_id": "block_0",
+      "segment_id": "segment_0_1",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Can scaffolding be put up??",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "b3d365c5-3e1b-44f1-a790-d3f8cb089a81": {
+      "item_id": "b3d365c5-3e1b-44f1-a790-d3f8cb089a81",
+      "label": "Scaffolding area",
+      "type": "Image",
+      "block_id": "block_0",
+      "segment_id": "segment_0_1",
+      "value": [],
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Please upload one clear, well-lit photo for: Scaffolding area.",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "c492d8da-7a50-4054-b0ee-6a3420847abf": {
+      "item_id": "c492d8da-7a50-4054-b0ee-6a3420847abf",
+      "label": "More information about the building",
+      "type": "Freetext",
+      "block_id": "block_0",
+      "segment_id": "segment_0_1",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: More information about the building?",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "e0d8bd3b-0d3e-4a17-b804-9d4e11145ecd": {
+      "item_id": "e0d8bd3b-0d3e-4a17-b804-9d4e11145ecd",
+      "label": "Consultant's signature",
+      "type": "Signature",
+      "block_id": "block_0",
+      "segment_id": "segment_0_1",
+      "value": null,
+      "status": "needs_human",
+      "confidence": null,
+      "evidence": [],
+      "note": "Human signature required. Never auto-filled by AI.",
+      "customer_question": "Please review the checklist summary and sign below.",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "54c4e982-9268-4c1c-b3c8-3cf930817023": {
+      "item_id": "54c4e982-9268-4c1c-b3c8-3cf930817023",
+      "label": "Roof planning",
+      "type": "Title",
+      "block_id": "block_0",
+      "segment_id": "segment_0_2",
+      "value": "Roof planning",
+      "status": "untouched",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": null,
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "842e9534-7f80-452a-b4af-4f8159b44e9a": {
+      "item_id": "842e9534-7f80-452a-b4af-4f8159b44e9a",
+      "label": "Photos of the roof surfaces: Roof surfaces to cover",
+      "type": "Image",
+      "block_id": "block_0",
+      "segment_id": "segment_0_2",
+      "value": [
+        "Gemini_Generated_Image_1q04fs1q04fs1q04.jpeg",
+        "Gemini_Generated_Image_89lk0k89lk0k89lk.jpeg"
+      ],
+      "status": "filled",
+      "confidence": 0.93,
+      "evidence": [
+        {
+          "type": "photo",
+          "file": "Gemini_Generated_Image_1q04fs1q04fs1q04.jpeg",
+          "segment": null,
+          "quote": null,
+          "detail": "Matched to 842e9534-7f80-452a-b4af-4f8159b44e9a with usable quality."
+        },
+        {
+          "type": "photo",
+          "file": "Gemini_Generated_Image_89lk0k89lk0k89lk.jpeg",
+          "segment": null,
+          "quote": null,
+          "detail": "Matched to 842e9534-7f80-452a-b4af-4f8159b44e9a with usable quality."
+        }
+      ],
+      "note": null,
+      "customer_question": null,
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "c917b002-098d-4a22-bc66-b1846b33a641": {
+      "item_id": "c917b002-098d-4a22-bc66-b1846b33a641",
+      "label": "Photos of the roof surfaces: Roof surfaces not to cover",
+      "type": "Image",
+      "block_id": "block_0",
+      "segment_id": "segment_0_2",
+      "value": [],
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Please upload one clear, well-lit photo for: Photos of the roof surfaces: Roof surfaces not to cover.",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "faf31360-166e-49e0-b2e1-0448c2138fc5": {
+      "item_id": "faf31360-166e-49e0-b2e1-0448c2138fc5",
+      "label": "Roof pitch",
+      "type": "Freetext",
+      "block_id": "block_0",
+      "segment_id": "segment_0_2",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Roof pitch?",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "d9a11fbf-48f0-41ce-a06a-4ff3ad12a64b": {
+      "item_id": "d9a11fbf-48f0-41ce-a06a-4ff3ad12a64b",
+      "label": "Tile type",
+      "type": "Radio",
+      "block_id": "block_0",
+      "segment_id": "segment_0_2",
+      "value": "Other",
+      "status": "conflict",
+      "confidence": 0.85,
+      "evidence": [
+        {
+          "type": "photo",
+          "file": "Gemini_Generated_Image_89lk0k89lk0k89lk.jpeg",
+          "segment": null,
+          "quote": null,
+          "detail": "Photo Gemini_Generated_Image_89lk0k89lk0k89lk.jpeg shows corrugated fibre cement roof panels."
+        },
+        {
+          "type": "transcript",
+          "file": null,
+          "segment": 212,
+          "quote": "And the tiles, are those a problem? They're beaver tails, I think.",
+          "detail": "Beaver tail"
+        }
+      ],
+      "note": "Photo fact disagrees with homeowner statement; human planner confirmation required.",
+      "customer_question": "Our photo (Gemini_Generated_Image_89lk0k89lk0k89lk.jpeg) shows corrugated fibre cement panels, while you described beaver tail. Please confirm the roof material and build year.",
+      "human_locked": false,
+      "conflict_homeowner_claim": "Homeowner described Beaver tail (segment 212): \"And the tiles, are those a problem? They're beaver tails, I think.\"",
+      "conflict_photo_fact": "Photo Gemini_Generated_Image_89lk0k89lk0k89lk.jpeg shows corrugated fibre cement roof panels."
+    },
+    "8386b490-4831-4fd2-b8b1-2b2029872d15": {
+      "item_id": "8386b490-4831-4fd2-b8b1-2b2029872d15",
+      "label": "Photo of a roof tile",
+      "type": "Image",
+      "block_id": "block_0",
+      "segment_id": "segment_0_2",
+      "value": [],
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Please upload one clear, well-lit photo for: Photo of a roof tile.",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "b14c6c6c-7d71-40de-8909-6c2b4ff99954": {
+      "item_id": "b14c6c6c-7d71-40de-8909-6c2b4ff99954",
+      "label": "Consultant's signature",
+      "type": "Signature",
+      "block_id": "block_0",
+      "segment_id": "segment_0_2",
+      "value": null,
+      "status": "needs_human",
+      "confidence": null,
+      "evidence": [],
+      "note": "Human signature required. Never auto-filled by AI.",
+      "customer_question": "Please review the checklist summary and sign below.",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "9b1143a1-f60c-4c6a-8344-c20a9f6817ee": {
+      "item_id": "9b1143a1-f60c-4c6a-8344-c20a9f6817ee",
+      "label": "Photos of the meter cabinet",
+      "type": "Image",
+      "block_id": "block_0",
+      "segment_id": "segment_0_3",
+      "value": [
+        "Gemini_Generated_Image_dick59dick59dick.jpeg",
+        "Gemini_Generated_Image_hsizg1hsizg1hsiz.jpeg"
+      ],
+      "status": "filled",
+      "confidence": 0.93,
+      "evidence": [
+        {
+          "type": "photo",
+          "file": "Gemini_Generated_Image_dick59dick59dick.jpeg",
+          "segment": null,
+          "quote": null,
+          "detail": "Matched to 9b1143a1-f60c-4c6a-8344-c20a9f6817ee with usable quality."
+        },
+        {
+          "type": "photo",
+          "file": "Gemini_Generated_Image_hsizg1hsizg1hsiz.jpeg",
+          "segment": null,
+          "quote": null,
+          "detail": "Matched to 9b1143a1-f60c-4c6a-8344-c20a9f6817ee with usable quality."
+        }
+      ],
+      "note": null,
+      "customer_question": null,
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "9e18fc3f-02f8-4064-bc94-9179ee9393de": {
+      "item_id": "9e18fc3f-02f8-4064-bc94-9179ee9393de",
+      "label": "Meter cabinet replacement",
+      "type": "Radio",
+      "block_id": "block_0",
+      "segment_id": "segment_0_3",
+      "value": "Yes",
+      "status": "filled",
+      "confidence": 0.94,
+      "evidence": [
+        {
+          "type": "photo",
+          "file": "Gemini_Generated_Image_dick59dick59dick.jpeg",
+          "segment": null,
+          "quote": null,
+          "detail": "Modern circuit breakers with SLS switch and APZ space"
+        },
+        {
+          "type": "photo",
+          "file": "Gemini_Generated_Image_dick59dick59dick.jpeg",
+          "segment": null,
+          "quote": null,
+          "detail": "Modern compliant meter cabinet"
+        },
+        {
+          "type": "photo",
+          "file": "Gemini_Generated_Image_hsizg1hsizg1hsiz.jpeg",
+          "segment": null,
+          "quote": null,
+          "detail": "Old Diazed screw fuses on wooden backing without SLS or APZ"
+        },
+        {
+          "type": "photo",
+          "file": "Gemini_Generated_Image_hsizg1hsizg1hsiz.jpeg",
+          "segment": null,
+          "quote": null,
+          "detail": "Old non-compliant meter cabinet requiring replacement"
+        }
+      ],
+      "note": null,
+      "customer_question": null,
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "adf45a2f-3f33-4c4f-a737-c1ea25e40034": {
+      "item_id": "adf45a2f-3f33-4c4f-a737-c1ea25e40034",
+      "label": "Meter cabinet number",
+      "type": "Freetext",
+      "block_id": "block_0",
+      "segment_id": "segment_0_3",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Meter cabinet number?",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "68c09b71-848e-4ce9-aa6e-0ef8574accba": {
+      "item_id": "68c09b71-848e-4ce9-aa6e-0ef8574accba",
+      "label": "Consultant's signature",
+      "type": "Signature",
+      "block_id": "block_0",
+      "segment_id": "segment_0_3",
+      "value": null,
+      "status": "needs_human",
+      "confidence": null,
+      "evidence": [],
+      "note": "Human signature required. Never auto-filled by AI.",
+      "customer_question": "Please review the checklist summary and sign below.",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "b4da743f-5a00-4b3f-b8d5-2a2760ad8a3a": {
+      "item_id": "b4da743f-5a00-4b3f-b8d5-2a2760ad8a3a",
+      "label": "How is hot water supplied?",
+      "type": "Checkbox",
+      "block_id": "block_1",
+      "segment_id": "segment_1_0",
+      "value": [
+        "Hot water storage tank"
+      ],
+      "status": "conflict",
+      "confidence": 0.85,
+      "evidence": [
+        {
+          "type": "photo",
+          "file": "Gemini_Generated_Image_2lwd9u2lwd9u2lwd.jpeg",
+          "segment": null,
+          "quote": null,
+          "detail": "Photo Gemini_Generated_Image_2lwd9u2lwd9u2lwd.jpeg shows: Gas boiler with standing hot water tank."
+        },
+        {
+          "type": "transcript",
+          "file": null,
+          "segment": 117,
+          "quote": "For everything down here and the first floor. Up in the attic there's a little shower room, that has its own electric thing on the wall. Instantaneous heater.",
+          "detail": "Instantaneous water heater"
+        }
+      ],
+      "note": "Photo fact disagrees with homeowner statement; human planner confirmation required.",
+      "customer_question": "Our photo (Gemini_Generated_Image_2lwd9u2lwd9u2lwd.jpeg) shows gas boiler with standing hot water tank, whereas you mentioned instantaneous water heater. Could you confirm your hot water setup?",
+      "human_locked": false,
+      "conflict_homeowner_claim": "Homeowner claimed Instantaneous water heater (segment 117): \"For everything down here and the first floor. Up in the attic there's a little shower room, that has its own electric thing on the wall. Instantaneous heater.\"",
+      "conflict_photo_fact": "Photo Gemini_Generated_Image_2lwd9u2lwd9u2lwd.jpeg shows: Gas boiler with standing hot water tank."
+    },
+    "1de0a7b5-efbc-484b-8b99-b7894753754a": {
+      "item_id": "1de0a7b5-efbc-484b-8b99-b7894753754a",
+      "label": "Is there a solar thermal system?",
+      "type": "Radio",
+      "block_id": "block_1",
+      "segment_id": "segment_1_0",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Is there a solar thermal system??",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "4a8e978c-35ba-49ef-b311-dc0b423a03d7": {
+      "item_id": "4a8e978c-35ba-49ef-b311-dc0b423a03d7",
+      "label": "Photos of the solar thermal system",
+      "type": "Image",
+      "block_id": "block_1",
+      "segment_id": "segment_1_0",
+      "value": [],
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Please upload one clear, well-lit photo for: Photos of the solar thermal system.",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "aeea755f-d220-41f8-9175-f22d35fbc349": {
+      "item_id": "aeea755f-d220-41f8-9175-f22d35fbc349",
+      "label": "More information about the hot water",
+      "type": "Freetext",
+      "block_id": "block_1",
+      "segment_id": "segment_1_0",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: More information about the hot water?",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "b410e00a-2258-4c9b-b1a6-9a1f691150fe": {
+      "item_id": "b410e00a-2258-4c9b-b1a6-9a1f691150fe",
+      "label": "Signature",
+      "type": "Signature",
+      "block_id": "block_1",
+      "segment_id": "segment_1_0",
+      "value": null,
+      "status": "needs_human",
+      "confidence": null,
+      "evidence": [],
+      "note": "Human signature required. Never auto-filled by AI.",
+      "customer_question": "Please review the checklist summary and sign below.",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "3257fcff-0b5e-4cf9-bbd8-db16f39c98f0": {
+      "item_id": "3257fcff-0b5e-4cf9-bbd8-db16f39c98f0",
+      "label": "Current heating system",
+      "type": "Title",
+      "block_id": "block_1",
+      "segment_id": "segment_1_1",
+      "value": "Current heating system",
+      "status": "untouched",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": null,
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "a154952f-5a94-4b6b-b528-904b8e5683f7": {
+      "item_id": "a154952f-5a94-4b6b-b528-904b8e5683f7",
+      "label": "Photos of the current heating system: Current heating system",
+      "type": "Image",
+      "block_id": "block_1",
+      "segment_id": "segment_1_1",
+      "value": [
+        "Gemini_Generated_Image_2lwd9u2lwd9u2lwd.jpeg"
+      ],
+      "status": "filled",
+      "confidence": 0.93,
+      "evidence": [
+        {
+          "type": "photo",
+          "file": "Gemini_Generated_Image_2lwd9u2lwd9u2lwd.jpeg",
+          "segment": null,
+          "quote": null,
+          "detail": "Matched to a154952f-5a94-4b6b-b528-904b8e5683f7 with usable quality."
+        }
+      ],
+      "note": null,
+      "customer_question": null,
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "02baa8c8-cfca-40e3-a872-f7e2c1b1221e": {
+      "item_id": "02baa8c8-cfca-40e3-a872-f7e2c1b1221e",
+      "label": "Photos of the current heating system: Nameplate of the current heating system",
+      "type": "Image",
+      "block_id": "block_1",
+      "segment_id": "segment_1_1",
+      "value": [],
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Please upload one clear, well-lit photo for: Photos of the current heating system: Nameplate of the current heating system.",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "a27c83b2-f861-45c3-a251-e1bae3dd7211": {
+      "item_id": "a27c83b2-f861-45c3-a251-e1bae3dd7211",
+      "label": "New heat pump",
+      "type": "Title",
+      "block_id": "block_1",
+      "segment_id": "segment_1_1",
+      "value": "New heat pump",
+      "status": "untouched",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": null,
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "4de79312-09c1-4786-af04-56ff91d32a12": {
+      "item_id": "4de79312-09c1-4786-af04-56ff91d32a12",
+      "label": "What are the dimensions of the narrowest and lowest passage on the way to the room where the new heat pump's indoor unit will stand?",
+      "type": "Freetext",
+      "block_id": "block_1",
+      "segment_id": "segment_1_1",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: What are the dimensions of the narrowest and lowest passage on the way to the room where the new heat pump's indoor unit will stand??",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "7715652d-e2de-475b-9653-781ce74620f3": {
+      "item_id": "7715652d-e2de-475b-9653-781ce74620f3",
+      "label": "Location of the new heat pump's indoor unit",
+      "type": "Image",
+      "block_id": "block_1",
+      "segment_id": "segment_1_1",
+      "value": [],
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Please upload one clear, well-lit photo for: Location of the new heat pump's indoor unit.",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "409f7ad8-414c-4014-9461-a28450eae8d7": {
+      "item_id": "409f7ad8-414c-4014-9461-a28450eae8d7",
+      "label": "Wall penetration, inside",
+      "type": "Image",
+      "block_id": "block_1",
+      "segment_id": "segment_1_1",
+      "value": [],
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Please upload one clear, well-lit photo for: Wall penetration, inside.",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "f2efc498-c270-4a19-8943-9f390c5c98c6": {
+      "item_id": "f2efc498-c270-4a19-8943-9f390c5c98c6",
+      "label": "Anything else noticeable",
+      "type": "Freetext",
+      "block_id": "block_1",
+      "segment_id": "segment_1_1",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Anything else noticeable?",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "44085697-ac56-4715-9bed-c58b9f3d4d1e": {
+      "item_id": "44085697-ac56-4715-9bed-c58b9f3d4d1e",
+      "label": "Signature",
+      "type": "Signature",
+      "block_id": "block_1",
+      "segment_id": "segment_1_1",
+      "value": null,
+      "status": "needs_human",
+      "confidence": null,
+      "evidence": [],
+      "note": "Human signature required. Never auto-filled by AI.",
+      "customer_question": "Please review the checklist summary and sign below.",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "11344ad3-ca3c-4a8e-b027-a62e2f5d6549": {
+      "item_id": "11344ad3-ca3c-4a8e-b027-a62e2f5d6549",
+      "label": "Signature",
+      "type": "Signature",
+      "block_id": "block_1",
+      "segment_id": "segment_1_1",
+      "value": null,
+      "status": "needs_human",
+      "confidence": null,
+      "evidence": [],
+      "note": "Human signature required. Never auto-filled by AI.",
+      "customer_question": "Please review the checklist summary and sign below.",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "aaa8f15f-fa0b-41ec-bb58-486e92a2e8d9": {
+      "item_id": "aaa8f15f-fa0b-41ec-bb58-486e92a2e8d9",
+      "label": "Heat pump location outdoors",
+      "type": "Image",
+      "block_id": "block_1",
+      "segment_id": "segment_1_2",
+      "value": [
+        "Gemini_Generated_Image_5cq8xi5cq8xi5cq8.jpeg"
+      ],
+      "status": "filled",
+      "confidence": 0.93,
+      "evidence": [
+        {
+          "type": "photo",
+          "file": "Gemini_Generated_Image_5cq8xi5cq8xi5cq8.jpeg",
+          "segment": null,
+          "quote": null,
+          "detail": "Matched to aaa8f15f-fa0b-41ec-bb58-486e92a2e8d9 with usable quality."
+        }
+      ],
+      "note": null,
+      "customer_question": null,
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "5dd345d5-89fc-4db5-a60c-31599a7fdf5c": {
+      "item_id": "5dd345d5-89fc-4db5-a60c-31599a7fdf5c",
+      "label": "Wall penetration, outside",
+      "type": "Image",
+      "block_id": "block_1",
+      "segment_id": "segment_1_2",
+      "value": [],
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Please upload one clear, well-lit photo for: Wall penetration, outside.",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "a2aa5384-bca5-49f5-8528-3055955fa440": {
+      "item_id": "a2aa5384-bca5-49f5-8528-3055955fa440",
+      "label": "How far is the heat pump's location from neighbouring buildings?",
+      "type": "Radio",
+      "block_id": "block_1",
+      "segment_id": "segment_1_2",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: How far is the heat pump's location from neighbouring buildings??",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "ba7ef50f-a44a-41ce-8ed4-09bac0bfbce0": {
+      "item_id": "ba7ef50f-a44a-41ce-8ed4-09bac0bfbce0",
+      "label": "More information about the outdoor area",
+      "type": "Freetext",
+      "block_id": "block_1",
+      "segment_id": "segment_1_2",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: More information about the outdoor area?",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "a49dbd1c-c3b1-4a27-a88f-fb47e616b0e3": {
+      "item_id": "a49dbd1c-c3b1-4a27-a88f-fb47e616b0e3",
+      "label": "Consultant's signature",
+      "type": "Signature",
+      "block_id": "block_1",
+      "segment_id": "segment_1_2",
+      "value": null,
+      "status": "needs_human",
+      "confidence": null,
+      "evidence": [],
+      "note": "Human signature required. Never auto-filled by AI.",
+      "customer_question": "Please review the checklist summary and sign below.",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "0cd22119-acce-4175-841a-9a01997a0500": {
+      "item_id": "0cd22119-acce-4175-841a-9a01997a0500",
+      "label": "General customer data",
+      "type": "Title",
+      "block_id": "block_2",
+      "segment_id": "segment_2_0",
+      "value": "General customer data",
+      "status": "untouched",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": null,
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "04111cdb-40ae-4417-a193-33ded8e28e7d": {
+      "item_id": "04111cdb-40ae-4417-a193-33ded8e28e7d",
+      "label": "Customer's date of birth",
+      "type": "Freetext",
+      "block_id": "block_2",
+      "segment_id": "segment_2_0",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Customer's date of birth?",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "5b22bc4f-0c46-4db2-acca-80a4c1ad48a5": {
+      "item_id": "5b22bc4f-0c46-4db2-acca-80a4c1ad48a5",
+      "label": "Option for reduced grid fees (§ 14a EnWG)",
+      "type": "Radio",
+      "block_id": "block_2",
+      "segment_id": "segment_2_0",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Option for reduced grid fees (§ 14a EnWG)?",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "f44ea8c2-194d-4f0a-acb8-e9c93513b6d4": {
+      "item_id": "f44ea8c2-194d-4f0a-acb8-e9c93513b6d4",
+      "label": "Connection to the control box",
+      "type": "Radio",
+      "block_id": "block_2",
+      "segment_id": "segment_2_0",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Connection to the control box?",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "0c08e347-ba0f-481b-875a-622e45450818": {
+      "item_id": "0c08e347-ba0f-481b-875a-622e45450818",
+      "label": "Existing PV system (incl. balcony solar)",
+      "type": "Radio",
+      "block_id": "block_2",
+      "segment_id": "segment_2_0",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Existing PV system (incl. balcony solar)?",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "f730f804-c238-4e42-aa2e-a58745297225": {
+      "item_id": "f730f804-c238-4e42-aa2e-a58745297225",
+      "label": "Details of the existing system (kWp, inverter type, year installed)",
+      "type": "Freetext",
+      "block_id": "block_2",
+      "segment_id": "segment_2_0",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Details of the existing system (kWp, inverter type, year installed)?",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "9b4a7f2b-882a-49b8-a213-734b40c58089": {
+      "item_id": "9b4a7f2b-882a-49b8-a213-734b40c58089",
+      "label": "Meter information",
+      "type": "Title",
+      "block_id": "block_2",
+      "segment_id": "segment_2_0",
+      "value": "Meter information",
+      "status": "untouched",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": null,
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "02312763-1094-45f4-89a8-7df62a843f2e": {
+      "item_id": "02312763-1094-45f4-89a8-7df62a843f2e",
+      "label": "Meter number",
+      "type": "Freetext",
+      "block_id": "block_2",
+      "segment_id": "segment_2_0",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Meter number?",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "28e68255-1c6f-4cec-93a1-f13444060f26": {
+      "item_id": "28e68255-1c6f-4cec-93a1-f13444060f26",
+      "label": "Meter location",
+      "type": "Freetext",
+      "block_id": "block_2",
+      "segment_id": "segment_2_0",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Meter location?",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "4e92c68d-178d-421d-bfe0-e730784e6feb": {
+      "item_id": "4e92c68d-178d-421d-bfe0-e730784e6feb",
+      "label": "If meters are merged: both meter numbers",
+      "type": "Freetext",
+      "block_id": "block_2",
+      "segment_id": "segment_2_0",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: If meters are merged: both meter numbers?",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "95a7efc3-2acd-4307-a42a-d973f618f6bc": {
+      "item_id": "95a7efc3-2acd-4307-a42a-d973f618f6bc",
+      "label": "Property type",
+      "type": "Radio",
+      "block_id": "block_2",
+      "segment_id": "segment_2_0",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Property type?",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "bbb6898c-dffd-44d9-8e06-a42e5643d9de": {
+      "item_id": "bbb6898c-dffd-44d9-8e06-a42e5643d9de",
+      "label": "Meters need merging?",
+      "type": "Radio",
+      "block_id": "block_2",
+      "segment_id": "segment_2_0",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Meters need merging??",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "c72e7218-9c14-4299-84a9-f85a80aee8dc": {
+      "item_id": "c72e7218-9c14-4299-84a9-f85a80aee8dc",
+      "label": "Meter change needed?",
+      "type": "Radio",
+      "block_id": "block_2",
+      "segment_id": "segment_2_0",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Meter change needed??",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "7d8b632d-b31f-43bc-a553-3d4cc6a8373a": {
+      "item_id": "7d8b632d-b31f-43bc-a553-3d4cc6a8373a",
+      "label": "Planning documentation",
+      "type": "Title",
+      "block_id": "block_2",
+      "segment_id": "segment_2_0",
+      "value": "Planning documentation",
+      "status": "untouched",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": null,
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "2ad2c496-2915-4a9b-99fe-a4a36e7eb981": {
+      "item_id": "2ad2c496-2915-4a9b-99fe-a4a36e7eb981",
+      "label": "Please take good photos and follow the instructions",
+      "type": "Description",
+      "block_id": "block_2",
+      "segment_id": "segment_2_0",
+      "value": "Please make sure every photo shows the relevant information. This avoids follow-up questions and keeps the process as lean as possible.",
+      "status": "untouched",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": null,
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "2541a74d-d6fb-4c29-b866-1a159bdac688": {
+      "item_id": "2541a74d-d6fb-4c29-b866-1a159bdac688",
+      "label": "Photo of meter 1.8.0 (readable meter number and reading)",
+      "type": "Image",
+      "block_id": "block_2",
+      "segment_id": "segment_2_0",
+      "value": [],
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Please upload one clear, well-lit photo for: Photo of meter 1.8.0 (readable meter number and reading).",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "05b94107-b12a-45c5-9682-a538d7f8a6e4": {
+      "item_id": "05b94107-b12a-45c5-9682-a538d7f8a6e4",
+      "label": "Photo of meter 2.8.0 (readable meter number and reading)",
+      "type": "Image",
+      "block_id": "block_2",
+      "segment_id": "segment_2_0",
+      "value": [],
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Please upload one clear, well-lit photo for: Photo of meter 2.8.0 (readable meter number and reading).",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "2dd18f63-5bfd-474b-81d0-f7a8f4ebc287": {
+      "item_id": "2dd18f63-5bfd-474b-81d0-f7a8f4ebc287",
+      "label": "Photo of the service connection box",
+      "type": "Image",
+      "block_id": "block_2",
+      "segment_id": "segment_2_0",
+      "value": [
+        "Gemini_Generated_Image_1l7ird1l7ird1l7i.jpeg"
+      ],
+      "status": "filled",
+      "confidence": 0.93,
+      "evidence": [
+        {
+          "type": "photo",
+          "file": "Gemini_Generated_Image_1l7ird1l7ird1l7i.jpeg",
+          "segment": null,
+          "quote": null,
+          "detail": "Matched to 2dd18f63-5bfd-474b-81d0-f7a8f4ebc287 with usable quality."
+        }
+      ],
+      "note": null,
+      "customer_question": null,
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "c53e0089-f574-4d16-87e6-12e4046ac946": {
+      "item_id": "c53e0089-f574-4d16-87e6-12e4046ac946",
+      "label": "Photo or file of the power of attorney",
+      "type": "Image",
+      "block_id": "block_2",
+      "segment_id": "segment_2_0",
+      "value": [],
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Please upload one clear, well-lit photo for: Photo or file of the power of attorney.",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "148134d0-069e-402e-8098-3799af32c279": {
+      "item_id": "148134d0-069e-402e-8098-3799af32c279",
+      "label": "Photo quality check",
+      "type": "Checkbox",
+      "block_id": "block_2",
+      "segment_id": "segment_2_0",
+      "value": [],
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Photo quality check?",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "ff94736e-8f53-46a4-b484-4981b0d814fc": {
+      "item_id": "ff94736e-8f53-46a4-b484-4981b0d814fc",
+      "label": "General customer data",
+      "type": "Title",
+      "block_id": "block_3",
+      "segment_id": "segment_3_0",
+      "value": "General customer data",
+      "status": "untouched",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": null,
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "6e3005da-1499-4a57-91de-79d6f15719b5": {
+      "item_id": "6e3005da-1499-4a57-91de-79d6f15719b5",
+      "label": "Customer's date of birth",
+      "type": "Freetext",
+      "block_id": "block_3",
+      "segment_id": "segment_3_0",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Customer's date of birth?",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "493519fa-c6eb-463f-bc3b-1585317f8716": {
+      "item_id": "493519fa-c6eb-463f-bc3b-1585317f8716",
+      "label": "Option for reduced grid fees (§ 14a EnWG)",
+      "type": "Radio",
+      "block_id": "block_3",
+      "segment_id": "segment_3_0",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Option for reduced grid fees (§ 14a EnWG)?",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "562091a5-de37-4c4a-93a9-500f85b53a52": {
+      "item_id": "562091a5-de37-4c4a-93a9-500f85b53a52",
+      "label": "Connection to the control box",
+      "type": "Radio",
+      "block_id": "block_3",
+      "segment_id": "segment_3_0",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Connection to the control box?",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "a4976c54-3acf-4545-bdd5-340a898ace12": {
+      "item_id": "a4976c54-3acf-4545-bdd5-340a898ace12",
+      "label": "Meter information",
+      "type": "Title",
+      "block_id": "block_3",
+      "segment_id": "segment_3_0",
+      "value": "Meter information",
+      "status": "untouched",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": null,
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "8d990f28-3dc4-43fc-9476-e34b06c5bb4f": {
+      "item_id": "8d990f28-3dc4-43fc-9476-e34b06c5bb4f",
+      "label": "Meter number",
+      "type": "Freetext",
+      "block_id": "block_3",
+      "segment_id": "segment_3_0",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Meter number?",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "56a5c6e3-8b48-4181-9015-1ba7b54b6282": {
+      "item_id": "56a5c6e3-8b48-4181-9015-1ba7b54b6282",
+      "label": "Meter location",
+      "type": "Freetext",
+      "block_id": "block_3",
+      "segment_id": "segment_3_0",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Meter location?",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "3f99f655-a4fe-4fc8-87d0-411c9d5083c7": {
+      "item_id": "3f99f655-a4fe-4fc8-87d0-411c9d5083c7",
+      "label": "Apply for a meter?",
+      "type": "Radio",
+      "block_id": "block_3",
+      "segment_id": "segment_3_0",
+      "value": null,
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Apply for a meter??",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "03bf624b-ef18-4439-8973-f7f7cfefa634": {
+      "item_id": "03bf624b-ef18-4439-8973-f7f7cfefa634",
+      "label": "Planning documentation",
+      "type": "Title",
+      "block_id": "block_3",
+      "segment_id": "segment_3_0",
+      "value": "Planning documentation",
+      "status": "untouched",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": null,
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "1e1366bf-11d6-4a42-8936-7b01a40ae257": {
+      "item_id": "1e1366bf-11d6-4a42-8936-7b01a40ae257",
+      "label": "Please take good photos and follow the instructions",
+      "type": "Description",
+      "block_id": "block_3",
+      "segment_id": "segment_3_0",
+      "value": "Please make sure every photo shows the relevant information. This avoids follow-up questions and keeps the process as lean as possible.",
+      "status": "untouched",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": null,
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "8725cdfd-dd2a-4a6f-8de6-a927291132ab": {
+      "item_id": "8725cdfd-dd2a-4a6f-8de6-a927291132ab",
+      "label": "Photo of meter 1.8.0 (readable meter number and reading)",
+      "type": "Image",
+      "block_id": "block_3",
+      "segment_id": "segment_3_0",
+      "value": [],
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Please upload one clear, well-lit photo for: Photo of meter 1.8.0 (readable meter number and reading).",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "ddae4772-80e2-452f-b0a7-d32d8fc084e9": {
+      "item_id": "ddae4772-80e2-452f-b0a7-d32d8fc084e9",
+      "label": "Photo or file of the power of attorney",
+      "type": "Image",
+      "block_id": "block_3",
+      "segment_id": "segment_3_0",
+      "value": [],
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Please upload one clear, well-lit photo for: Photo or file of the power of attorney.",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    },
+    "025b3032-678d-4113-828c-ac733e37f1cf": {
+      "item_id": "025b3032-678d-4113-828c-ac733e37f1cf",
+      "label": "Photo quality check",
+      "type": "Checkbox",
+      "block_id": "block_3",
+      "segment_id": "segment_3_0",
+      "value": [],
+      "status": "missing",
+      "confidence": null,
+      "evidence": [],
+      "note": null,
+      "customer_question": "Could you please confirm or provide: Photo quality check?",
+      "human_locked": false,
+      "conflict_homeowner_claim": null,
+      "conflict_photo_fact": null
+    }
+  },
+  "flags": [
+    {
+      "level": "high",
+      "code": "METER_CABINET_REPLACEMENT",
+      "rule": "VDE-AR-N-4100",
+      "risk_eur": 2500,
+      "text": "Old screw-fuse meter cabinet (Diazed/wooden backing or missing SLS/APZ) requires replacement under VDE-AR-N-4100.",
+      "citations": [
+        {
+          "rule_code": "VDE-AR-N-4100",
+          "title": "VDE-AR-N 4100 Technical Connection Rules (Low Voltage)",
+          "summary": "Requires SLS main breaker, surge protection (SPD), APZ communication field and equipotential bonding when adding continuous-load PV, battery, heat pump or wallbox systems.",
+          "url": "https://www.vde.com/de/fnn/arbeitsgebiete/tar/tar-niederspannung-vde-ar-n-4100",
+          "source_mode": "offline_reference"
+        }
+      ]
+    },
+    {
+      "level": "high",
+      "code": "ASBESTOS_SUSPICION",
+      "rule": "TRGS-519",
+      "risk_eur": 3500,
+      "text": "Corrugated fibre cement / Eternit roof panels trigger pre-1993 TRGS-519 asbestos suspicion.",
+      "citations": [
+        {
+          "rule_code": "TRGS-519",
+          "title": "TRGS 519 Asbestos Demolition, Renovation and Maintenance Rules",
+          "summary": "Prohibits drilling or mounting solar racks onto asbestos-containing corrugated fibre cement (pre-1993 Eternit) without certified specialist remediation.",
+          "url": "https://www.baua.de/DE/Angebote/Regelwerk/TRGS/TRGS-519.html",
+          "source_mode": "offline_reference"
+        }
+      ]
+    },
+    {
+      "level": "medium",
+      "code": "SOURCE_CONFLICT",
+      "rule": "SOURCE_CONFLICT",
+      "risk_eur": 0,
+      "text": "Photo evidence disagrees with homeowner statement: hot_water_supply: Homeowner claimed Instantaneous water heater (segment 117): \"For everything down here and the first floor. Up in the attic there's a little shower room, that has its own electric thing on the wall. Instantaneous heater.\" vs Photo Gemini_Generated_Image_2lwd9u2lwd9u2lwd.jpeg shows: Gas boiler with standing hot water tank. | roof_tile_type: Homeowner described Beaver tail (segment 212): \"And the tiles, are those a problem? They're beaver tails, I think.\" vs Photo Gemini_Generated_Image_89lk0k89lk0k89lk.jpeg shows corrugated fibre cement roof panels. | d9a11fbf-48f0-41ce-a06a-4ff3ad12a64b: Homeowner described Beaver tail (segment 212): \"And the tiles, are those a problem? They're beaver tails, I think.\" vs Photo Gemini_Generated_Image_89lk0k89lk0k89lk.jpeg shows corrugated fibre cement roof panels. | b4da743f-5a00-4b3f-b8d5-2a2760ad8a3a: Homeowner claimed Instantaneous water heater (segment 117): \"For everything down here and the first floor. Up in the attic there's a little shower room, that has its own electric thing on the wall. Instantaneous heater.\" vs Photo Gemini_Generated_Image_2lwd9u2lwd9u2lwd.jpeg shows: Gas boiler with standing hot water tank.",
+      "citations": []
+    }
+  ],
+  "photo_analyses": [
+    {
+      "filename": "Gemini_Generated_Image_1l7ird1l7ird1l7i.jpeg",
+      "quality": {
+        "usable": true,
+        "issues": []
+      },
+      "matched_image_slots": [
+        "2dd18f63-5bfd-474b-81d0-f7a8f4ebc287"
+      ],
+      "visible_facts": [
+        {
+          "fact_key": "house_connection_box",
+          "observed_value": "Open house connection box (HAK) with main fuses visible",
+          "confidence": 0.92
+        }
+      ],
+      "hazard_clues": []
+    },
+    {
+      "filename": "Gemini_Generated_Image_1q04fs1q04fs1q04.jpeg",
+      "quality": {
+        "usable": true,
+        "issues": []
+      },
+      "matched_image_slots": [
+        "842e9534-7f80-452a-b4af-4f8159b44e9a"
+      ],
+      "visible_facts": [
+        {
+          "fact_key": "roof_tile_type",
+          "observed_value": "Frankfurt pan tile",
+          "confidence": 0.94
+        }
+      ],
+      "hazard_clues": []
+    },
+    {
+      "filename": "Gemini_Generated_Image_299wuk299wuk299w.jpeg",
+      "quality": {
+        "usable": false,
+        "issues": [
+          "closed_cover"
+        ]
+      },
+      "matched_image_slots": [
+        "2dd18f63-5bfd-474b-81d0-f7a8f4ebc287"
+      ],
+      "visible_facts": [],
+      "hazard_clues": []
+    },
+    {
+      "filename": "Gemini_Generated_Image_2lwd9u2lwd9u2lwd.jpeg",
+      "quality": {
+        "usable": true,
+        "issues": []
+      },
+      "matched_image_slots": [
+        "a154952f-5a94-4b6b-b528-904b8e5683f7"
+      ],
+      "visible_facts": [
+        {
+          "fact_key": "hot_water_setup",
+          "observed_value": "Gas boiler with standing hot water tank",
+          "confidence": 0.95
+        }
+      ],
+      "hazard_clues": []
+    },
+    {
+      "filename": "Gemini_Generated_Image_5cq8xi5cq8xi5cq8.jpeg",
+      "quality": {
+        "usable": true,
+        "issues": []
+      },
+      "matched_image_slots": [
+        "aaa8f15f-fa0b-41ec-bb58-486e92a2e8d9"
+      ],
+      "visible_facts": [
+        {
+          "fact_key": "heat_pump_clearance",
+          "observed_value": "Outdoor wall position for heat pump unit",
+          "confidence": 0.9
+        }
+      ],
+      "hazard_clues": []
+    },
+    {
+      "filename": "Gemini_Generated_Image_7fn4l17fn4l17fn4.jpeg",
+      "quality": {
+        "usable": true,
+        "issues": []
+      },
+      "matched_image_slots": [],
+      "visible_facts": [],
+      "hazard_clues": []
+    },
+    {
+      "filename": "Gemini_Generated_Image_89lk0k89lk0k89lk.jpeg",
+      "quality": {
+        "usable": true,
+        "issues": []
+      },
+      "matched_image_slots": [
+        "842e9534-7f80-452a-b4af-4f8159b44e9a"
+      ],
+      "visible_facts": [
+        {
+          "fact_key": "roof_tile_type",
+          "observed_value": "Corrugated fibre cement",
+          "confidence": 0.95
+        },
+        {
+          "fact_key": "asbestos_risk",
+          "observed_value": "Corrugated fibre cement (Eternit) roof panels suspected pre-1993",
+          "confidence": 0.93
+        }
+      ],
+      "hazard_clues": [
+        "Corrugated fibre cement (Eternit) roof panels carry TRGS-519 asbestos risk."
+      ]
+    },
+    {
+      "filename": "Gemini_Generated_Image_dick59dick59dick.jpeg",
+      "quality": {
+        "usable": true,
+        "issues": []
+      },
+      "matched_image_slots": [
+        "9b1143a1-f60c-4c6a-8344-c20a9f6817ee"
+      ],
+      "visible_facts": [
+        {
+          "fact_key": "fuse_type",
+          "observed_value": "Modern circuit breakers with SLS switch and APZ space",
+          "confidence": 0.94
+        },
+        {
+          "fact_key": "meter_cabinet_age",
+          "observed_value": "Modern compliant meter cabinet",
+          "confidence": 0.94
+        }
+      ],
+      "hazard_clues": []
+    },
+    {
+      "filename": "Gemini_Generated_Image_g9h527g9h527g9h5.jpeg",
+      "quality": {
+        "usable": false,
+        "issues": [
+          "closed_cover"
+        ]
+      },
+      "matched_image_slots": [
+        "9b1143a1-f60c-4c6a-8344-c20a9f6817ee"
+      ],
+      "visible_facts": [],
+      "hazard_clues": []
+    },
+    {
+      "filename": "Gemini_Generated_Image_hsizg1hsizg1hsiz.jpeg",
+      "quality": {
+        "usable": true,
+        "issues": []
+      },
+      "matched_image_slots": [
+        "9b1143a1-f60c-4c6a-8344-c20a9f6817ee"
+      ],
+      "visible_facts": [
+        {
+          "fact_key": "fuse_type",
+          "observed_value": "Old Diazed screw fuses on wooden backing without SLS or APZ",
+          "confidence": 0.95
+        },
+        {
+          "fact_key": "meter_cabinet_age",
+          "observed_value": "Old non-compliant meter cabinet requiring replacement",
+          "confidence": 0.94
+        }
+      ],
+      "hazard_clues": [
+        "Old Diazed screw fuses / wooden backing board violate VDE-AR-N-4100."
+      ]
+    },
+    {
+      "filename": "Gemini_Generated_Image_lqvh9llqvh9llqvh.jpeg",
+      "quality": {
+        "usable": true,
+        "issues": []
+      },
+      "matched_image_slots": [],
+      "visible_facts": [
+        {
+          "fact_key": "wall_access",
+          "observed_value": "Stable garage wall suitable for EV wallbox",
+          "confidence": 0.92
+        }
+      ],
+      "hazard_clues": []
+    },
+    {
+      "filename": "Gemini_Generated_Image_ts3bdcts3bdcts3b.jpeg",
+      "quality": {
+        "usable": true,
+        "issues": []
+      },
+      "matched_image_slots": [],
+      "visible_facts": [
+        {
+          "fact_key": "equipotential_bonding",
+          "observed_value": "Main equipotential bonding bar (PAS) visible",
+          "confidence": 0.92
+        }
+      ],
+      "hazard_clues": []
+    },
+    {
+      "filename": "Gemini_Generated_Image_vytndzvytndzvytn.jpeg",
+      "quality": {
+        "usable": false,
+        "issues": [
+          "blurry_text"
+        ]
+      },
+      "matched_image_slots": [
+        "a154952f-5a94-4b6b-b528-904b8e5683f7"
+      ],
+      "visible_facts": [],
+      "hazard_clues": []
+    }
+  ],
+  "transcript_claims": [
+    {
+      "topic": "timeline",
+      "claim_value": "Later",
+      "speaker": "homeowner",
+      "segment": 28,
+      "quote": "Hm. But the feed-in tariff, that's going away next year anyway, isn't it?",
+      "certainty": "definite"
+    },
+    {
+      "topic": "hot_water_supply",
+      "claim_value": "Instantaneous water heater",
+      "speaker": "homeowner",
+      "segment": 117,
+      "quote": "For everything down here and the first floor. Up in the attic there's a little shower room, that has its own electric thing on the wall. Instantaneous heater.",
+      "certainty": "definite"
+    },
+    {
+      "topic": "roof_tile_type",
+      "claim_value": "Beaver tail",
+      "speaker": "homeowner",
+      "segment": 212,
+      "quote": "And the tiles, are those a problem? They're beaver tails, I think.",
+      "certainty": "homeowner_guess"
+    },
+    {
+      "topic": "roof_tile_type",
+      "claim_value": "Frankfurt pan tile",
+      "speaker": "consultant",
+      "segment": 213,
+      "quote": "No, those aren't beaver tails. Beaver tails are the flat ones with the round end. These are concrete, Frankfurt pan tiles. Very common, easy to work with.",
+      "certainty": "definite"
+    },
+    {
+      "topic": "timeline",
+      "claim_value": "Later",
+      "speaker": "consultant",
+      "segment": 217,
+      "quote": "Let me get a close-up of one later.",
+      "certainty": "definite"
+    },
+    {
+      "topic": "timeline",
+      "claim_value": "Later",
+      "speaker": "homeowner",
+      "segment": 295,
+      "quote": "That's too soon. Realistically, beginning of next year. So four, five, six months from now. Not before.",
+      "certainty": "definite"
+    },
+    {
+      "topic": "timeline",
+      "claim_value": "Later",
+      "speaker": "consultant",
+      "segment": 313,
+      "quote": "Last thing, for the grid operator registration later I need a date of birth. Yours?",
+      "certainty": "definite"
+    }
+  ],
+  "updated_at": "2026-11-29T09:11:00.083704+00:00"
+}

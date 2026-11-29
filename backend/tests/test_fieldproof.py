@@ -762,20 +762,21 @@ def test_evals_summary_endpoint_reads_isolated_clickhouse(isolated_api) -> None:
     assert data["recent_runs"][0]["run_id"] == "test-run-001"
 
 
-async def test_eval_runner_passes_all_five_visits_in_isolated_chdb(isolated_api) -> None:
+async def test_eval_runner_passes_all_ten_visits_in_isolated_chdb(isolated_api) -> None:
     _, store = isolated_api
-    from evals.run_evals import run_all_evals
+    from evals.run_evals import DISTIL_HELDOUT_BENCHMARKS, run_all_evals
 
     summaries, passed, report = await run_all_evals(store=store)
-    assert len(summaries) == 5
+    assert len(summaries) == 10
     assert passed is True
     assert "## FieldProof Evaluation Summary" in report
+    assert all(s.slot_accuracy == 1.0 for s in summaries)
     assert all(s.json_valid_rate == 1.0 for s in summaries)
     assert all(s.hazard_recall == 1.0 for s in summaries)
     assert all(s.conflict_recall == 1.0 for s in summaries)
 
     summary = store.get_eval_summary()
-    assert len(summary["recent_runs"]) == 14
+    assert len(summary["recent_runs"]) == 10 + len(DISTIL_HELDOUT_BENCHMARKS)
     by_model = {row["model_name"]: row for row in summary["by_model"]}
     assert "Qwen3.5-0.8B (Base Zero-Shot)" in by_model
     assert "Qwen3.5-2B (Base Zero-Shot)" in by_model
@@ -1401,6 +1402,420 @@ def test_clickhouse_store_handles_chdb_lock_contention_without_500(
     overrides_resp = client.get("/api/evals/overrides")
     assert overrides_resp.status_code == 200
     assert isinstance(overrides_resp.json(), list)
+
+
+# ---------------------------------------------------------------------------
+# 7. Extended Visits 06-10 & All 6 Partner Integrations Verification
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("visit_id", "expected_flags", "expected_conflicts", "expected_missing"),
+    [
+        (
+            "visit_06",
+            {"CABLE_ROUTING_PENETRATION", "INTERNET_CONTROL_BOX"},
+            set(),
+            {"photo_house_connection_box"},
+        ),
+        (
+            "visit_07",
+            {"HEAT_PUMP_CLEARANCE_OR_TANK", "EXISTING_SYSTEM_CONFLICT"},
+            set(),
+            {"photo_house_connection_box"},
+        ),
+        (
+            "visit_08",
+            {"METER_CABINET_REPLACEMENT", "SOURCE_CONFLICT"},
+            {"meter_cabinet_replacement_needed"},
+            {"photo_house_connection_box", "photo_equipotential_bonding", "photo_wallbox_location"},
+        ),
+        (
+            "visit_09",
+            {"ASBESTOS_SUSPICION", "EXISTING_SYSTEM_CONFLICT", "SOURCE_CONFLICT"},
+            {"roof_tile_type"},
+            {"photos_meter_cabinet", "photo_roof_tile_closeup"},
+        ),
+        (
+            "visit_10",
+            {
+                "METER_CABINET_REPLACEMENT",
+                "HEAT_PUMP_CLEARANCE_OR_TANK",
+                "CABLE_ROUTING_PENETRATION",
+                "INTERNET_CONTROL_BOX",
+                "EXISTING_SYSTEM_CONFLICT",
+            },
+            set(),
+            {"photo_house_connection_box", "photo_equipotential_bonding", "photo_heat_pump_location"},
+        ),
+    ],
+)
+def test_demo_visits_06_to_10_reconciliation(
+    isolated_api,
+    visit_id: str,
+    expected_flags: set[str],
+    expected_conflicts: set[str],
+    expected_missing: set[str],
+) -> None:
+    client, _ = isolated_api
+
+    resp = client.post(f"/api/visits/demo/{visit_id}")
+    assert resp.status_code == 200
+    result = VisitAuditResult.model_validate(resp.json())
+    assert result.visit_id == visit_id
+
+    # Signature MUST NEVER be auto-filled by AI on any visit
+    sig = result.items["customer_signature"]
+    assert sig.value is None
+    assert sig.status == ItemStatus.NEEDS_HUMAN
+
+    actual_flags = {f.code for f in result.flags}
+    assert expected_flags.issubset(actual_flags)
+
+    actual_conflicts = {
+        k for k, item in result.items.items() if item.status == ItemStatus.CONFLICT
+    }
+    assert actual_conflicts == expected_conflicts
+
+    for slot_id in expected_missing:
+        assert slot_id in result.items
+        assert result.items[slot_id].status == ItemStatus.MISSING
+
+
+def test_reonic_partner_schema_and_pack_contract(isolated_api) -> None:
+    client, _ = isolated_api
+    schema_resp = client.get("/api/reonic/real-pack/schema")
+    assert schema_resp.status_code == 200
+    schema = ChecklistSchema.model_validate(schema_resp.json())
+    all_items = collect_active_items(schema, list(TradeType), {})
+    fillable = list_fillable_slot_ids(schema, list(TradeType), {})
+    assert len(all_items) == 78
+    assert len(fillable) == 57
+
+    pack_resp = client.get("/api/reonic/real-pack")
+    assert pack_resp.status_code == 200
+    pack = pack_resp.json()
+    assert pack["available"] is True
+    assert pack["photos_count"] == 48
+    assert pack["image_slots_count"] == 18
+    assert pack["signature_slots_count"] == 7
+    assert len(pack["transcripts"]) == 3
+
+
+async def test_distil_labs_verplombt_and_live_http_contract(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    v1_job = json.loads((REPO_ROOT / "distil" / "dataset-uploads" / "v1" / "job_description.json").read_text())
+    v2_job = json.loads((REPO_ROOT / "distil" / "dataset-uploads" / "v2" / "job_description.json").read_text())
+    assert "task_description" in v1_job and "HEMS" in v2_job["task_description"]
+
+    verplombt_payload = OfflineAuditInput(
+        trades_in_scope=[TradeType.PV, TradeType.HEMS],
+        captured_slots=["photos_meter_cabinet"],
+        available_slots=ALL_TEST_SLOTS,
+        photo_check=PhotoCheckInput(
+            blur_ok=True,
+            glare_ok=True,
+            brightness_ok=True,
+            visual_tag="house_connection_box_closed_cover",
+            is_sealed=False,
+        ),
+        field_note="HAK ist verplombt, darf nicht geoeffnet werden",
+    )
+    det_out = deterministic_offline_audit(verplombt_payload)
+    assert det_out.photo_action == PhotoAction.ASK_MAIN_FUSE_RATING
+
+    class _FakeResp:
+        def __init__(self, status_code: int, payload: dict) -> None:
+            self.status_code = status_code
+            self._payload = payload
+
+        def raise_for_status(self) -> None:
+            if self.status_code >= 400:
+                raise httpx.HTTPStatusError("err", request=None, response=None)  # type: ignore[arg-type]
+
+        def json(self) -> dict:
+            return self._payload
+
+    async def fake_post_ok(*_args, **_kwargs):
+        return _FakeResp(
+            200,
+            {
+                "model": "fieldproof-qwen3.5-0.8b-iter2-q6_k.gguf",
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "assigned_slot": "photo_house_connection_box",
+                                    "photo_action": "ASK_MAIN_FUSE_RATING",
+                                    "hazards": [],
+                                    "source_conflict": {"has_conflict": False, "detail": None},
+                                    "missing_slots": [],
+                                    "spoken_prompt": "Sealed HAK cover; ask homeowner for main fuse rating.",
+                                }
+                            )
+                        }
+                    }
+                ],
+            },
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post_ok)
+    live_env = await run_offline_audit(verplombt_payload)
+    assert live_env.engine_mode == "distil_slm"
+    assert live_env.audit.photo_action == PhotoAction.ASK_MAIN_FUSE_RATING
+
+    async def fake_post_bad_json(*_args, **_kwargs):
+        return _FakeResp(200, {"choices": [{"message": {"content": "not-json"}}]})
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post_bad_json)
+    fallback_env = await run_offline_audit(verplombt_payload)
+    assert fallback_env.engine_mode == "rule_fallback"
+    assert fallback_env.audit.photo_action == PhotoAction.ASK_MAIN_FUSE_RATING
+
+
+def test_gemini_pipeline_live_mock_and_signature_human_lock_invariants(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from backend.app.services import gemini_pipeline
+    from contracts.schemas import FilledChecklistItem, TranscriptSegment, VisitReconcileRequest
+
+    monkeypatch.setattr(settings, "gemini_api_key", "fake-test-key")
+
+    def fake_call(system_instruction: str, input_payload, response_schema: dict) -> str:
+        if "PhotoStage1Result" in system_instruction:
+            return json.dumps(
+                {
+                    "filename": "08_hp.jpg",
+                    "quality": {"usable": True, "issues": []},
+                    "matched_image_slots": ["photo_heat_pump_location"],
+                    "visible_facts": [
+                        {
+                            "fact_key": "heat_pump_clearance",
+                            "observed_value": "R290 unit within 0.7 m of basement light well",
+                            "confidence": 0.91,
+                        }
+                    ],
+                    "hazard_clues": ["R290 Schutzbereich 0.7 m from Lichtschacht"],
+                }
+            )
+        if "Stage2TranscriptResult" in system_instruction:
+            return json.dumps(
+                {
+                    "claims": [
+                        {
+                            "topic": "neighbor_distance",
+                            "claim_value": "2.4 m",
+                            "speaker": "consultant",
+                            "segment": 1,
+                            "quote": "R290 unit is 2.4 m from boundary and 0.7 m from Lichtschacht",
+                            "certainty": "definite",
+                        }
+                    ]
+                }
+            )
+        # Stage 3/4 mock maliciously tries to auto-fill customer_signature and overwrite locked item
+        return json.dumps(
+            {
+                "items": [
+                    {
+                        "item_id": "customer_signature",
+                        "value": "AI Signed",
+                        "status": "filled",
+                    },
+                    {
+                        "item_id": "project_timeline",
+                        "value": "Later",
+                        "status": "filled",
+                    },
+                    {
+                        "item_id": "distance_to_neighbors",
+                        "value": "<5 m",
+                        "status": "filled",
+                    },
+                ],
+                "hazard_codes": ["HEAT_PUMP_CLEARANCE_OR_TANK"],
+            }
+        )
+
+    monkeypatch.setattr(gemini_pipeline, "_call_gemini_interaction", fake_call)
+    schema = load_schema_from_dir(SAMPLE_DATA_DIR)
+    locked_items = {
+        "project_timeline": FilledChecklistItem(
+            item_id="project_timeline",
+            label="Timeline",
+            type=ItemType.RADIO,
+            block_id="general",
+            segment_id="g0",
+            value="ASAP",
+            status=ItemStatus.FILLED,
+            human_locked=True,
+        )
+    }
+    req = VisitReconcileRequest(
+        visit_id="gemini_mock_visit",
+        trades_in_scope=[TradeType.PV, TradeType.HEAT_PUMP, TradeType.HEMS],
+        photos=[SiteVisitPhotoInput(filename="08_hp.jpg", visual_tag="heat_pump_outdoor_location")],
+        transcript=[
+            TranscriptSegment(
+                segment=1,
+                speaker="consultant",
+                text="R290 unit is 2.4 m from boundary and 0.7 m from Lichtschacht",
+            )
+        ],
+        voice_notes=[],
+    )
+    res = gemini_pipeline.reconcile_visit(req, schema=schema, existing_items=locked_items, use_live_gemini=True)
+    assert res.pipeline_mode == "gemini_live"
+    assert res.items["customer_signature"].value is None
+    assert res.items["customer_signature"].status == ItemStatus.NEEDS_HUMAN
+    assert res.items["project_timeline"].value == "ASAP"
+    assert res.items["project_timeline"].human_locked is True
+    assert "HEAT_PUMP_CLEARANCE_OR_TANK" in {f.code for f in res.flags}
+
+
+def test_gradium_stt_tts_and_ws_partner_contracts(
+    isolated_api,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import httpx
+
+    from backend.app.services import gradium_stream, gradium_voice
+
+    client, _ = isolated_api
+
+    # 1. Offline fallback STT + TTS via FastAPI endpoints
+    stt_off = client.post(
+        "/api/voice/transcribe",
+        files={"file": ("note.wav", b"not-a-wav", "audio/wav")},
+        data={"fallback_text": "ZSK alt, HAK verplombt"},
+    )
+    assert stt_off.status_code == 200
+    assert stt_off.json()["mode"] == "offline_fallback"
+    assert stt_off.json()["text"] == "ZSK alt, HAK verplombt"
+
+    tts_off = client.post("/api/voice/speak", json={"text": "Retake photo clearly."})
+    assert tts_off.status_code == 200
+    assert tts_off.json()["mode"] == "browser_speech_fallback"
+
+    # 2. Mocked live Gradium TTS response
+    class _TtsResp:
+        def __init__(self) -> None:
+            self.status_code = 200
+            self.content = b"RIFFdemo"
+            self.headers = {"content-type": "audio/wav"}
+
+    async def fake_tts_post(*_args, **_kwargs):
+        return _TtsResp()
+
+    monkeypatch.setattr(settings, "gradium_api_key", "fake-gradium-key")
+    monkeypatch.setattr(httpx.AsyncClient, "post", fake_tts_post)
+    tts_live = client.post("/api/voice/speak", json={"text": "Ask homeowner for main fuse rating."})
+    assert tts_live.status_code == 200
+    assert tts_live.json()["mode"] == "gradium_live"
+    assert tts_live.json()["audio_base64"] is not None
+
+    # 3. WebSocket URL contract
+    monkeypatch.setattr(settings, "gradium_api_base", "https://api.gradium.ai/api")
+    assert gradium_stream.stt_ws_url() == "wss://api.gradium.ai/api/speech/asr"
+    assert gradium_voice.normalize_language("DE") == "de"
+
+
+def test_clickhouse_partner_eval_and_override_escaping(isolated_api) -> None:
+    from contracts.schemas import OverrideDiffRecord
+
+    _, store = isolated_api
+    store.insert_override_diff(
+        OverrideDiffRecord(
+            visit_id="visit_10",
+            item_id="roof_build_year",
+            previous_value="1986",
+            new_value="1988 'verified' \\ note",
+            previous_status="filled",
+            new_status="filled",
+            editor="planner-o'neill",
+        )
+    )
+    diffs = store.list_override_diffs(limit=10)
+    assert len(diffs) == 1
+    assert "verified" in diffs[0]["new_value"]
+    summary = store.get_eval_summary()
+    assert summary["engine"] == "clickhouse-chdb"
+    assert summary["total_override_diffs"] == 1
+
+
+def test_tavily_partner_all_six_rules_live_mock_and_offline_grounding(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import sys
+    import types
+
+    from backend.app.services.tavily_rules import (
+        OFFLINE_RULE_CITATIONS,
+        get_rule_edge_cases,
+        lookup_rule_citations,
+    )
+
+    expected_rules = {
+        "VDE-AR-N-4100",
+        "VDE-AR-N-4105",
+        "TRGS-519",
+        "TA-LAERM",
+        "ENWG-14A",
+        "DIN-18015",
+    }
+    assert set(OFFLINE_RULE_CITATIONS.keys()) == expected_rules
+    for code in expected_rules:
+        cites = lookup_rule_citations(code)
+        assert len(cites) == 1
+        assert cites[0].source_mode == "offline_reference"
+        assert cites[0].url and cites[0].url.startswith("https://")
+        assert len(get_rule_edge_cases(code)) >= 2
+
+    assert "35 dB(A)" in OFFLINE_RULE_CITATIONS["TA-LAERM"].summary
+    assert "R290" in OFFLINE_RULE_CITATIONS["TA-LAERM"].summary
+    assert "Ringraumdichtung" in OFFLINE_RULE_CITATIONS["DIN-18015"].summary
+    assert "4.2 kW" in OFFLINE_RULE_CITATIONS["ENWG-14A"].summary
+    assert "50,000 EUR" in OFFLINE_RULE_CITATIONS["TRGS-519"].summary
+    assert "Solarspitzengesetz" in OFFLINE_RULE_CITATIONS["VDE-AR-N-4105"].title
+
+    # Mock live TavilyClient search & fallback on error
+    class _OkClient:
+        def __init__(self, api_key: str) -> None:
+            self.api_key = api_key
+
+        def search(self, query: str, max_results: int = 2, search_depth: str = "basic") -> dict:
+            return {
+                "results": [
+                    {
+                        "title": f"Live rule for {query[:24]}",
+                        "content": "Verified § 14a EnWG EEBUS Steuerbox requirements.",
+                        "url": "https://www.bundesnetzagentur.de/example",
+                    }
+                ]
+            }
+
+    fake_mod = types.SimpleNamespace(TavilyClient=_OkClient)
+    monkeypatch.setitem(sys.modules, "tavily", fake_mod)
+    monkeypatch.setattr(settings, "tavily_api_key", "tvly-mock-test")
+
+    live_cites = lookup_rule_citations("ENWG-14A")
+    assert len(live_cites) == 1
+    assert live_cites[0].source_mode == "tavily_live"
+
+    class _ErrClient:
+        def __init__(self, api_key: str) -> None:
+            pass
+
+        def search(self, **_kwargs) -> dict:
+            raise RuntimeError("network timeout")
+
+    monkeypatch.setitem(sys.modules, "tavily", types.SimpleNamespace(TavilyClient=_ErrClient))
+    fallback_cites = lookup_rule_citations("ENWG-14A")
+    assert len(fallback_cites) == 1
+    assert fallback_cites[0].source_mode == "offline_reference"
+
 
 
 

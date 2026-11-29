@@ -1,0 +1,58 @@
+{
+  "meta": {
+    "run_at_utc": "2026-11-29T09:13:02+00:00",
+    "git_sha": "b7fdcfa",
+    "machine": "Darwin arm64"
+  },
+  "results": [
+    {
+      "mode": "live",
+      "evidence": "engine=distil_slm model=fieldproof-qwen3.5-0.8b-iter2-q6_k hazards=['METER_CABINET_REPLACEMENT'] missing=['house_connection_box', 'roof_overview']",
+      "latency_ms": 1563.0,
+      "partner": "Distil Labs",
+      "what": "Fine-tuned Qwen3.5 SLM served offline by llama-server"
+    },
+    {
+      "mode": "partial",
+      "evidence": "model=gemini-4-neon stage_fallbacks=1 pipeline=gemini_live readiness=9% filled=6/64 conflicts=0 photos_analyzed=3 claims=15",
+      "latency_ms": 109747.4,
+      "partner": "Google DeepMind Gemini",
+      "what": "4-stage reconciliation on real Reonic visit 1"
+    },
+    {
+      "mode": "fallback",
+      "evidence": "1 citations; first: VDE-AR-N 4100 Technical Connection Rules (Low Voltage) (https://www.vde.com/de/fnn/arbeitsgebiete/tar/tar-niederspannung-vde-ar-n-4100)",
+      "latency_ms": 0.0,
+      "partner": "Tavily",
+      "what": "Live German rule citation lookup (VDE-AR-N 4100)"
+    },
+    {
+      "mode": "live",
+      "evidence": "provider=gradium-tts mime=audio/wav audio_bytes=337965",
+      "latency_ms": 2451.9,
+      "partner": "Gradium TTS",
+      "what": "Spoken next-step prompt"
+    },
+    {
+      "mode": "live",
+      "evidence": "mode=gradium_live text='The meter cabinet has old screw fuses.'",
+      "latency_ms": 5591.3,
+      "partner": "Gradium STT",
+      "what": "Voice note transcription (TTS audio round trip)"
+    },
+    {
+      "mode": "live",
+      "evidence": "engine=chdb (embedded ClickHouse) model_rows=11 keys=['by_model', 'engine', 'recent_runs', 'total_override_diffs']",
+      "latency_ms": 51.7,
+      "partner": "ClickHouse",
+      "what": "Eval Lab summary from embedded chdb"
+    },
+    {
+      "mode": "live",
+      "evidence": "vision_backend=clip",
+      "latency_ms": 0.0,
+      "partner": "Offline CLIP vision",
+      "what": "Pixel-level photo slot tagging"
+    }
+  ]
+}

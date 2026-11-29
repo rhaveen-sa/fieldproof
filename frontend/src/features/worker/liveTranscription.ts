@@ -1,4 +1,4 @@
-import { API_BASE } from "@/lib/api";
+import { getApiBase } from "@/lib/api";
 import type { TranscriptSegment, VoiceTranscribeResponse } from "@/lib/types";
 
 /**
@@ -26,7 +26,7 @@ export class LiveTranscriptionStream {
   ) {}
 
   start(): void {
-    const url = new URL(`${API_BASE.replace(/^http/, "ws")}/api/voice/stream`);
+    const url = new URL(`${getApiBase().replace(/^http/, "ws")}/api/voice/stream`);
     url.searchParams.set("language", this.options.language ?? "any");
     if (this.options.visitId) url.searchParams.set("visit_id", this.options.visitId);
 

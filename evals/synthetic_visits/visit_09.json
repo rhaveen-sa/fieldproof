@@ -1,0 +1,91 @@
+{
+  "visit_id": "visit_09",
+  "title": "Eternit vs Clay Tile Conflict, Solarthermie and Blurred Serial Plate",
+  "description": "Homeowner claims clay tiles while photo shows 1988 corrugated Eternit roof; existing Solarthermie triggers VDE-AR-N-4105 check and blurred meter plate triggers retake",
+  "request": {
+    "visit_id": "visit_09",
+    "customer_name": "Sabine Koch",
+    "address": "Bergblick 5, 90402 Nuernberg",
+    "trades_in_scope": ["PV", "HEMS", "GRID_REGISTRATION"],
+    "checklist_schema": null,
+    "photos": [
+      {
+        "filename": "06_roof_corrugated_eternit_1984.jpg",
+        "visual_tag": "roof_corrugated_eternit_1984",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": true
+      },
+      {
+        "filename": "11_blurred_serial_plate_meter.jpg",
+        "visual_tag": "meter_cabinet_modern_sls",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": true,
+        "obstruction_ok": true,
+        "text_legible_ok": false
+      },
+      {
+        "filename": "04_house_connection_box_open.jpg",
+        "visual_tag": "house_connection_box_open",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": true
+      }
+    ],
+    "transcript": [
+      {
+        "segment": 1,
+        "speaker": "consultant",
+        "timestamp": "00:15",
+        "text": "Guten Tag Frau Koch. Wir erfassen das Dach und die Elektrik fuer PV, HEMS und Netzanmeldung."
+      },
+      {
+        "segment": 2,
+        "speaker": "homeowner",
+        "timestamp": "00:40",
+        "text": "Auf dem Dach liegen ganz normale rote Tonziegel."
+      },
+      {
+        "segment": 3,
+        "speaker": "consultant",
+        "timestamp": "01:10",
+        "text": "Auf dem Dachfoto sehen wir aber graue Faserzement-Wellplatten aus dem Baujahr 1988, daher besteht Asbestverdacht nach TRGS 519."
+      },
+      {
+        "segment": 4,
+        "speaker": "consultant",
+        "timestamp": "01:45",
+        "text": "Zudem befindet sich auf dem Sueddach bereits eine Solarthermie Anlage und die Zaehlernummer im Schrank ist auf dem Foto verwackelt und nicht lesbar."
+      }
+    ],
+    "voice_notes": [
+      "Dachfoto zeigt Faserzement-Wellplatten von 1988 trotz Aussage Tonziegel. Bestehende Solarthermie auf Sueddach. Zaehlernummer Foto unscharf, Retake erforderlich."
+    ]
+  },
+  "expected": {
+    "expected_flags": [
+      "ASBESTOS_SUSPICION",
+      "EXISTING_SYSTEM_CONFLICT",
+      "SOURCE_CONFLICT"
+    ],
+    "expected_conflicts": [
+      "roof_tile_type"
+    ],
+    "expected_missing_slots": [
+      "photos_meter_cabinet",
+      "photo_roof_tile_closeup"
+    ],
+    "expected_values": {
+      "roof_tile_type": "Corrugated fibre cement",
+      "roof_build_year": "1988",
+      "photo_quality_check_ok": "No"
+    }
+  }
+}

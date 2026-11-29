@@ -178,10 +178,10 @@ td{padding:9px 10px;border-bottom:1px solid var(--fp-border-subtle);font-size:14
     </section>
 
     <!-- SLIDE 04 -->
-    <section class="slide" data-dark="0" data-note="Champion Qwen3.5-4B reaches 89.63% on a 135-row exam (+10 points above teacher) with 100% hazard recall. 32 pytest and 24 Playwright mobile checks pass.">
+    <section class="slide" data-dark="0" data-note="The laptop demo runs the fine-tuned Qwen3.5-0.8B offline: base model 0.74%, fine-tuned 77.78% on 135 held-out rows, 100% hazard recall. The 4B variant reaches 89.63%, 10 points above the teacher, but needs more RAM than the 16 GB demo laptop. 57 backend tests, 28 mobile browser tests and 10 of 10 synthetic visits pass.">
       <div>
         <p class="mono" style="color:var(--fp-accent-text)">[04 · HOW WE TESTED IT]</p>
-        <h2>Champion 4B beats the cloud teacher by 10 points.</h2>
+        <h2>Offline 0.8B: 0.7% to 77.8%. The 4B beats the teacher.</h2>
       </div>
       <div class="grid-12">
         <div class="col-4 panel">
@@ -195,16 +195,16 @@ td{padding:9px 10px;border-bottom:1px solid var(--fp-border-subtle);font-size:14
         </div>
         <div class="col-8 panel">
           <div class="bar-row"><span class="mono">Base 0.8B</span><div class="bar-track"><div class="bar-fill" style="width:1%"></div></div><span class="mono">0.74%</span></div>
-          <div class="bar-row"><span class="mono">Iter2 0.8B (Safe)</span><div class="bar-track"><div class="bar-fill" style="width:78%"></div></div><span class="mono">77.78%</span></div>
+          <div class="bar-row"><span class="mono"><strong>Iter2 0.8B (live demo)</strong></span><div class="bar-track"><div class="bar-fill" style="width:78%"></div></div><span class="mono">77.78%</span></div>
           <div class="bar-row"><span class="mono">Iter2 2B</span><div class="bar-track"><div class="bar-fill" style="width:69%"></div></div><span class="mono">68.89%</span></div>
           <div class="bar-row"><span class="mono">Teacher GLM-5.3</span><div class="bar-track"><div class="bar-fill" style="width:80%"></div></div><span class="mono">79.63%</span></div>
           <div class="bar-row" style="border-bottom:none"><span class="mono"><strong>Iter2 4B Champion</strong></span><div class="bar-track"><div class="bar-fill champ" style="width:90%"></div></div><span class="mono" style="color:var(--fp-accent-text)"><strong>89.63%</strong></span></div>
         </div>
       </div>
       <div class="rule-row">
-        <div class="rule-cell"><div class="kpi">32 / 32</div><div class="micro">Backend pytest passing</div></div>
-        <div class="rule-cell"><div class="kpi">24 / 24</div><div class="micro">iPhone WebKit &amp; Chromium</div></div>
-        <div class="rule-cell"><div class="kpi">5 / 5</div><div class="micro">ClickHouse ground-truth</div></div>
+        <div class="rule-cell"><div class="kpi">57 / 57</div><div class="micro">Backend pytest passing</div></div>
+        <div class="rule-cell"><div class="kpi">28 / 28</div><div class="micro">iPhone WebKit &amp; Chromium</div></div>
+        <div class="rule-cell"><div class="kpi">10 / 10</div><div class="micro">Synthetic visits in ClickHouse</div></div>
         <div class="rule-cell"><div class="kpi">-47%</div><div class="micro">M4 audit latency (Q6_K)</div></div>
       </div>
     </section>

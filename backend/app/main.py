@@ -147,11 +147,13 @@ def get_real_reonic_pack_schema() -> ChecklistSchema:
 def load_real_reonic_visit(
     transcript_idx: int,
     max_photos: Annotated[int, Query(ge=0, le=48)] = 6,
+    refresh: Annotated[bool, Query()] = False,
 ) -> VisitAuditResult:
     try:
         return get_visit_store().load_and_reconcile_real_reonic_visit(
             transcript_idx=transcript_idx,
             max_photos=max_photos,
+            refresh=refresh,
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc

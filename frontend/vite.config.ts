@@ -41,18 +41,21 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2,json,jpg,jpeg}"],
         navigateFallback: "index.html",
         navigateFallbackDenylist: [/\/pitch\.html$/],
         runtimeCaching: [
           {
             urlPattern: ({ url, sameOrigin }) =>
               sameOrigin &&
-              (url.pathname.startsWith("/images/") || url.pathname.startsWith("/reonic-images/")),
+              (url.pathname.includes("/demo-pack/") ||
+                url.pathname.startsWith("/images/") ||
+                url.pathname.startsWith("/reonic-images/")),
             handler: "CacheFirst",
             options: {
               cacheName: "fieldproof-site-images",
-              expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 7 },
+              expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 30 },
             },
           },
         ],

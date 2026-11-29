@@ -46,6 +46,7 @@ llama.cpp-src/
 backend/data/chdb/
 backend/data/uploads/
 backend/data/transcripts/
+backend/data/reonic_cache/
 .tavily/
 
 # OS and IDE

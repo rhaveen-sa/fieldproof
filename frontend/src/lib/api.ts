@@ -1,6 +1,13 @@
+import { Capacitor } from "@capacitor/core";
 import type { CanvasQualityResult } from "./canvasQuality";
 import { getMockCustomerLink, getMockVisit, MOCK_EVAL_SUMMARY, MOCK_OVERRIDES } from "./mockData";
 import { MOCK_SCHEMA } from "./mockSchema";
+import {
+  resolvePublicAssetUrl,
+  safeClearStorage,
+  safeReadStorage,
+  safeWriteStorage,
+} from "./platformAdapter";
 import type {
   ApiResult,
   ChecklistSchema,
@@ -19,11 +26,58 @@ import type {
   VoiceTranscribeResponse,
 } from "./types";
 
-export const API_BASE =
+const API_OVERRIDE_KEY = "fieldproof_api_base_override";
+const ENV_API_BASE =
   (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "") ??
   "http://localhost:8000";
 
-export function isLoopbackApiBase(base = API_BASE): boolean {
+let backendReachable: boolean | null = null;
+
+function sanitizeApiUrl(raw: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim().replace(/\/+$/, "");
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return `${parsed.origin}${parsed.pathname === "/" ? "" : parsed.pathname}`.replace(/\/+$/, "");
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function getApiBase(): string {
+  if (typeof window !== "undefined") {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has("api")) {
+        const rawParam = params.get("api") ?? "";
+        if (rawParam === "" || rawParam === "reset" || rawParam === "off") {
+          safeClearStorage(API_OVERRIDE_KEY);
+          backendReachable = null;
+        } else {
+          const valid = sanitizeApiUrl(rawParam);
+          if (valid) {
+            safeWriteStorage(API_OVERRIDE_KEY, valid);
+            backendReachable = null;
+            return valid;
+          }
+        }
+      }
+    } catch {
+      // Ignore malformed query parameters
+    }
+    const stored = sanitizeApiUrl(safeReadStorage(API_OVERRIDE_KEY));
+    if (stored) return stored;
+  }
+  return ENV_API_BASE;
+}
+
+export const API_BASE = getApiBase();
+
+export function isLoopbackApiBase(base = getApiBase()): boolean {
   try {
     const { hostname } = new URL(base);
     return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1" || hostname === "[::1]";
@@ -36,7 +90,7 @@ export function isLoopbackApiBase(base = API_BASE): boolean {
  * True when running on HTTPS GitHub Pages or a remote mobile browser whose default
  * API_BASE points to unreachable http://localhost:8000 (prevents Mixed Content & 10s hangs on iOS Safari).
  */
-export function isStandaloneMobileMode(base = API_BASE): boolean {
+export function isStandaloneMobileMode(base = getApiBase()): boolean {
   if (typeof window === "undefined") return false;
   if (!isLoopbackApiBase(base)) return false;
   const host = window.location.hostname;
@@ -45,38 +99,58 @@ export function isStandaloneMobileMode(base = API_BASE): boolean {
   return window.location.protocol === "https:" || !pageIsLocal;
 }
 
-function buildInlineDemoThumb(label: string, accent = "#ff5500"): string {
-  const safe = label.replace(/[<>&"']/g, "").slice(0, 26);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="120" viewBox="0 0 160 120"><rect width="160" height="120" fill="#141414"/><rect x="10" y="10" width="140" height="100" fill="none" stroke="#e5e5e5" stroke-width="2"/><rect x="10" y="10" width="140" height="14" fill="${accent}"/><text x="80" y="66" fill="#ffffff" font-size="11" font-family="monospace" text-anchor="middle">${safe}</text><text x="80" y="88" fill="#a3a3a3" font-size="9" font-family="monospace" text-anchor="middle">OFFLINE EVIDENCE</text></svg>`;
+function hasOfflineAssetCache(): boolean {
+  if (typeof window === "undefined") return false;
+  if (Capacitor.isNativePlatform()) return true;
+  return typeof navigator !== "undefined" && Boolean(navigator.serviceWorker?.controller);
+}
+
+function buildOfflineImagePlaceholder(filename: string): string {
+  const safe = filename.replace(/\.[^.]+$/, "").replace(/[<>&"']/g, "").slice(0, 26);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="120" viewBox="0 0 160 120"><rect width="160" height="120" fill="#141414"/><rect x="10" y="10" width="140" height="100" fill="none" stroke="#e5e5e5" stroke-width="2"/><text x="80" y="62" fill="#ffffff" font-size="10" font-family="monospace" text-anchor="middle">${safe}</text><text x="80" y="82" fill="#a3a3a3" font-size="9" font-family="monospace" text-anchor="middle">OFFLINE CACHE</text></svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
 export function resolveImageUrl(filename: string, isRealReonic = false): string {
   if (filename.startsWith("http") || filename.startsWith("data:")) return filename;
-  if (isStandaloneMobileMode(API_BASE)) {
-    const low = filename.toLowerCase();
-    if (low.includes("diazed") || low.includes("meter")) return buildInlineDemoThumb("ZSK DIAZED 1978");
-    if (low.includes("boiler") || low.includes("tank")) return buildInlineDemoThumb("GAS BOILER + 160L", "#0f766e");
-    if (low.includes("eternit") || low.includes("roof")) return buildInlineDemoThumb("ETERNIT ROOF 1984", "#b45309");
-    return buildInlineDemoThumb(filename.replace(/\.[^.]+$/, ""));
+  const base = getApiBase();
+  const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+  if (isOffline && !hasOfflineAssetCache()) {
+    return buildOfflineImagePlaceholder(filename);
+  }
+  if (isStandaloneMobileMode(base) || isOffline || backendReachable === false) {
+    const basename = filename.split("/").pop() || filename;
+    return resolvePublicAssetUrl(`demo-pack/images/${encodeURIComponent(basename)}`);
   }
   const prefix = isRealReonic ? "/reonic-images" : "/images";
-  return `${API_BASE}${prefix}/${encodeURIComponent(filename)}`;
+  return `${base}${prefix}/${encodeURIComponent(filename)}`;
 }
 
 async function fetchJson<T>(path: string, init?: RequestInit, timeoutMs = 4500): Promise<T> {
-  if (isStandaloneMobileMode(API_BASE)) {
+  const base = getApiBase();
+  if (isStandaloneMobileMode(base)) {
+    backendReachable = false;
     throw new Error("standalone_mobile_mode");
   }
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(`${API_BASE}${path}`, { ...init, signal: controller.signal });
+    const res = await fetch(`${base}${path}`, { ...init, signal: controller.signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    backendReachable = true;
     return (await res.json()) as T;
+  } catch (err) {
+    backendReachable = false;
+    throw err;
   } finally {
     window.clearTimeout(timer);
   }
+}
+
+async function fetchDemoPackJson<T>(relativePath: string): Promise<T> {
+  const res = await fetch(resolvePublicAssetUrl(relativePath));
+  if (!res.ok) throw new Error(`Demo pack HTTP ${res.status}`);
+  return (await res.json()) as T;
 }
 
 export async function fetchSchema(): Promise<ApiResult<ChecklistSchema>> {
@@ -333,8 +407,9 @@ export async function postOfflineAuditPhoto(params: {
   visitId?: string;
   expectedSlot?: string;
 }): Promise<ApiResult<OfflineAuditEnvelope>> {
+  const base = getApiBase();
   const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
-  if (isStandaloneMobileMode(API_BASE) || (isOffline && !isLoopbackApiBase(API_BASE))) {
+  if (isStandaloneMobileMode(base) || (isOffline && !isLoopbackApiBase(base))) {
     return {
       data: buildOfflineFallbackAudit(
         params.quality,
@@ -409,7 +484,8 @@ export async function syncQueuedPhotoToBackend(params: {
   visualTag?: string;
   visitId?: string;
 }): Promise<boolean> {
-  if (typeof navigator !== "undefined" && !navigator.onLine && !isLoopbackApiBase(API_BASE)) {
+  const base = getApiBase();
+  if (typeof navigator !== "undefined" && !navigator.onLine && !isLoopbackApiBase(base)) {
     return false;
   }
   const form = new FormData();
@@ -454,7 +530,12 @@ export async function fetchRealReonicSchema(): Promise<ApiResult<ChecklistSchema
       source: "live",
     };
   } catch {
-    return { data: MOCK_SCHEMA, source: "mock_fallback" };
+    try {
+      const packSchema = await fetchDemoPackJson<ChecklistSchema>("demo-pack/schema.json");
+      return { data: packSchema, source: "mock_fallback" };
+    } catch {
+      return { data: MOCK_SCHEMA, source: "mock_fallback" };
+    }
   }
 }
 
@@ -469,11 +550,17 @@ export async function loadRealReonicVisit(
     );
     return { data, source: "live" };
   } catch {
-    const fallback = getMockVisit(`visit_0${Math.min(5, Math.max(1, transcriptIdx))}`);
-    fallback.visit_id = `reonic_transcript_${transcriptIdx}`;
-    fallback.customer_name = `Reonic Real Visit #${transcriptIdx} (Offline Fallback)`;
-    fallback.address = "Reonic Hackathon Real Pack (connect FastAPI backend for 76-item + 48-photo live reconcile)";
-    return { data: fallback, source: "mock_fallback" };
+    const safeIdx = Math.min(3, Math.max(1, Math.trunc(transcriptIdx) || 1));
+    try {
+      const packVisit = await fetchDemoPackJson<VisitAuditResult>(
+        `demo-pack/reonic-${safeIdx}.json`
+      );
+      return { data: packVisit, source: "mock_fallback" };
+    } catch {
+      const fallback = getMockVisit(`visit_0${safeIdx}`);
+      fallback.visit_id = `reonic_transcript_${safeIdx}`;
+      return { data: fallback, source: "mock_fallback" };
+    }
   }
 }
 
@@ -711,8 +798,9 @@ function speakWithBrowserSynthesis(text: string): VoiceSpeakResponse {
 
 export async function speakAlert(text: string): Promise<VoiceSpeakResponse> {
   // On iOS Safari standalone HTTPS, invoke SpeechSynthesis synchronously inside the tap gesture!
+  const base = getApiBase();
   const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
-  if (isStandaloneMobileMode(API_BASE) || (isOffline && !isLoopbackApiBase(API_BASE))) {
+  if (isStandaloneMobileMode(base) || (isOffline && !isLoopbackApiBase(base))) {
     return speakWithBrowserSynthesis(text);
   }
   try {

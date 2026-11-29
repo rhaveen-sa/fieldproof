@@ -1,0 +1,118 @@
+{
+  "visit_id": "visit_10",
+  "title": "All-6-Trade Complex Site (PV, Battery, HP, Wallbox, HEMS, Grid Reg)",
+  "description": "Full 6-trade installation combining Diazed cabinet, sealed verplombt HAK, narrow 0.75m access and 2.8m clearance, Weisse Wanne core drill, cellar LAN deadzone, and existing PV",
+  "request": {
+    "visit_id": "visit_10",
+    "customer_name": "Martin Bauer",
+    "address": "Lindenplatz 3, 04109 Leipzig",
+    "trades_in_scope": ["PV", "BATTERY", "HEAT_PUMP", "WALLBOX", "HEMS", "GRID_REGISTRATION"],
+    "checklist_schema": null,
+    "photos": [
+      {
+        "filename": "01_meter_cabinet_old_diazed.jpg",
+        "visual_tag": "meter_cabinet_old_diazed",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": true
+      },
+      {
+        "filename": "05_roof_tiles_frankfurt_pan.jpg",
+        "visual_tag": "roof_tiles_frankfurt_pan",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": true
+      },
+      {
+        "filename": "07_gas_boiler_with_tank.jpg",
+        "visual_tag": "gas_boiler_with_tank",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": true
+      },
+      {
+        "filename": "10_wallbox_garage_wall.jpg",
+        "visual_tag": "wallbox_garage_wall",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": true
+      },
+      {
+        "filename": "03_house_connection_box_closed_cover.jpg",
+        "visual_tag": "house_connection_box_closed_cover",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": true
+      }
+    ],
+    "transcript": [
+      {
+        "segment": 1,
+        "speaker": "consultant",
+        "timestamp": "00:10",
+        "text": "Guten Tag Herr Bauer. Wir pruefen alle sechs Gewerke: PV, Speicher, Waermepumpe, Wallbox, HEMS und Netzanmeldung."
+      },
+      {
+        "segment": 2,
+        "speaker": "homeowner",
+        "timestamp": "00:35",
+        "text": "Wir sind Miteigentuemer, kein Denkmalschutz, und planen die Umsetzung in 3 bis 6 Monaten."
+      },
+      {
+        "segment": 3,
+        "speaker": "consultant",
+        "timestamp": "01:10",
+        "text": "Auf dem Dach liegen Frankfurter Pfannen und eine kleine Bestands-PV Anlage. Der alte Zaehlerschrank hat noch Diazed Schraubsicherungen ohne SLS und APZ."
+      },
+      {
+        "segment": 4,
+        "speaker": "consultant",
+        "timestamp": "01:45",
+        "text": "Der HAK im Keller ist verplombt. Durch die Weisse Wanne fehlt ein Leerrohr, es wird eine Kernbohrung noetig. Im Keller herrscht zudem ein Funkloch ohne LAN fuer die § 14a Steuerbox."
+      },
+      {
+        "segment": 5,
+        "speaker": "consultant",
+        "timestamp": "02:25",
+        "text": "Die Kellertuer ist nur 0.75 m breit und der Abstand zur Nachbargrenze betraegt genau 2.8 m."
+      }
+    ],
+    "voice_notes": [
+      "Diazed Schrank ersetzen, HAK verplombt, Bestands-PV pruefen, Weisse Wanne Kernbohrung, Funkloch ohne LAN fuer Steuerbox, Kellertuer 0.75m, Nachbarabstand 2.8m."
+    ]
+  },
+  "expected": {
+    "expected_flags": [
+      "METER_CABINET_REPLACEMENT",
+      "HEAT_PUMP_CLEARANCE_OR_TANK",
+      "CABLE_ROUTING_PENETRATION",
+      "INTERNET_CONTROL_BOX",
+      "EXISTING_SYSTEM_CONFLICT"
+    ],
+    "expected_conflicts": [],
+    "expected_missing_slots": [
+      "photo_house_connection_box",
+      "photo_equipotential_bonding",
+      "photo_heat_pump_location"
+    ],
+    "expected_values": {
+      "roof_tile_type": "Frankfurt pan tile",
+      "meter_cabinet_replacement_needed": "Yes",
+      "indoor_access_width": "0.75 m",
+      "distance_to_neighbors": "<5 m",
+      "property_ownership": "Co-owner",
+      "project_timeline": "In 3-6 months",
+      "listed_building_status": "No"
+    }
+  }
+}

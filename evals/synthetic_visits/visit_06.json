@@ -1,0 +1,99 @@
+{
+  "visit_id": "visit_06",
+  "title": "Weisse Wanne Core Drill, HEMS LAN Deadzone and Sealed HAK",
+  "description": "HEMS and grid registration visit with Weisse Wanne waterproof basement requiring core drill, cellar LAN deadzone for § 14a EnWG Steuerbox, and verplombt sealed HAK",
+  "request": {
+    "visit_id": "visit_06",
+    "customer_name": "Katrin Becker",
+    "address": "Uferweg 19, 22303 Hamburg",
+    "trades_in_scope": ["PV", "BATTERY", "HEMS", "GRID_REGISTRATION"],
+    "checklist_schema": null,
+    "photos": [
+      {
+        "filename": "02_meter_cabinet_modern_sls.jpg",
+        "visual_tag": "meter_cabinet_modern_sls",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": true
+      },
+      {
+        "filename": "03_house_connection_box_closed_cover.jpg",
+        "visual_tag": "house_connection_box_closed_cover",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": true
+      },
+      {
+        "filename": "05_roof_tiles_frankfurt_pan.jpg",
+        "visual_tag": "roof_tiles_frankfurt_pan",
+        "image_base64": null,
+        "mime_type": "image/jpeg",
+        "blur_ok": true,
+        "glare_ok": true,
+        "brightness_ok": true
+      }
+    ],
+    "transcript": [
+      {
+        "segment": 1,
+        "speaker": "consultant",
+        "timestamp": "00:12",
+        "text": "Guten Tag Frau Becker. Wir pruefen heute PV, Batteriespeicher, HEMS und die Netzanmeldung."
+      },
+      {
+        "segment": 2,
+        "speaker": "homeowner",
+        "timestamp": "00:35",
+        "text": "Ich bin Alleineigentuemer des Hauses und wir wollen in 2 bis 3 Monaten starten."
+      },
+      {
+        "segment": 3,
+        "speaker": "consultant",
+        "timestamp": "01:05",
+        "text": "Das Dach hat saubere Frankfurter Pfannen, das Geruest kann problemlos gestellt werden."
+      },
+      {
+        "segment": 4,
+        "speaker": "consultant",
+        "timestamp": "01:40",
+        "text": "Der Zaehlerschrank ist modern mit SLS und APZ, kein Austausch noetig. Der Hausanschlusskasten HAK ist jedoch verplombt."
+      },
+      {
+        "segment": 5,
+        "speaker": "consultant",
+        "timestamp": "02:15",
+        "text": "Der Keller ist als Weisse Wanne gebaut und es gibt kein Leerrohr nach aussen; hier ist eine druckwasserdichte Kernbohrung mit Ringraumdichtung nach DIN 18015 noetig."
+      },
+      {
+        "segment": 6,
+        "speaker": "homeowner",
+        "timestamp": "02:45",
+        "text": "Im Technikraum gibt es leider kein LAN und ein Funkloch ohne WLAN fuer die § 14a Steuerbox und das HEMS. Der Batteriespeicher soll direkt neben den Schrank in den Keller."
+      }
+    ],
+    "voice_notes": [
+      "HAK verplombt, Hauptschalter-Sicherungswert beim Kunden erfragen. Weisse Wanne ohne Leerrohr erfordert Kernbohrung mit Ringraumdichtung. Funkloch im Keller, kein LAN fuer Steuerbox."
+    ]
+  },
+  "expected": {
+    "expected_flags": [
+      "CABLE_ROUTING_PENETRATION",
+      "INTERNET_CONTROL_BOX"
+    ],
+    "expected_conflicts": [],
+    "expected_missing_slots": [
+      "photo_house_connection_box"
+    ],
+    "expected_values": {
+      "roof_tile_type": "Frankfurt pan tile",
+      "meter_cabinet_replacement_needed": "No",
+      "property_ownership": "Owner",
+      "project_timeline": "In 2-3 months",
+      "can_scaffolding_be_set_up": "Yes"
+    }
+  }
+}
