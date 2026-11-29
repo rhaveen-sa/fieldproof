@@ -1,7 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import {
-  AlertTriangle,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -11,9 +9,9 @@ import {
   Send,
   ShieldCheck,
 } from "lucide-react";
-import { StatusBadge } from "@/design-system";
 
 export interface ReonicHqExportBarProps {
+  /** Kept for callers. The step pills were removed (the app nav already shows the step). */
   activeStep: 1 | 2;
   missingCount: number;
   conflictCount: number;
@@ -25,7 +23,6 @@ export interface ReonicHqExportBarProps {
 }
 
 export function ReonicHqExportBar({
-  activeStep,
   missingCount,
   conflictCount,
   signaturePendingCount,
@@ -113,141 +110,87 @@ export function ReonicHqExportBar({
     ? "Send Report to Reonic HQ"
     : `Send Report to Reonic HQ (${warningTotal} warning${warningTotal === 1 ? "" : "s"})`;
 
-  return (
-    <section className="rounded-fp-lg border border-border bg-surface-elevated p-3.5 space-y-3">
-      {/* 3-Step On-Site Consultant Flow */}
-      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-        <Link
-          to="/worker"
-          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-medium no-underline transition-colors ${
-            activeStep === 1
-              ? "border-accent bg-accent text-accent-foreground"
-              : "border-border bg-surface text-ink-muted hover:text-ink"
-          }`}
-        >
-          <span>1. On-Site Capture &amp; Advisory</span>
-        </Link>
-        <span className="text-ink-muted" aria-hidden="true">
-          →
-        </span>
-        <Link
-          to="/planner"
-          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-medium no-underline transition-colors ${
-            activeStep === 2
-              ? "border-accent bg-accent text-accent-foreground"
-              : "border-border bg-surface text-ink-muted hover:text-ink"
-          }`}
-        >
-          <span>2. Checklist Review &amp; Send to Reonic HQ</span>
-        </Link>
-        <span className="text-ink-muted" aria-hidden="true">
-          →
-        </span>
-        <Link
-          to="/verify/demo"
-          className="inline-flex items-center gap-1 rounded-full border border-dashed border-border bg-surface px-2.5 py-0.5 text-ink-muted no-underline hover:text-ink"
-          title="Only if homeowner confirmation or signature is needed after the visit"
-        >
-          <span>3. Optional Follow-up Link</span>
-        </Link>
-      </div>
+  const statusLine = sentAt
+    ? sentWithWarnings
+      ? `Sent w/ Warnings at ${sentAt}`
+      : `Sent to Reonic HQ at ${sentAt}`
+    : isComplete
+    ? "Ready to send"
+    : `${warningTotal} open point${warningTotal === 1 ? "" : "s"}`;
 
-      {/* Non-Blocking Advisory Bar -> Send Report to Reonic HQ */}
+  return (
+    <section className="space-y-3">
       <div
-        className={`flex ${
-          compact ? "flex-col" : "flex-wrap items-center justify-between"
-        } gap-3 rounded-fp border border-border bg-surface p-3`}
+        className={
+          compact
+            ? "space-y-3"
+            : "flex flex-col gap-3 border-y border-border-subtle py-3 sm:flex-row sm:items-center sm:justify-between"
+        }
       >
-        <div className="space-y-1 min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <p className="flex items-center gap-2 text-sm font-medium text-ink">
             {isComplete ? (
-              <ShieldCheck className="h-4 w-4 shrink-0 text-status-ok" />
-            ) : (
-              <AlertTriangle className="h-4 w-4 shrink-0 text-status-missing" />
-            )}
-            <span className="text-xs font-semibold text-ink">
-              Reonic HQ Report Readiness
-            </span>
-            <StatusBadge
-              status={sentAt ? (sentWithWarnings ? "missing" : "filled") : isComplete ? "ok" : "missing"}
-              label={
-                sentAt
-                  ? sentWithWarnings
-                    ? `Sent w/ Warnings (${sentAt})`
-                    : `Sent to Reonic HQ (${sentAt})`
-                  : isComplete
-                  ? "Ready · Complete"
-                  : `${warningTotal} Advisory Warning${warningTotal === 1 ? "" : "s"}`
-              }
-            />
-          </div>
-          <p className="text-xs text-ink-muted">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-status-ok" aria-hidden="true" />
+            ) : sentAt ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
+            ) : null}
+            <span>{statusLine}</span>
+          </p>
+          <p className="text-xs leading-relaxed text-ink-muted">
             {isComplete
-              ? "Zero missing items, zero conflicts, and signature captured. Ready to send complete Reonic report."
-              : `Advisory: ${warningSummary} — you can still send now and follow up later.`}
+              ? "No missing items, no conflicts, signature captured."
+              : `${warningSummary}. You can send now and follow up later.`}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          className={`flex flex-wrap items-center gap-x-4 gap-y-1 ${
+            compact ? "" : "lg:shrink-0 lg:flex-nowrap"
+          }`}
+        >
           <button
             type="button"
             onClick={handleSendToHq}
             title={
               isComplete
                 ? "Export verified Reonic checklist JSON to Reonic HQ"
-                : `Send report now with open advisories (${warningSummary})`
+                : `Send report now with open points (${warningSummary})`
             }
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-fp border border-transparent bg-accent px-3.5 py-2 text-xs font-semibold text-accent-foreground transition-opacity hover:opacity-90"
+            className={`inline-flex min-h-[44px] items-center gap-1.5 bg-accent px-4 py-2 text-xs font-semibold text-accent-foreground transition-opacity duration-150 hover:opacity-90 ${
+              compact ? "order-first w-full justify-center" : "order-last"
+            }`}
           >
-            <Send className="h-3.5 w-3.5 shrink-0" />
+            <Send className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>{sendButtonLabel}</span>
           </button>
-
+          {optionalFollowUpAction}
           <button
             type="button"
             onClick={() => setShowPreview((v) => !v)}
-            className="inline-flex min-h-[44px] items-center gap-1 rounded-fp border border-border bg-surface-elevated px-2.5 py-2 text-xs font-medium text-ink hover:bg-surface-muted"
+            aria-expanded={showPreview}
+            className="inline-flex min-h-[44px] items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink"
           >
             <span>{showPreview ? "Hide Reonic JSON" : "Preview Reonic JSON"}</span>
             {showPreview ? (
-              <ChevronUp className="h-3.5 w-3.5" />
+              <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
             ) : (
-              <ChevronDown className="h-3.5 w-3.5" />
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
             )}
           </button>
         </div>
       </div>
 
-      {/* Optional Follow-up Fallback Strip */}
-      {optionalFollowUpAction && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-fp border border-dashed border-border bg-surface px-3 py-2 text-xs">
-          <span className="text-ink-muted">
-            Follow-up for the homeowner: confirm open answers or sign after the visit.
-          </span>
-          {optionalFollowUpAction}
-        </div>
-      )}
-
-      {/* Reonic-Formatted Filled Checklist JSON Preview & Export */}
       {showPreview && (
-        <div className="rounded-fp border border-border bg-surface p-3 space-y-2">
+        <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
-              {isComplete ? (
-                <CheckCircle2 className="h-3.5 w-3.5 text-status-ok" />
-              ) : (
-                <AlertTriangle className="h-3.5 w-3.5 text-status-missing" />
-              )}
-              <span>
-                Reonic HQ Payload (
-                {isComplete ? "complete" : `submitted_with_warnings — ${warningSummary}`})
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5">
+            <span className="fp-micro text-ink-muted">
+              Reonic HQ payload · {isComplete ? "complete" : "submitted_with_warnings"}
+            </span>
+            <div className="flex items-center gap-4">
               <button
                 type="button"
                 onClick={handleCopy}
-                className="inline-flex min-h-[44px] items-center gap-1 rounded border border-border bg-surface-elevated px-3 py-2 text-xs font-medium text-ink hover:bg-surface-muted"
+                className="inline-flex min-h-[44px] items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink"
               >
                 {copied ? <Check className="h-3 w-3 text-status-ok" /> : <Copy className="h-3 w-3" />}
                 <span>{copied ? "Copied" : "Copy JSON"}</span>
@@ -255,14 +198,14 @@ export function ReonicHqExportBar({
               <button
                 type="button"
                 onClick={handleDownload}
-                className="inline-flex min-h-[44px] items-center gap-1 rounded border border-border bg-surface-elevated px-3 py-2 text-xs font-medium text-ink hover:bg-surface-muted"
+                className="inline-flex min-h-[44px] items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink"
               >
                 <Download className="h-3 w-3" />
                 <span>Export .json</span>
               </button>
             </div>
           </div>
-          <pre className="max-h-64 overflow-auto rounded border border-border bg-surface-muted p-2.5 font-mono text-[11px] leading-relaxed text-ink">
+          <pre className="max-h-64 overflow-auto bg-surface-muted p-3 font-mono text-[11px] leading-relaxed text-ink">
             {jsonText}
           </pre>
         </div>

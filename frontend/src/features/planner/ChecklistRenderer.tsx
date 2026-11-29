@@ -1,30 +1,94 @@
 import { useState } from "react";
 import { Lock, Upload } from "lucide-react";
-import { StatusBadge, type StatusBadgeStatus } from "@/design-system";
 import { resolveImageUrl } from "@/lib/api";
 import { evaluateShowIf } from "@/lib/mockSchema";
 import { getTradeMeta } from "@/lib/tradeHazardMeta";
 import type {
+  ChecklistBlock,
   ChecklistItem,
   ChecklistSchema,
+  ChecklistSegment,
   FilledChecklistItem,
   ItemPatchRequest,
-  ItemStatus,
   VisitAuditResult,
 } from "@/lib/types";
+import { StatusMark } from "./StatusMark";
 
-interface ChecklistRendererProps {
-  schema: ChecklistSchema;
-  visit: VisitAuditResult;
-  selectedItemId: string | null;
-  busyItemId: string | null;
-  onSelect: (itemId: string) => void;
-  onPatch: (itemId: string, patch: ItemPatchRequest) => Promise<void>;
-  onUploadForSlot: (slotId: string) => void;
+/* ─────────────────────────────────────────────────────────
+ * Visible checklist model (schema + show_if + visit answers)
+ * Shared by the checklist and the section index in PlannerView.
+ * ───────────────────────────────────────────────────────── */
+
+export interface VisibleSegment {
+  segment: ChecklistSegment;
+  items: Array<{ spec: ChecklistItem; filled: FilledChecklistItem | null }>;
 }
 
-const toBadge = (s: ItemStatus): StatusBadgeStatus =>
-  s === "untouched" ? "offline" : s;
+export interface VisibleBlock {
+  block: ChecklistBlock;
+  segments: VisibleSegment[];
+  answered: number;
+  total: number;
+  open: number;
+}
+
+const isInput = (spec: ChecklistItem) => spec.type !== "Title" && spec.type !== "Description";
+
+export function fallbackItem(
+  spec: ChecklistItem,
+  blockId: string,
+  segmentId: string
+): FilledChecklistItem {
+  return {
+    item_id: spec.id,
+    label: spec.label,
+    type: spec.type,
+    block_id: blockId,
+    segment_id: segmentId,
+    value: null,
+    status: spec.type === "Signature" ? "needs_human" : "missing",
+    evidence: [],
+    human_locked: false,
+  };
+}
+
+export function getVisibleBlocks(schema: ChecklistSchema, visit: VisitAuditResult): VisibleBlock[] {
+  const valueMap: Record<string, unknown> = {};
+  Object.values(visit.items).forEach((it) => {
+    valueMap[it.item_id] = it.value;
+  });
+  const show = (cond: Parameters<typeof evaluateShowIf>[0]) =>
+    evaluateShowIf(cond, visit.trades_in_scope, valueMap);
+
+  return schema.blocks.filter((b) => show(b.show_if)).map((block) => {
+    let answered = 0;
+    let total = 0;
+    const segments = block.segments
+      .filter((seg) => show(seg.show_if))
+      .map((segment) => ({
+        segment,
+        items: segment.items
+          .filter((spec) => show(spec.show_if))
+          .map((spec) => {
+            if (!isInput(spec)) return { spec, filled: null };
+            const filled = visit.items[spec.id] ?? fallbackItem(spec, block.id, segment.id);
+            total += 1;
+            if (filled.status === "filled") answered += 1;
+            return { spec, filled };
+          }),
+      }));
+    return { block, segments, answered, total, open: total - answered };
+  });
+}
+
+/* ─────────────────────────────────────────────────────────
+ * Controls
+ * ───────────────────────────────────────────────────────── */
+
+const OPTION_BASE =
+  "min-h-[32px] border px-2.5 py-1 text-xs transition-colors duration-150 disabled:opacity-50";
+const OPTION_ON = "border-ink bg-ink text-surface";
+const OPTION_OFF = "border-border-subtle bg-surface text-ink hover:border-ink-muted";
 
 function FreetextField({
   item,
@@ -35,67 +99,70 @@ function FreetextField({
   disabled: boolean;
   onSave: (val: string) => void;
 }) {
-  const [draft, setDraft] = useState(typeof item.value === "string" ? item.value : "");
+  const initial = typeof item.value === "string" ? item.value : "";
+  const [draft, setDraft] = useState(initial);
+  const dirty = draft !== initial;
   return (
     <div className="flex gap-2">
       <input
         type="text"
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
-        placeholder="Enter value..."
-        className="flex-1 rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs text-ink"
+        placeholder="Enter value"
+        className="min-h-[32px] flex-1 border border-border-subtle bg-surface px-2.5 py-1 text-base text-ink placeholder:text-ink-muted/70 focus:border-ink-muted focus:outline-none sm:text-xs"
       />
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => onSave(draft)}
-        className="rounded-md border border-border bg-surface-elevated px-2.5 py-1 text-xs font-medium text-ink hover:bg-surface-muted disabled:opacity-50"
-      >
-        Save
-      </button>
+      {dirty && (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => onSave(draft)}
+          className={`${OPTION_BASE} ${OPTION_ON} font-medium`}
+        >
+          Save
+        </button>
+      )}
     </div>
   );
 }
 
+interface ChecklistRendererProps {
+  blocks: VisibleBlock[];
+  isRealReonic: boolean;
+  openOnly: boolean;
+  selectedItemId: string | null;
+  busyItemId: string | null;
+  onSelect: (itemId: string) => void;
+  onPatch: (itemId: string, patch: ItemPatchRequest) => Promise<void>;
+  onUploadForSlot: (slotId: string) => void;
+}
+
 export function ChecklistRenderer({
-  schema,
-  visit,
+  blocks,
+  isRealReonic,
+  openOnly,
   selectedItemId,
   busyItemId,
   onSelect,
   onPatch,
   onUploadForSlot,
 }: ChecklistRendererProps) {
-  const isRealReonic = visit.visit_id.startsWith("reonic_");
-  const valueMap: Record<string, unknown> = {};
-  Object.values(visit.items).forEach((it) => {
-    valueMap[it.item_id] = it.value;
-  });
-
   const renderControl = (spec: ChecklistItem, filled: FilledChecklistItem) => {
     const busy = busyItemId === spec.id;
 
     if (spec.type === "Radio") {
       return (
         <div className="flex flex-wrap gap-1.5">
-          {spec.options.map((opt) => {
-            const active = filled.value === opt;
-            return (
-              <button
-                key={opt}
-                type="button"
-                disabled={busy}
-                onClick={() => void onPatch(spec.id, { value: opt, status: "filled", lock_human: true })}
-                className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${
-                  active
-                    ? "border-accent bg-accent text-accent-foreground"
-                    : "border-border bg-surface text-ink hover:bg-surface-muted"
-                }`}
-              >
-                {opt}
-              </button>
-            );
-          })}
+          {spec.options.map((opt) => (
+            <button
+              key={opt}
+              type="button"
+              disabled={busy}
+              onClick={() => void onPatch(spec.id, { value: opt, status: "filled", lock_human: true })}
+              className={`${OPTION_BASE} ${filled.value === opt ? OPTION_ON : OPTION_OFF}`}
+            >
+              {opt}
+            </button>
+          ))}
         </div>
       );
     }
@@ -116,6 +183,7 @@ export function ChecklistRenderer({
                 key={opt}
                 type="button"
                 disabled={busy}
+                aria-pressed={checked}
                 onClick={() =>
                   void onPatch(spec.id, {
                     value: next,
@@ -123,11 +191,7 @@ export function ChecklistRenderer({
                     lock_human: true,
                   })
                 }
-                className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${
-                  checked
-                    ? "border-accent bg-accent text-accent-foreground"
-                    : "border-border bg-surface text-ink hover:bg-surface-muted"
-                }`}
+                className={`${OPTION_BASE} ${checked ? OPTION_ON : OPTION_OFF}`}
               >
                 {checked ? "✓ " : ""}
                 {opt}
@@ -161,28 +225,31 @@ export function ChecklistRenderer({
           ? filled.value
           : filled.evidence.find((e) => e.type === "photo" && e.file)?.file ?? null;
       return (
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-3">
           {photoFile ? (
-            <div className="flex items-center gap-2 min-w-0">
+            <div className="flex min-w-0 items-center gap-2.5">
               <img
                 src={resolveImageUrl(photoFile, isRealReonic)}
                 alt={spec.label}
                 onError={(e) => {
                   e.currentTarget.style.display = "none";
                 }}
-                className="h-10 w-12 rounded border border-border object-cover bg-surface-muted"
+                className="h-10 w-12 shrink-0 bg-surface-muted object-cover"
               />
-              <span className="truncate font-mono text-xs text-ink">{photoFile}</span>
+              <span className="truncate font-mono text-[11px] text-ink-muted">{photoFile}</span>
             </div>
           ) : (
-            <span className="text-xs text-ink-muted">No photo linked yet</span>
+            <span className="text-xs text-ink-muted">No photo yet</span>
           )}
           <button
             type="button"
-            onClick={() => onUploadForSlot(spec.id)}
-            className="inline-flex items-center gap-1 rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-ink hover:bg-surface-muted"
+            onClick={(e) => {
+              e.stopPropagation();
+              onUploadForSlot(spec.id);
+            }}
+            className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-ink-muted underline-offset-4 hover:text-ink hover:underline"
           >
-            <Upload className="h-3 w-3" />
+            <Upload className="h-3 w-3" aria-hidden="true" />
             <span>Upload Photo</span>
           </button>
         </div>
@@ -206,98 +273,97 @@ export function ChecklistRenderer({
     return null;
   };
 
+  const shown = blocks
+    .map((vb) => ({
+      ...vb,
+      segments: vb.segments
+        .map((vs) => ({
+          ...vs,
+          items: openOnly
+            ? vs.items.filter((it) => it.filled && it.filled.status !== "filled")
+            : vs.items,
+        }))
+        .filter((vs) => vs.items.some((it) => it.filled)),
+    }))
+    .filter((vb) => vb.segments.length > 0);
+
+  if (shown.length === 0) {
+    return (
+      <p className="border-t border-border-subtle py-8 text-sm text-ink-muted">
+        Every checklist item has an answer.
+      </p>
+    );
+  }
+
   return (
-    <div className="space-y-4">
-      {schema.blocks
-        .filter((b) => evaluateShowIf(b.show_if, visit.trades_in_scope, valueMap))
-        .map((block) => (
-          <section
-            key={block.id}
-            className="rounded-fp-lg border border-border bg-surface-elevated p-4 space-y-3"
-          >
-            <div className="flex items-center justify-between border-b border-border pb-2">
-              <h3 className="text-sm font-semibold text-ink">{block.title}</h3>
+    <div className="space-y-10">
+      {shown.map(({ block, segments, answered, total }) => (
+        <section key={block.id} id={`block-${block.id}`} className="scroll-mt-24">
+          <header className="flex items-baseline justify-between gap-3 border-b border-border-subtle pb-2">
+            <h3 className="text-base font-semibold tracking-[-0.01em] text-ink">{block.title}</h3>
+            <span className="fp-micro shrink-0 tabular-nums text-ink-muted">
               {block.trade && (
-                <span
-                  title={`${block.trade}: ${getTradeMeta(block.trade).description}`}
-                  className="rounded bg-surface-muted px-2 py-0.5 font-mono text-[11px] text-ink-muted"
-                >
-                  {getTradeMeta(block.trade).label}
+                <span title={`${block.trade}: ${getTradeMeta(block.trade).description}`}>
+                  {getTradeMeta(block.trade).label} ·{" "}
                 </span>
               )}
-            </div>
+              {answered}/{total} answered
+            </span>
+          </header>
 
-            {block.segments
-              .filter((seg) => evaluateShowIf(seg.show_if, visit.trades_in_scope, valueMap))
-              .map((seg) => (
-                <div key={seg.id} className="space-y-2.5">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-                    {seg.title}
-                  </div>
-                  {seg.items
-                    .filter((spec) => evaluateShowIf(spec.show_if, visit.trades_in_scope, valueMap))
-                    .map((spec) => {
-                      if (spec.type === "Title") {
-                        return (
-                          <h4 key={spec.id} className="pt-1 text-sm font-semibold text-ink">
-                            {spec.label}
-                          </h4>
-                        );
-                      }
-                      if (spec.type === "Description") {
-                        return (
-                          <p
-                            key={spec.id}
-                            className="rounded-fp border border-border bg-surface p-2.5 text-xs text-ink-muted"
-                          >
-                            {spec.description || spec.label}
-                          </p>
-                        );
-                      }
-
-                      const filled: FilledChecklistItem = visit.items[spec.id] ?? {
-                        item_id: spec.id,
-                        label: spec.label,
-                        type: spec.type,
-                        block_id: block.id,
-                        segment_id: seg.id,
-                        value: null,
-                        status: spec.type === "Signature" ? "needs_human" : "missing",
-                        evidence: [],
-                        human_locked: false,
-                      };
-
-                      const selected = selectedItemId === spec.id;
+          {segments.map(({ segment, items }) => (
+            <div key={segment.id} className="mt-5">
+              <div className="fp-micro pb-1 text-ink-muted">{segment.title}</div>
+              <ul className="divide-y divide-border-subtle">
+                {items.map(({ spec, filled }) => {
+                  if (!filled) {
+                    if (spec.type === "Title") {
                       return (
-                        <div
-                          key={spec.id}
-                          onClick={() => onSelect(spec.id)}
-                          className={`cursor-pointer rounded-fp border p-3 space-y-2 transition-colors ${
-                            selected
-                              ? "border-accent bg-surface-muted/60"
-                              : "border-border bg-surface hover:bg-surface-muted/30"
-                          }`}
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-xs font-semibold text-ink">{spec.label}</span>
-                              <span className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
-                                {spec.type}
-                              </span>
-                              {filled.human_locked && (
-                                <Lock className="h-3 w-3 text-status-human" aria-label="Human locked" />
-                              )}
-                            </div>
-                            <StatusBadge status={toBadge(filled.status)} />
-                          </div>
-                          {renderControl(spec, filled)}
-                        </div>
+                        <li key={spec.id} className="pb-1 pt-4 text-sm font-semibold text-ink">
+                          {spec.label}
+                        </li>
                       );
-                    })}
-                </div>
-              ))}
-          </section>
-        ))}
+                    }
+                    return (
+                      <li key={spec.id} className="max-w-prose py-3 text-xs leading-relaxed text-ink-muted">
+                        {spec.description || spec.label}
+                      </li>
+                    );
+                  }
+
+                  const selected = selectedItemId === spec.id;
+                  return (
+                    <li
+                      key={spec.id}
+                      data-item-id={spec.id}
+                      onClick={() => onSelect(spec.id)}
+                      className={`-mx-3 cursor-pointer space-y-2 border-l-2 px-3 py-3 transition-colors duration-150 ${
+                        selected
+                          ? "border-l-accent bg-surface-muted/60"
+                          : "border-l-transparent hover:bg-surface-muted/40"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="flex min-w-0 items-center gap-1.5 text-sm text-ink">
+                          <span className="min-w-0">{spec.label}</span>
+                          {filled.human_locked && (
+                            <Lock
+                              className="h-3 w-3 shrink-0 text-ink-muted"
+                              aria-label="Set by a person"
+                            />
+                          )}
+                        </span>
+                        <StatusMark status={filled.status} />
+                      </div>
+                      {renderControl(spec, filled)}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </section>
+      ))}
     </div>
   );
 }
