@@ -31,7 +31,10 @@ An open PR (draft or ready) is a claim. Two agents never work on the same scope 
 - **Numbers only from `docs/FACTS.md` (CI for known stale numbers).** If you change a number (a test count, a score), rerun the check, update `docs/FACTS.md` in the same PR and update every place that shows it.
 - **The deck is one file in two places (CI).** `docs/pitch.html` and `frontend/public/pitch.html` must be identical.
 - **The pitch sells the shipped local model (CI).** The demo runs `Qwen3.5-0.8B` on a 16 GB laptop. Do not put the 4B model on the deck or in spoken scripts. The README may list it as a research build only.
-- **Vendor-neutral product wording (CI).** In the deck and scripts, the cloud step is "one online review". Do not write "Gemini once", "one Gemini call" or "Big cloud AI". Partner names belong in the partner table and the README.
+- **Two audiences (user decision, 2026-11-29).**
+  - **Pitch materials** (`docs/pitch.html` and its copy, `docs/PITCH_AND_SUBMISSION.md`, `docs/DEMO_RUNBOOK.md`, the video script, the submission text): one pitch for every judge and partner. Name each partner where it does the work. The cloud step is "the Gemini review" (Google Gemini).
+  - **Product surfaces** (`README.md` and the app UI in `frontend/src/`): generic, like a product campaign. The cloud step is "online review". Partners appear only in the README partner table (CI).
+  - Never write "Gemini once" or "one Gemini call": the review runs 4 stages (CI). Never write "Big cloud AI".
 - **Plain language on screen.** Users and judges see plain names, for example "Old fuse box must be replaced". Rule codes (VDE-AR-N 4100, TRGS 519 and others) stay in tooltips and in the exported Reonic report. Add new hazard codes to `frontend/src/lib/tradeHazardMeta.ts` with a plain `shortTitle` and `meaning`.
 - **Honest claims.** The cloud review fills about 1 in 10 checklist items on real Reonic visits. Do not say it "fills the checklist". Tavily runs on saved citations until a key is set. Say so.
 - **Design is Simon's call.** `frontend/src/design-system/` and `frontend/src/routes/DesignPreview.tsx` belong to `@simonlampertcreativellc`. Do not edit them. A design PR needs his review.
