@@ -45,14 +45,28 @@ function resolveApiBase(): string {
 export const API_BASE = resolveApiBase();
 
 /** Real Reonic schema exported into the PWA precache, so standalone mode shows real data offline. */
-async function fetchDemoPack<T>(file: string): Promise<T | null> {
-  try {
-    const res = await fetch(`${import.meta.env.BASE_URL}demo-pack/${file}`);
-    if (!res.ok) return null;
-    return (await res.json()) as T;
-  } catch {
-    return null;
+const demoPackCache = new Map<string, Promise<unknown>>();
+
+function fetchDemoPack<T>(file: string): Promise<T | null> {
+  const cached = demoPackCache.get(file);
+  if (cached) return cached as Promise<T | null>;
+  if (typeof window === "undefined") return Promise.resolve(null);
+  // Offline without a service worker: a fetch can only fail and log a console error.
+  const swActive = typeof navigator !== "undefined" && !!navigator.serviceWorker?.controller;
+  if (typeof navigator !== "undefined" && navigator.onLine === false && !swActive) {
+    return Promise.resolve(null);
   }
+  const p = fetch(`${import.meta.env.BASE_URL}demo-pack/${file}`)
+    .then((res) => (res.ok ? (res.json() as Promise<T>) : null))
+    .catch(() => null);
+  demoPackCache.set(file, p);
+  return p;
+}
+
+// Warm the pack while online, so it is in memory before the basement.
+if (typeof window !== "undefined" && typeof navigator !== "undefined" && navigator.onLine !== false) {
+  void fetchDemoPack("schema.json");
+  void fetchDemoPack("real-pack-schema.json");
 }
 
 export function isLoopbackApiBase(base = API_BASE): boolean {
