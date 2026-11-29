@@ -37,7 +37,7 @@ flowchart LR
   B --> C["Trained local model<br/>Distil Labs, offline"]
   C --> D["Spoken warning<br/>Gradium"]
   C --> E["Visit back online"]
-  E --> F["One online review<br/>(Gemini today)"]
+  E --> F["One online review<br/>4 stages, once per visit"]
   F --> G["Planner: checklist with proof<br/>and owner-vs-photo mismatches"]
   G --> H["Report to Reonic HQ"]
   G --> I["Customer link<br/>missing photo + signature"]
