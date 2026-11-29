@@ -67,7 +67,7 @@ DOMAIN_VISUAL_LABELS: list[tuple[str, str]] = [
     ),
     (
         "heat_pump_outdoor_location",
-        "an outdoor exterior house wall, garden lawn, driveway, or air-source heat pump outdoor unit next to a fence or building",
+        "an outdoor air-source heat pump compressor fan unit, or a narrow side yard grass lawn and wooden boundary fence beside a ground-level wall",
     ),
     (
         "wallbox_garage_wall",
@@ -78,6 +78,13 @@ DOMAIN_VISUAL_LABELS: list[tuple[str, str]] = [
         "a person selfie, indoor office desk, keyboard, car dashboard, pet, food, or unrelated non-building object",
     ),
 ]
+
+_EXTRA_DOMAIN_PROMPTS: tuple[tuple[str, str], ...] = (
+    (
+        "roof_tiles_frankfurt_pan",
+        "a residential house exterior featuring a large pitched tiled roof with solar photovoltaic panels or solar thermal collectors",
+    ),
+)
 
 _EXTRA_UNRELATED_PROMPTS: tuple[str, ...] = (
     "a selfie photo or portrait of a person's face",
@@ -320,10 +327,16 @@ def _ensure_clip_loaded() -> bool:
         device = "mps" if torch.backends.mps.is_available() else "cpu"
         model = model.to(device).eval()
 
-        prompts = [desc for _, desc in DOMAIN_VISUAL_LABELS] + list(_EXTRA_UNRELATED_PROMPTS)
-        prompt_tags = [tag for tag, _ in DOMAIN_VISUAL_LABELS] + [
-            UNRELATED_VISUAL_TAG for _ in _EXTRA_UNRELATED_PROMPTS
-        ]
+        prompts = (
+            [desc for _, desc in DOMAIN_VISUAL_LABELS]
+            + [desc for _, desc in _EXTRA_DOMAIN_PROMPTS]
+            + list(_EXTRA_UNRELATED_PROMPTS)
+        )
+        prompt_tags = (
+            [tag for tag, _ in DOMAIN_VISUAL_LABELS]
+            + [tag for tag, _ in _EXTRA_DOMAIN_PROMPTS]
+            + [UNRELATED_VISUAL_TAG for _ in _EXTRA_UNRELATED_PROMPTS]
+        )
         text_inputs = processor(text=prompts, return_tensors="pt", padding=True)
         text_inputs = {k: v.to(device) for k, v in text_inputs.items()}
         with torch.no_grad():
@@ -365,13 +378,10 @@ def _clip_visual_tag(image_bytes: bytes) -> tuple[str, float, bool] | None:
         logits = (image_features @ _CLIP_TEXT_FEATURES.T) * logit_scale
         probs = logits.softmax(dim=-1)[0].detach().cpu().tolist()
 
-    # Aggregate probabilities by canonical tag (summing the negative unrelated prompts cleanly).
+    # Aggregate softmax probability mass across synonymous prompts for each canonical tag.
     tag_probs: dict[str, float] = {}
     for tag, prob in zip(_CLIP_PROMPT_TAGS, probs, strict=True):
-        if tag == UNRELATED_VISUAL_TAG:
-            tag_probs[tag] = tag_probs.get(tag, 0.0) + float(prob)
-        else:
-            tag_probs[tag] = max(tag_probs.get(tag, 0.0), float(prob))
+        tag_probs[tag] = tag_probs.get(tag, 0.0) + float(prob)
 
     unrelated_prob = tag_probs.get(UNRELATED_VISUAL_TAG, 0.0)
     domain_items = [(t, p) for t, p in tag_probs.items() if t != UNRELATED_VISUAL_TAG]

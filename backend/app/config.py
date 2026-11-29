@@ -18,7 +18,7 @@ class Settings(BaseSettings):
 
     reonic_data_dir: str = "data/sample-reonic-challenge"
     local_slm_url: str = "http://127.0.0.1:8080/v1/chat/completions"
-    local_slm_model: str = "fieldproof-qwen3.5-2b-q4"
+    local_slm_model: str = "fieldproof-qwen3.5-0.8b-iter2-q6_k"
     vision_backend: str = "clip"
 
     gemini_api_key: str = ""
