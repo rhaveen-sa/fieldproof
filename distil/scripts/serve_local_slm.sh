@@ -4,8 +4,12 @@ set -euo pipefail
 # Serve a quantized FieldProof Distil Labs GGUF model locally on Apple Silicon (Metal)
 # via llama-server with an OpenAI-compatible endpoint for backend.app.services.local_slm.
 #
-# 16 GB Apple Silicon safety defaults:
-#   - Safe default tier is 0.8b (fieldproof-qwen3.5-0.8b-iter2-q8_0.gguf, 774 MiB, 100% hazard recall).
+# Apple M4 (16 GB) optimized defaults:
+#   - Safe default tier is 0.8b (prefers Iter 2 Q6_K: 600.57 MiB, 100% parity w/ Q8_0,
+#     1.41x faster at ~1.47s avg / 94.2 tok/s; falls back cleanly to Iter 2 Q8_0 -> Iter 1 Q8_0).
+#   - Enables Flash Attention (--flash-attn on) and bounded 256 MiB prompt KV/SSM prefix
+#     caching (--cache-ram 256) so the 695-token system prompt is cached across captures
+#     (4x faster prefill: ~422 ms -> ~105 ms).
 #   - Explicit opt-in SLM_TIER=4b serves fieldproof-qwen3.5-4b-iter2-q4_k_m.gguf with
 #     GPU offload strictly capped at -ngl 20 to prevent Metal watchdog panics on 16 GB Macs.
 #   - Refuses to start a second llama-server if one is already running.
@@ -13,27 +17,40 @@ set -euo pipefail
 # Usage:
 #   ./distil/scripts/serve_local_slm.sh [path/to/model.gguf] [extra llama-server args...]
 #   SLM_TIER=4b ./distil/scripts/serve_local_slm.sh
+#   SLM_QUANT=q8_0 ./distil/scripts/serve_local_slm.sh
 #
 # Environment overrides:
 #   SLM_TIER          Model tier: "0.8b" (safe default) or "4b" (capped at -ngl 20)
-#   SLM_GGUF          Explicit path to GGUF file (overrides SLM_TIER default)
+#   SLM_QUANT         Optional 0.8b quant preference: "q6_k" (default), "q8_0", or "q4_k_m"
+#   SLM_GGUF          Explicit path to GGUF file (overrides SLM_TIER / SLM_QUANT)
 #   LLAMA_SERVER_BIN  Explicit path to llama-server binary
 #   SLM_HOST          Bind host (default: 127.0.0.1)
 #   SLM_PORT          Bind port (default: 8080)
 #   SLM_CTX_SIZE      Context window tokens (default: 2048 for 16 GB RAM safety)
 #   SLM_GPU_LAYERS    Metal offload layers (default: 99 for 0.8b; strictly capped at 20 for 4b)
 #   SLM_PARALLEL      Server slot count (default: 1 for minimal SSM/KV overhead on M4)
+#   SLM_CACHE_RAM     Prompt cache RAM cap in MiB (default: 256 for safe prefix caching)
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 
 TIER="${SLM_TIER:-0.8b}"
+QUANT="${SLM_QUANT:-q6_k}"
 case "${TIER}" in
   0.8b|0.8B)
     TIER="0.8b"
-    DEFAULT_GGUF="${REPO_ROOT}/distil/models/fieldproof-qwen3.5-0.8b-iter2-q8_0.gguf"
-    if [[ ! -f "${DEFAULT_GGUF}" && -f "${REPO_ROOT}/distil/models/fieldproof-qwen3.5-0.8b-iter1-q8_0.gguf" ]]; then
-      DEFAULT_GGUF="${REPO_ROOT}/distil/models/fieldproof-qwen3.5-0.8b-iter1-q8_0.gguf"
+    QUANT_LOWER="$(echo "${QUANT}" | tr '[:upper:]' '[:lower:]')"
+    DEFAULT_GGUF="${REPO_ROOT}/distil/models/fieldproof-qwen3.5-0.8b-iter2-${QUANT_LOWER}.gguf"
+    if [[ ! -f "${DEFAULT_GGUF}" ]]; then
+      for fallback in \
+        "${REPO_ROOT}/distil/models/fieldproof-qwen3.5-0.8b-iter2-q6_k.gguf" \
+        "${REPO_ROOT}/distil/models/fieldproof-qwen3.5-0.8b-iter2-q8_0.gguf" \
+        "${REPO_ROOT}/distil/models/fieldproof-qwen3.5-0.8b-iter1-q8_0.gguf"; do
+        if [[ -f "${fallback}" ]]; then
+          DEFAULT_GGUF="${fallback}"
+          break
+        fi
+      done
     fi
     DEFAULT_GPU_LAYERS=99
     ;;
@@ -59,6 +76,7 @@ PORT="${SLM_PORT:-8080}"
 CTX_SIZE="${SLM_CTX_SIZE:-2048}"
 PARALLEL="${SLM_PARALLEL:-1}"
 GPU_LAYERS="${SLM_GPU_LAYERS:-$DEFAULT_GPU_LAYERS}"
+CACHE_RAM="${SLM_CACHE_RAM:-256}"
 
 # Strictly cap GPU offload layers to 20 for 4B tier/weights on 16 GB Macs.
 MODEL_BASENAME_LOWER="$(basename "${MODEL_PATH}" | tr '[:upper:]' '[:lower:]')"
@@ -83,7 +101,7 @@ if [[ ! -f "${MODEL_PATH}" ]]; then
   if [[ "${TIER}" == "4b" ]]; then
     echo "  ${REPO_ROOT}/distil/tmp/merge-venv/bin/python ${REPO_ROOT}/distil/scripts/merge_and_quantize.py --adapter-dir distil/models/qwen3.5-4b-iter2 --output-gguf distil/models/fieldproof-qwen3.5-4b-iter2-q4_k_m.gguf --quant Q4_K_M" >&2
   else
-    echo "  ${REPO_ROOT}/distil/tmp/merge-venv/bin/python ${REPO_ROOT}/distil/scripts/merge_and_quantize.py" >&2
+    echo "  ${REPO_ROOT}/distil/tmp/merge-venv/bin/python ${REPO_ROOT}/distil/scripts/merge_and_quantize.py --adapter-dir distil/models/qwen3.5-0.8b-iter2 --output-gguf distil/models/fieldproof-qwen3.5-0.8b-iter2-q6_k.gguf --quant Q6_K" >&2
   fi
   exit 1
 fi
@@ -112,7 +130,7 @@ LLAMA_SERVER="$(find_llama_server)" || {
   exit 1
 }
 
-echo "[serve_local_slm] tier   : ${TIER} (ctx=${CTX_SIZE}, np=${PARALLEL}, ngl=${GPU_LAYERS})"
+echo "[serve_local_slm] tier   : ${TIER} (ctx=${CTX_SIZE}, np=${PARALLEL}, ngl=${GPU_LAYERS}, fa=on, cache_ram=${CACHE_RAM}MiB)"
 echo "[serve_local_slm] binary : ${LLAMA_SERVER}"
 echo "[serve_local_slm] model  : ${MODEL_PATH}"
 echo "[serve_local_slm] listen : http://${HOST}:${PORT}/v1/chat/completions"
@@ -125,7 +143,7 @@ exec "${LLAMA_SERVER}" \
   -ngl "${GPU_LAYERS}" \
   -c "${CTX_SIZE}" \
   -np "${PARALLEL}" \
-  --ctx-checkpoints 0 \
-  --cache-ram 0 \
+  --flash-attn on \
+  --cache-ram "${CACHE_RAM}" \
   --chat-template-kwargs '{"enable_thinking": false}' \
   "$@"
