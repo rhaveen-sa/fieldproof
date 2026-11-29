@@ -17,7 +17,8 @@ from contracts.schemas import PhotoCheckInput
 logger = logging.getLogger(__name__)
 
 UNRELATED_VISUAL_TAG = "unrelated_non_site_photo"
-CLIP_MODEL_ID = "openai/clip-vit-base-patch32"
+# Large CLIP: 38/40 correct on hand-labelled Reonic photos vs 34/40 for base (docs/FACTS.md).
+CLIP_MODEL_ID = "openai/clip-vit-large-patch14"
 CLIP_MIN_DOMAIN_CONFIDENCE = 0.22
 
 DOMAIN_VISUAL_LABELS: list[tuple[str, str]] = [
