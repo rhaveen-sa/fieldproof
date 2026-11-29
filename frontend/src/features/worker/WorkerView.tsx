@@ -664,7 +664,6 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
       const dictation = new DeviceDictation(lang, startedAt);
       if (await dictation.start()) {
         dictationRef.current = dictation;
-        setRecordingNotice("No signal. Using the phone's own dictation.");
         return true;
       }
     }
@@ -682,7 +681,6 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
       partialAudioRef.current = rec.audio;
       if (await startOfflineCapture(startedAtRef.current, dictationLang)) return;
     }
-    setRecordingNotice("No signal. Recording is kept and transcribed when you're back online.");
   };
 
   const handleStart = async (withRecording: boolean) => {
@@ -703,7 +701,6 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           ok = await startOfflineCapture(startedAt, dictationLang);
           if (!ok) {
             ok = await recorder.start();
-            if (ok) setRecordingNotice("No signal. Recording is kept and transcribed when you're back online.");
           }
         } else {
           const live = new LiveTranscriptionStream({
