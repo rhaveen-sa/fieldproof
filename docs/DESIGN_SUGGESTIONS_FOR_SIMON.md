@@ -1,5 +1,8 @@
 # Design and UX Suggestions for `@simonlampertcreativellc`
 
+> [!IMPORTANT]
+> **Demo freeze:** Do not restart the backend or reset the demo stack before the presentation. The 3 Reonic visits are cached and open instantly.
+
 These notes share concrete visual and UX polish ideas observed across the current prototype.
 You own `frontend/src/design-system/` and `/design-preview`, so you have the final call on every change.
 Engineering did not touch any file inside `frontend/src/design-system/` or `frontend/src/routes/DesignPreview.tsx`.

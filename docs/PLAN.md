@@ -12,16 +12,16 @@
 
 | Component | Location | Shipped Status |
 | :--- | :--- | :--- |
-| Worker, Planner, Stage, Verify, Checklist, Pitch routes | `frontend/src/features/*`, `frontend/src/App.tsx` | Shipped across all `8` routes (`28/28` Playwright mobile QA pass) |
+| Worker, Planner, Stage, Verify, Checklist, Pitch routes | `frontend/src/features/*`, `frontend/src/App.tsx` | Shipped across all `8` routes (`56/56` Playwright mobile and browser QA pass) |
 | Design system and sandbox | `frontend/src/design-system/`, `frontend/src/routes/DesignPreview.tsx` | Shipped by `@simonlampertcreativellc` per `DESIGN.md` |
 | Deterministic pixel QA (Tier 0) | `frontend/src/lib/canvasQuality.ts`, `backend/app/services/vision_tagger.py` | Shipped (`4` to `18 ms` blur, glare, dark, 4-corner obstruction, `24x24` text acutance) |
 | Offline CLIP + heuristic vision tagger | `backend/app/services/vision_tagger.py` | Shipped (`openai/clip-vit-base-patch32` on MPS, `14` domain labels + unrelated guard) |
-| Edge Distil Labs SLM + M4 scripts | `backend/app/services/local_slm.py`, `distil/scripts/serve_local_slm.sh` | Shipped (`0.8B Q6_K` `600.57 MiB` default at `1,474.8 ms` warm avg; `4B Q4_K_M` `89.63%` Champion) |
+| Edge Distil Labs SLM + M4 scripts | `backend/app/services/local_slm.py`, `distil/scripts/serve_local_slm.sh` | Shipped (`Qwen3.5-0.8B Q6_K` `600.57 MiB` default at `77.78%` vs `79.63%` teacher and `1.3` to `1.5 s` per photo; `Qwen3.5-4B` `89.63%` is a research build only and not on the deck) |
 | Gradium voice STT / TTS + offline dictation | `backend/app/services/gradium_stream.py`, `gradium_voice.py`, `frontend/src/features/worker/` | Shipped (live WS `/api/voice/stream`, batch `/api/voice/transcribe`, `/api/voice/speak`, `@capgo/capacitor-speech-recognition`) |
 | Dynamic Reonic schema + Gemini 4-stage pipeline | `backend/app/services/checklist_engine.py`, `gemini_pipeline.py` | Shipped (`6` trades, `6` German rules, `data/reonic-challenge/` `78` items / `18` image slots / `48` photos / `3` transcripts) |
-| Embedded ClickHouse `chdb` + Eval Lab | `backend/app/services/clickhouse_store.py`, `evals/run_evals.py` | Shipped (`5` baseline visits expanding to `10`, `9`-model Distil curve, override diff log) |
+| Embedded ClickHouse `chdb` + Eval Lab | `backend/app/services/clickhouse_store.py`, `evals/run_evals.py` | Shipped (`10/10` synthetic visits pass, `9`-model Distil curve, override diff log) |
 | Non-blocking export + Customer Check Link | `frontend/src/features/shared/ReonicHqExportBar.tsx`, `VerifyView.tsx` | Shipped (`reonic-h360-site-visit-report-v1`, `submitted_with_warnings`, human `SignatureCanvas`) |
-| Pitch pack and demo runbook | `docs/pitch.html`, `docs/FieldProof_AI_Pitch_Deck.pptx`, `docs/PITCH_AND_SUBMISSION.md`, `docs/DEMO_RUNBOOK.md` | Shipped (`46/46` pytest, `28/28` Playwright mobile, `5/5` evals) |
+| Pitch pack and demo runbook | `docs/pitch.html`, `docs/FieldProof_AI_Pitch_Deck.pptx`, `docs/PITCH_AND_SUBMISSION.md`, `docs/DEMO_RUNBOOK.md` | Shipped (`62/62` pytest, `56/56` Playwright mobile and browser QA, `10/10` evals) |
 
 ---
 
@@ -43,7 +43,7 @@
 
 ### Phase 3: Office Planner Cockpit and Reonic Export (`/planner`, `/stage`, `/checklist-preview`)
 
-- **3-pane review:** Shows `Needs Attention`, side-by-side `Homeowner Said vs Photo Shows` diffs and dynamic Reonic checklist items. It attaches Tavily citations (`VDE-AR-N-4100`, `TRGS-519`, `TA-LAERM`, `DIN-18015`, `ENWG-14A`, `VDE-AR-N-4105`).
+- **3-pane review:** Shows `Needs Attention`, side-by-side `Homeowner Said vs Photo Shows` diffs and dynamic Reonic checklist items. It attaches saved Tavily citations (`VDE-AR-N-4100`, `TRGS-519`, `TA-LAERM`, `DIN-18015`, `ENWG-14A`, `VDE-AR-N-4105`) until `TAVILY_API_KEY` is set.
 - **Real Reonic pack switcher:** Loads official `Reonic #1` through `Reonic #3` visits alongside synthetic `visit_01` through `visit_10`.
 - **ClickHouse Eval Lab:** Displays `fieldproof.eval_runs` (`9`-model Distil curve) and `fieldproof.override_diffs` from `chdb`.
 - **Non-blocking export:** `ReonicHqExportBar.tsx` outputs `reonic-h360-site-visit-report-v1` JSON with `submission_mode` (`complete` or `submitted_with_warnings`) and `open_warnings`.

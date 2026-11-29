@@ -86,13 +86,13 @@ Judge `zai.glm-5.3-low-thinking` scored `llm-as-a-judge-reference-free` against 
 | Iter 1 `Qwen3.5-0.8B` | `d29d43b7` (`1,503` rows) | `55.56%` (`75/135`) | `69.5%` | `100.0%` / `98.5%` | `96.5%` / `99.1%` | `92.0%` |
 | Iter 1 `Qwen3.5-2B` | `f29c00d2` (`1,503` rows) | `66.67%` (`90/135`) | `83.1%` | `66.67%` | `66.67%` | `66.67%` |
 | Iter 2 `Qwen3.5-2B` | `f609dded` (`2,085` rows) | `68.89%` (`93/135`) | `85.9%` | `100.0%` / `98.5%` | `97.4%` / `98.2%` | `92.0%` |
-| **Iter 2 `Qwen3.5-0.8B` (Default)** | `e4a6aafa` (`2,085` rows) | **`77.78%` (`105/135`)** | **`97.7%`** | **`100.0%` / `100.0%`** | **`100.0%` (`115/115`) / `98.3%`** | **`92.0%`** |
-| **Iter 2 `Qwen3.5-4B` (Champion)** | `0f07dac5` (`2,085` rows) | **`89.63%` (`121/135`)** | **`127.3%`** | **`100.0%` / `100.0%`** | **`100.0%` (`115/115`) / `100.0%`** | **`100.0%` (`25/25`)** |
+| **Iter 2 `Qwen3.5-0.8B` (Shipped default)** | `e4a6aafa` (`2,085` rows) | **`77.78%` (`105/135`)** | **`97.7%`** | **`100.0%` / `100.0%`** | **`100.0%` (`115/115`) / `98.3%`** | **`92.0%`** |
+| Iter 2 `Qwen3.5-4B` (Research build, not on deck) | `0f07dac5` (`2,085` rows) | `89.63%` (`121/135`) | `127.3%` | `100.0%` / `100.0%` | `100.0%` (`115/115`) / `100.0%` | `100.0%` (`25/25`) |
 
 Key takeaways from `distil/run-log.md`:
 
-- **105x jump on `0.8B`:** Fine-tuning lifts `Qwen3.5-0.8B` from `0.74%` to `77.78%` with `100.0%` hazard recall (`115/115`).
-- **4B beats the cloud teacher by `+10.0` points:** Iter 2 `Qwen3.5-4B` (`89.63%`) outperforms `zai.glm-5.3-low-thinking` (`79.63%`) with zero missed hazards and zero missed conflicts.
+- **Shipped local model (`Qwen3.5-0.8B`):** Fine-tuning lifts `Qwen3.5-0.8B` from `0.74%` to `77.78%` against the `79.63%` teacher with `100.0%` hazard recall (`115/115`).
+- **Research build only (`Qwen3.5-4B`):** Iter 2 `Qwen3.5-4B` scores `89.63%` (`121/135`) on the held-out exam. It is too large for a 16 GB laptop by default and does not ship on the demo laptop or pitch deck.
 
 ### 2.6 Why Pixel CV and CLIP Sit in Front of the SLM
 
@@ -134,7 +134,7 @@ Running unguarded LLMs on a `16 GB` Mac causes Metal watchdog panics during live
 
 - **Default `0.8B Q6_K` (`600.57 MiB`):** Benchmarked on a 20-row held-out set plus 3 live cases (`distil/run-log.md`). With `--flash-attn on` and `--cache-ram 256`, `Q6_K` cuts warm latency by `29.0%` (`2,078.5 ms` -> `1,474.8 ms`, min `703 ms`). It raises decode speed by `+22%` (`77.1` -> `94.2 tok/s`) and cuts prefill `4x` (`421.7 ms` -> `105.5 ms`). It keeps `100%` parity (`20/20` JSON valid, `1.000` Hazard F1, `3/3` live pass).
 - **Context and Concurrency Caps:** Enforces `-c 2048` (`SLM_CTX_SIZE=2048`) and `-np 1` (`SLM_PARALLEL=1`) to bound KV/SSM buffers.
-- **Opt-In `4B` GPU Cap:** `SLM_TIER=4b` serves `fieldproof-qwen3.5-4b-iter2-q4_k_m.gguf` (`2,583.32 MiB`) with `-ngl 20` (`~1,800 MiB` VRAM cap) instead of full offload.
+- **Research-Build `4B` GPU Cap (Not Shipped):** `SLM_TIER=4b` is an opt-in research build only (`fieldproof-qwen3.5-4b-iter2-q4_k_m.gguf`, `2,583.32 MiB`) with `-ngl 20` (`~1,800 MiB` VRAM cap) instead of full offload. It does not ship on the demo laptop or pitch deck.
 - **Single-Instance Guard:** `pgrep -f '[l]lama-server'` blocks launching a second server process.
 - **Subprocess-Isolated Merging:** `merge_and_quantize.py` shards merged weights at `2 GB` in a child process so macOS reclaims RSS before GGUF conversion.
 
