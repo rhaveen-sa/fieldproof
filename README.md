@@ -1,17 +1,52 @@
 # FieldProof AI
 
-**FieldProof AI** automates residential solar, battery, heat pump, wallbox, HEMS and grid-registration surveys.
-It runs offline in zero-signal basements, catches hazards early and fills Reonic checklists without locking the submit button.
+**A site-visit helper for solar and heat-pump installers. It works in a basement with no signal and catches costly problems before install day.**
+
+[![Live app](https://img.shields.io/badge/Live_app-open-ff5500)](https://rhaveen-sa.github.io/fieldproof-ai/)
+[![Pitch deck](https://img.shields.io/badge/Pitch_deck-open-111111)](https://rhaveen-sa.github.io/fieldproof-ai/pitch.html)
+![Backend tests](https://img.shields.io/badge/backend_tests-62%2F62-2ea44f)
+![Browser tests](https://img.shields.io/badge/browser_tests-56%2F56_on_4_devices-2ea44f)
+![Aikido](https://img.shields.io/badge/Aikido-0_open_issues-2ea44f)
+![Offline model](https://img.shields.io/badge/offline_model-0.7%25_%E2%86%92_77.8%25-ff5500)
 
 Built for the **Reonic: Site Visit Copilot** track at Big Berlin Hack 2026.
 
-- **Repository:** https://github.com/rhaveen-sa/fieldproof-ai
-- **Live Offline PWA:** https://rhaveen-sa.github.io/fieldproof-ai/
-- **Live Web Pitch Deck (HTML):** https://rhaveen-sa.github.io/fieldproof-ai/pitch.html (press `F` fullscreen, `N` notes, `G` grid, `Cmd+P` PDF; local [docs/pitch.html](docs/pitch.html) plus `/pitch` route)
-- **Pitch and Submission Pack:** [docs/PITCH_AND_SUBMISSION.md](docs/PITCH_AND_SUBMISSION.md)
-- **Pitch Deck (.pptx):** [docs/FieldProof_AI_Pitch_Deck.pptx](docs/FieldProof_AI_Pitch_Deck.pptx)
-- **Live Demo Runbook:** [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md)
-- **Design System Sandbox (`/design-preview`):** https://rhaveen-sa.github.io/fieldproof-ai/design-preview
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/assets/screenshots/worker-start.png" width="260" alt="Start screen of the worker app"><br><sub><b>1. Start the visit</b><br>On the phone, also offline.</sub></td>
+    <td align="center" width="33%"><img src="docs/assets/screenshots/worker-hazard.png" width="260" alt="Offline warning: old fuse box must be replaced, extra cost about 2,500 euros"><br><sub><b>2. Warning on the spot</b><br>The trained local model runs with no internet.</sub></td>
+    <td align="center" width="33%"><img src="docs/assets/screenshots/verify.png" width="260" alt="Customer page to send a missing photo and sign"><br><sub><b>3. Customer link</b><br>Missing photos and the signature come later.</sub></td>
+  </tr>
+</table>
+
+<p align="center"><img src="docs/assets/screenshots/planner.png" width="900" alt="Office planner with real Reonic visit 1: five risks worth 8,100 euros and an owner-versus-photo mismatch"><br>
+<sub><b>4. Office planner, real Reonic visit 1.</b> The owner said clay tiles. The photos show fibre cement panels (possible asbestos). 5 risks worth €8,100 on one visit.</sub></p>
+
+## What it does
+
+| Step | Where | What happens |
+| :--- | :--- | :--- |
+| 1. Photo check | On the phone | Finds blurry, dark or glary photos, a finger on the lens and labels you cannot read. Asks for a new photo at once. |
+| 2. Offline warning | On the phone or laptop, no internet | Our small model, trained with Distil Labs, reads the photo and the voice note. It warns about an old fuse box, an asbestos roof, a loud heat pump, wall drilling or no internet for the control box. It says which photo is still missing, out loud. |
+| 3. Online review | Once, after the visit | Drafts the Reonic checklist, links each answer it fills to its photo and finds where the owner said something different from the photos. |
+| 4. Report | Office and customer | The report can always be sent, with open items listed. The customer sends missing photos and signs later by link. The AI never signs. |
+
+```mermaid
+flowchart LR
+  A["Phone in the basement<br/>(no signal)"] --> B["Photo check<br/>blur, glare, finger"]
+  B --> C["Trained local model<br/>Distil Labs, offline"]
+  C --> D["Spoken warning<br/>Gradium"]
+  C --> E["Visit back online"]
+  E --> F["One online review<br/>4 stages, once per visit"]
+  F --> G["Planner: checklist with proof<br/>and owner-vs-photo mismatches"]
+  G --> H["Report to Reonic HQ"]
+  G --> I["Customer link<br/>missing photo + signature"]
+  F -. results .-> J[("ClickHouse<br/>test results")]
+```
+
+**Why a trained small model and not a plain image classifier?** A classifier gives one label per photo. Our model reads the photo tag, the worker's spoken note in German or English and the checklist that is still open. It returns the hazard, the cost risk and the next missing photo as strict JSON, all offline. On 135 unseen test cases it went from 0.7% before training to 77.8% after training. The big cloud teacher model scores 79.6%. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/FACTS.md](docs/FACTS.md).
+
+**Links:** [Live app](https://rhaveen-sa.github.io/fieldproof-ai/) · [Pitch deck](https://rhaveen-sa.github.io/fieldproof-ai/pitch.html) · [Pitch and submission pack](docs/PITCH_AND_SUBMISSION.md) · [Demo runbook](docs/DEMO_RUNBOOK.md) · [Partner proof](docs/PARTNER_PROOF.md) · [Aikido scan](docs/AIKIDO_SCAN.md) · [Rules for agents](AGENTS.md)
 
 ## Reonic submission checklist
 
