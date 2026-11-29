@@ -147,58 +147,56 @@ td{padding:9px 10px;border-bottom:1px solid var(--fp-border-subtle);font-size:14
     </section>
 
     <!-- SLIDE 03 -->
-    <section class="slide" data-dark="0" data-note="Do not waste LLM tokens on blurry photos. Run pixel math at Tier 0, run local Distil SLM per clean shot at Tier 1 and invoke Gemini once at visit end.">
+    <section class="slide" data-dark="0" data-note="Simple photo checks cost nothing. Our trained offline AI checks every good photo. One online review at the end drafts the checklist. Today that review runs on Gemini, and the step works with any model.">
       <div>
         <p class="mono" style="color:var(--fp-accent-text)">[03 · HYBRID 3-TIER PIPELINE]</p>
-        <h2>Simple checks first. Small offline AI per photo. Big cloud AI once.</h2>
+        <h2>Simple checks first. Offline AI on every photo. One online review at the end.</h2>
       </div>
       <table>
-        <thead><tr><th>Step</th><th>Where it runs</th><th>What it does</th><th>Cloud cost</th></tr></thead>
+        <thead><tr><th>Step</th><th>Where it runs</th><th>What it does</th><th>Needs internet</th></tr></thead>
         <tbody>
           <tr>
             <td><strong>1 · Instant</strong><br><span class="micro">Photo check</span></td>
             <td>On the phone</td>
             <td>Finds blurry, dark or glary photos, a finger on the lens and labels you cannot read. Asks for a new photo.</td>
-            <td><strong>None</strong></td>
+            <td><strong>No</strong></td>
           </tr>
           <tr>
             <td><strong>2 · Offline</strong><br><span class="micro">Small trained AI</span></td>
             <td>On the laptop or phone, no internet</td>
             <td>Reads the photo and the voice note. Warns about an old fuse box, an asbestos roof, a loud heat pump, wall drilling or no internet. Says which photo is still missing.</td>
-            <td><strong>None</strong></td>
+            <td><strong>No</strong></td>
           </tr>
           <tr>
-            <td><strong>3 · After the visit</strong><br><span class="micro">Cloud check</span></td>
+            <td><strong>3 · After the visit</strong><br><span class="micro">Online review</span></td>
             <td>Online, once per visit</td>
             <td>Drafts the Reonic checklist, links each answer to its photo and finds where the customer said something different. Only a person can sign.</td>
-            <td><strong>Once per visit</strong></td>
+            <td><strong>Yes, once</strong></td>
           </tr>
         </tbody>
       </table>
     </section>
 
     <!-- SLIDE 04 -->
-    <section class="slide" data-dark="0" data-note="The laptop demo runs the fine-tuned Qwen3.5-0.8B offline: base model 0.74%, fine-tuned 77.78% on 135 held-out rows, 100% hazard recall. The 4B variant reaches 89.63%, 10 points above the teacher, but needs more RAM than the 16 GB demo laptop. 57 backend tests, 28 mobile browser tests and 10 of 10 synthetic visits pass.">
+    <section class="slide" data-dark="0" data-note="We ship one small model that runs on the laptop with no internet. Before training it got 0.74% of 135 unseen test cases right. After training with Distil Labs it gets 77.78%, almost the 79.63% of the big cloud teacher model, and it caught every hazard in the test set. Bigger trained models need more memory than a phone or a 16 GB laptop, so we do not ship them.">
       <div>
         <p class="mono" style="color:var(--fp-accent-text)">[04 · HOW WE TESTED IT]</p>
-        <h2>Offline 0.8B: 0.7% to 77.8%. The 4B beats the teacher.</h2>
+        <h2>Our local model: almost as good as the big cloud model, with no internet.</h2>
       </div>
       <div class="grid-12">
         <div class="col-4 panel">
-          <div class="micro">HELD-OUT 135-ROW CHAMPION</div>
-          <div class="kpi" style="font-size:clamp(3rem,6vw,4.5rem);margin-top:6px">89.6%</div>
+          <div class="micro">LOCAL MODEL · 135 UNSEEN TEST CASES</div>
+          <div class="kpi" style="font-size:clamp(3rem,6vw,4.5rem);margin-top:6px">77.8%</div>
           <div class="segbar" aria-hidden="true">
             <span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span>
-            <span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg next"></span>
+            <span class="seg"></span><span class="seg"></span><span class="seg next"></span><span class="seg next"></span><span class="seg next"></span>
           </div>
-          <p class="mono" style="margin:6px 0 0;color:var(--fp-ok)">✓ 100% Hazard &amp; Conflict Recall</p>
+          <p class="mono" style="margin:6px 0 0;color:var(--fp-ok)">✓ Caught every hazard in the test set</p>
         </div>
         <div class="col-8 panel">
-          <div class="bar-row"><span class="mono">Before training</span><div class="bar-track"><div class="bar-fill" style="width:1%"></div></div><span class="mono">0.74%</span></div>
-          <div class="bar-row"><span class="mono"><strong>Trained small model (demo)</strong></span><div class="bar-track"><div class="bar-fill" style="width:78%"></div></div><span class="mono">77.78%</span></div>
-          <div class="bar-row"><span class="mono">Trained 2B model</span><div class="bar-track"><div class="bar-fill" style="width:69%"></div></div><span class="mono">68.89%</span></div>
-          <div class="bar-row"><span class="mono">Big teacher model</span><div class="bar-track"><div class="bar-fill" style="width:80%"></div></div><span class="mono">79.63%</span></div>
-          <div class="bar-row" style="border-bottom:none"><span class="mono"><strong>Trained 4B model (best)</strong></span><div class="bar-track"><div class="bar-fill champ" style="width:90%"></div></div><span class="mono" style="color:var(--fp-accent-text)"><strong>89.63%</strong></span></div>
+          <div class="bar-row"><span class="mono">Local model before training</span><div class="bar-track"><div class="bar-fill" style="width:1%"></div></div><span class="mono">0.7%</span></div>
+          <div class="bar-row"><span class="mono"><strong>Local model after training (runs on the laptop)</strong></span><div class="bar-track"><div class="bar-fill champ" style="width:78%"></div></div><span class="mono" style="color:var(--fp-accent-text)"><strong>77.8%</strong></span></div>
+          <div class="bar-row" style="border-bottom:none"><span class="mono">Big cloud model (needs internet)</span><div class="bar-track"><div class="bar-fill" style="width:80%"></div></div><span class="mono">79.6%</span></div>
         </div>
       </div>
       <div class="rule-row">
@@ -243,7 +241,7 @@ td{padding:9px 10px;border-bottom:1px solid var(--fp-border-subtle);font-size:14
       </div>
       <div class="grid-12">
         <div class="col-6 panel"><div class="mono" style="color:var(--fp-accent)">01 · CLOSED STEEL DOORS</div><p style="margin:8px 0 0;font-size:14px">A camera cannot see inside a closed cabinet. The app asks the worker to open it and take the photo again. It does not guess.</p></div>
-        <div class="col-6 panel"><div class="mono" style="color:var(--fp-accent)">02 · THE CLOUD DRAFT IS EARLY</div><p style="margin:8px 0 0;font-size:14px">On a real Reonic visit, the cloud step filled about 8% of the checklist and took about 2 minutes. The office still fills the rest. The offline warnings are the strong part today.</p></div>
+        <div class="col-6 panel"><div class="mono" style="color:var(--fp-accent)">02 · THE ONLINE REVIEW IS EARLY</div><p style="margin:8px 0 0;font-size:14px">On real Reonic visits, the online review filled about 1 in 10 checklist items and took about 2 to 3 minutes. The office still fills the rest. The offline warnings are the strong part today.</p></div>
         <div class="col-6 panel"><div class="mono" style="color:var(--fp-accent)">03 · SHINY LABELS</div><p style="margin:8px 0 0;font-size:14px">Shiny metal labels can look blurry to the check. The worker can keep the photo anyway, so the visit never gets stuck.</p></div>
         <div class="col-6 panel"><div class="mono" style="color:var(--fp-accent)">04 · HUMAN-ONLY SIGNATURES</div><p style="margin:8px 0 0;font-size:14px">The AI never signs for the customer. A person signs on site or later by link.</p></div>
       </div>

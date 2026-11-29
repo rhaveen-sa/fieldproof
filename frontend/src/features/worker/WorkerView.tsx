@@ -1296,7 +1296,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           <div className="space-y-3">
             <CaptureButton
               variant="secondary"
-              label={verifyingVisit ? "Running Gemini verifier" : "Finish visit & run Gemini verifier"}
+              label={verifyingVisit ? "Running online review" : "Finish visit & run online review"}
               busy={verifyingVisit}
               onClick={() => void handleFinishVisitGemini()}
               className="min-h-[48px] w-full text-xs"
