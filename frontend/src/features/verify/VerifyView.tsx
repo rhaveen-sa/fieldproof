@@ -24,6 +24,8 @@ interface PhotoCheckState {
 
 export function VerifyView() {
   const { token = "demo" } = useParams();
+  // Test photo buttons are for rehearsals only. Open the page with ?test=1 to show them.
+  const showTestButtons = new URLSearchParams(window.location.search).has("test");
   const sigRef = useRef<SignatureCanvas | null>(null);
   const [link, setLink] = useState<CustomerCheckLinkResponse | null>(null);
   const [source, setSource] = useState<"live" | "mock_fallback">("live");
@@ -140,6 +142,7 @@ export function VerifyView() {
                 className="hidden"
               />
             </label>
+            {showTestButtons && (<>
             <button
               type="button"
               disabled={busy}
@@ -156,6 +159,7 @@ export function VerifyView() {
             >
               Test Blurry Photo
             </button>
+            </>)}
           </div>
 
           {check && (
@@ -254,10 +258,10 @@ export function VerifyView() {
   return (
     <SurfaceShell
       mode="verify"
-      title="Optional Post-Visit Homeowner Check Pass"
-      subtitle="Only if homeowner confirmation or signature is needed after the visit — answer open questions, verify any follow-up photo, and sign."
+      title="Homeowner check"
+      subtitle="Answer the open questions, add a missing photo and sign. It takes about 2 minutes."
       status={source === "live" ? "live" : "offline"}
-      statusLabel={source === "live" ? `Token: ${token}` : `Demo Pass (${token})`}
+      statusLabel={`${link?.pending_items?.length ?? 0} open`}
     >
       <div className="mx-auto max-w-lg space-y-4">
         {loading || !link ? (

@@ -413,7 +413,7 @@ export function ChecklistPreview() {
     <SurfaceShell
       mode="checklist"
       title="Filled checklist preview"
-      subtitle={`Reonic ${checklist.type} template · mock answers from a site visit`}
+      subtitle={`Reonic ${checklist.type} template · example of a fully filled checklist`}
       status={totals.requiredOpen === 0 ? "filled" : "needs_human"}
       statusLabel={totals.requiredOpen === 0 ? "Ready to submit" : `${totals.requiredOpen} required open`}
     >
@@ -526,7 +526,7 @@ export function ChecklistPreview() {
             </section>
           ))}
           <p className="flex items-center gap-1.5 text-xs text-ink-muted">
-            <UserCheck className="h-3.5 w-3.5" /> All answers, photos and signatures on this page are mock data.
+            <UserCheck className="h-3.5 w-3.5" /> This page shows an example visit, so you can see a complete Reonic checklist. The real Reonic visits are in the Office Desk.
           </p>
         </div>
       </div>

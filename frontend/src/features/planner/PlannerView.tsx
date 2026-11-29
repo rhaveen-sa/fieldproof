@@ -36,6 +36,11 @@ import type {
 import { ChecklistRenderer } from "./ChecklistRenderer";
 import { EvalLabPanel } from "./EvalLabPanel";
 
+/** Show a clean visit label: saved visits from older runs carry an internal label. */
+function displayAddress(address: string): string {
+  return /hackathon|fallback|demo|mock/i.test(address) ? "Reonic site visit" : address;
+}
+
 export interface PlannerViewProps {
   embedded?: boolean;
 }
@@ -395,7 +400,7 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
             <section className="rounded-fp-lg border border-border bg-surface-elevated p-3.5 space-y-2.5">
               <div>
                 <h2 className="text-sm font-semibold text-ink">{visit.customer_name}</h2>
-                <p className="text-xs text-ink-muted">{visit.address}</p>
+                <p className="text-xs text-ink-muted">{displayAddress(visit.address)}</p>
                 <div className="mt-1.5 flex flex-wrap gap-1">
                   {visit.trades_in_scope.map((t) => {
                     const meta = getTradeMeta(t);
