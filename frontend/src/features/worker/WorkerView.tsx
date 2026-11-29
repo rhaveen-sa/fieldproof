@@ -165,8 +165,12 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   const recActiveRef = useRef(false);
   const [recActive, setRecActive] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
-  const [dictationLang, setDictationLang] = useState<DictationLanguage>(() =>
-    typeof navigator !== "undefined" && navigator.language?.toLowerCase().startsWith("en") ? "en" : "de"
+  const dictationLang: DictationLanguage = useMemo(
+    () =>
+      typeof navigator !== "undefined" && navigator.language?.toLowerCase().startsWith("en")
+        ? "en"
+        : "de",
+    []
   );
   const recorder = useVoiceRecorder();
 
@@ -610,7 +614,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           }
         } else {
           const live = new LiveTranscriptionStream({
-            language: dictationLang,
+            language: "any",
             onSegment: (seg) => {
               liveWordsRef.current.push(seg);
             },
@@ -644,7 +648,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
     try {
       let gradium: VoiceTranscribeResponse | null = null;
       if (audio) {
-        const res = await transcribeVoiceNote(audio, { language: dictationLang, visitId });
+        const res = await transcribeVoiceNote(audio, { language: "any", visitId });
         if (res.mode === "gradium_live") {
           gradium = res;
           audioRef.current = null;
@@ -724,8 +728,6 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
       <StartInspection
         embedded={embedded}
         starting={starting}
-        language={dictationLang}
-        onLanguageChange={setDictationLang}
         onStart={(r) => void handleStart(r)}
       />
     );
@@ -738,7 +740,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   }
 
   const content = (
-    <div className="flex flex-col gap-10">
+    <div className={cn("flex flex-col gap-10", !embedded && "pb-28")}>
       {/* Recording state */}
       <div className="flex items-center justify-between gap-3">
         {recording ? (
@@ -847,15 +849,15 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
             </p>
 
             {/* Optional target photo slot (for CLIP smart auto-file / mismatch advisory) */}
-            <label className="mt-3 flex min-w-0 items-center justify-between gap-2 text-xs text-ink-muted">
+            <label className="mt-3 flex min-w-0 items-center gap-3 text-xs text-ink-muted">
               <span className="fp-micro shrink-0">Target slot</span>
               <select
                 aria-label="Target photo slot"
                 value={expectedSlot}
                 onChange={(e) => setExpectedSlot(e.target.value)}
-                className="min-w-0 flex-1 max-w-[14rem] truncate bg-surface-muted px-2.5 py-2 font-mono text-base sm:text-xs text-ink"
+                className="min-w-0 flex-1 bg-surface-muted px-2.5 py-2 font-mono text-base sm:text-xs text-ink"
               >
-                <option value="">Auto-detect any slot</option>
+                <option value="">Auto-detect slot</option>
                 {requiredSlots.map((slot) => (
                   <option key={slot} value={slot}>
                     {humanizeSlot(slot)}
@@ -895,7 +897,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
                   <p className="mt-1 truncate text-sm text-ink-muted">
                     {latestAudit
                       ? humanizeSlot(overriddenSlotByEntry[latest.id] ?? latestAudit.assigned_slot)
-                      : latest.filename}
+                      : formatPhotoCaption(latest.filename, history.length)}
                     {qaIssues.length > 0 && <> · {qaIssues.join(", ")}</>}
                     {typeof latest.envelope?.vision_confidence === "number" && (
                       <> · {Math.round(latest.envelope.vision_confidence * 100)}% CLIP</>
@@ -906,13 +908,13 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
 
               {/* 1-tap manual slot assignment so progress never stalls on opaque filenames */}
               {latestAudit && (
-                <label className="flex min-w-0 items-center justify-between gap-2 text-xs text-ink-muted">
+                <label className="flex min-w-0 items-center gap-3 text-xs text-ink-muted">
                   <span className="fp-micro shrink-0">Assign to slot</span>
                   <select
                     aria-label="Assign photo to slot"
                     value={overriddenSlotByEntry[latest.id] ?? latestAudit.assigned_slot}
                     onChange={(e) => assignEntryToSlot(latest.id, e.target.value)}
-                    className="min-w-0 flex-1 max-w-[14rem] truncate bg-surface-muted px-2.5 py-1.5 font-mono text-base sm:text-xs text-ink"
+                    className="min-w-0 flex-1 bg-surface-muted px-2.5 py-1.5 font-mono text-base sm:text-xs text-ink"
                   >
                     <option value="unknown">Unassigned</option>
                     {requiredSlots.map((slot) => (
@@ -1030,7 +1032,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
             <section aria-label="Captured photos" className="space-y-2">
               <p className="fp-micro text-ink-muted">Captured photos ({history.length})</p>
               <div className="flex gap-2 overflow-x-auto pb-1">
-                {history.map((item) => {
+                {history.map((item, idx) => {
                   const selected = latest?.id === item.id;
                   const slot = overriddenSlotByEntry[item.id] ?? item.envelope?.audit.assigned_slot;
                   return (
@@ -1051,7 +1053,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
                       >
                         <img
                           src={item.previewUrl}
-                          alt={item.filename}
+                          alt={slot && slot !== "unknown" ? humanizeSlot(slot) : `Photo ${history.length - idx}`}
                           className="h-full w-full object-cover"
                         />
                         {item.status === "analyzing" && (
@@ -1061,7 +1063,9 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
                         )}
                       </div>
                       <span className="truncate font-mono text-[10px] text-ink-muted">
-                        {slot && slot !== "unknown" ? humanizeSlot(slot) : item.filename}
+                        {slot && slot !== "unknown"
+                          ? humanizeSlot(slot)
+                          : formatPhotoCaption(item.filename, history.length - idx)}
                       </span>
                     </button>
                   );
@@ -1344,38 +1348,46 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         className="hidden"
       />
 
-      {/* Pinned capture action — NEVER disabled so consultant can snap 5+ photos back-to-back */}
+      {/* Pinned bottom dock — viewport-fixed with backdrop blur + page pb-28 so it NEVER overlaps content */}
       <div
         className={
           embedded
-            ? "flex gap-2 pt-3"
-            : "sticky bottom-0 -mx-4 flex gap-2 bg-surface px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
+            ? "flex gap-2 border-t border-border pt-3"
+            : "fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 backdrop-blur"
         }
       >
-        <CaptureButton
-          label="Take photo"
-          onClick={() => {
-            const isMobileUa =
-              typeof navigator !== "undefined" &&
-              /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-            if (!isMobileUa && typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia)) {
-              setCameraModalOpen(true);
-            } else {
-              fileInputRef.current?.click();
-            }
-          }}
-          className="min-h-[72px] flex-1 text-sm"
-        />
-        <button
-          type="button"
-          onClick={() => galleryInputRef.current?.click()}
-          aria-label="Choose photos from library"
-          title="Choose one or multiple photos from library / files"
-          className="fp-label inline-flex min-h-[72px] shrink-0 items-center justify-center gap-1.5 bg-surface-muted px-4 text-ink transition-colors duration-150 active:bg-ink active:text-surface"
+        <div
+          className={
+            embedded
+              ? "flex w-full gap-2"
+              : "mx-auto flex w-full max-w-md gap-2 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+          }
         >
-          <Images className="h-4 w-4" aria-hidden="true" />
-          <span>Library</span>
-        </button>
+          <CaptureButton
+            label="Take photo"
+            onClick={() => {
+              const isMobileUa =
+                typeof navigator !== "undefined" &&
+                /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+              if (!isMobileUa && typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia)) {
+                setCameraModalOpen(true);
+              } else {
+                fileInputRef.current?.click();
+              }
+            }}
+            className="min-h-[56px] flex-1 text-sm"
+          />
+          <button
+            type="button"
+            onClick={() => galleryInputRef.current?.click()}
+            aria-label="Choose photos from library"
+            title="Choose one or multiple photos from library / files"
+            className="fp-label inline-flex min-h-[56px] shrink-0 items-center justify-center gap-1.5 bg-surface-muted px-4 text-ink transition-colors duration-150 active:bg-ink active:text-surface"
+          >
+            <Images className="h-4 w-4" aria-hidden="true" />
+            <span>Library</span>
+          </button>
+        </div>
       </div>
 
       {cameraModalOpen && (
@@ -1415,6 +1427,13 @@ const LANGUAGE_NAMES: Record<string, string> = {
 function humanizeSlot(slot: string): string {
   const text = slot.replace(/^photos?_/, "").replace(/_/g, " ");
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function formatPhotoCaption(filename: string, index: number): string {
+  if (/^(gemini_generated_image|img_|pxl_|dsc_|photo[-_]?)/i.test(filename)) {
+    return `Photo #${Math.max(1, index)}`;
+  }
+  return filename.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
 }
 
 function formatElapsed(ms: number): string {

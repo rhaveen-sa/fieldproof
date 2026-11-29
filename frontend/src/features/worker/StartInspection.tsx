@@ -1,18 +1,10 @@
 import { useId, useState } from "react";
 import { CaptureButton } from "@/design-system";
 import { cn } from "@/lib/utils";
-import type { DictationLanguage } from "./deviceDictation";
-
-const LANGUAGE_OPTIONS: Array<{ value: DictationLanguage; label: string }> = [
-  { value: "de", label: "Deutsch" },
-  { value: "en", label: "English" },
-];
 
 export interface StartInspectionProps {
   embedded?: boolean;
   starting?: boolean;
-  language: DictationLanguage;
-  onLanguageChange: (language: DictationLanguage) => void;
   onStart: (withRecording: boolean) => void;
 }
 
@@ -20,8 +12,6 @@ export interface StartInspectionProps {
 export function StartInspection({
   embedded = false,
   starting = false,
-  language,
-  onLanguageChange,
   onStart,
 }: StartInspectionProps) {
   const consentId = useId();
@@ -61,37 +51,6 @@ export function StartInspection({
           />
           <span>The customer agrees to a voice recording of this visit.</span>
         </label>
-
-        <div>
-          <p id="fp-visit-language" className="fp-label text-ink-muted">
-            Conversation language
-          </p>
-          <div
-            role="radiogroup"
-            aria-labelledby="fp-visit-language"
-            className="mt-2 grid grid-cols-2 gap-1 bg-surface-muted p-1"
-          >
-            {LANGUAGE_OPTIONS.map((opt) => {
-              const active = language === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => onLanguageChange(opt.value)}
-                  className={cn(
-                    "min-h-[56px] text-lg font-semibold tracking-[-0.01em] transition-colors duration-150",
-                    "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--fp-accent)]",
-                    active ? "bg-ink text-surface" : "text-ink-muted hover:text-ink"
-                  )}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
 
         <CaptureButton
           label={starting ? "Starting" : "Start recording"}

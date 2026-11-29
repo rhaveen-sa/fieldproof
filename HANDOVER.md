@@ -1,7 +1,7 @@
 # FieldProof AI — Handover and Shared Cowork Log
 
 **Product:** **FieldProof AI** (*Offline Site-Visit Audit Agent*)  
-**Last updated:** 2026-11-29 03:36 CET  
+**Last updated:** 2026-11-29 03:40 CET  
 **Hard deadline:** Sunday, Nov 29, 2026 at 12:00 CET  
 **Primary track:** Reonic: Site Visit Copilot (EUR 2,500 + EUR 10,000 Finals)  
 **Repository:** `https://github.com/rhaveen-sa/fieldproof-ai`  
@@ -65,10 +65,14 @@
   - **Instant `<50 ms` Async Capture & Serial Background Queue (`WorkerView.tsx`):** Removed `disabled={busy}` from `Take photo`, `Library`, and `Test photos`; runs `<30 ms` Canvas QA immediately, retains up to 40 photos in a horizontal thumbnail filmstrip, and drains `postOfflineAuditPhoto` via a serial 1-at-a-time queue safe for M4 `SLM_PARALLEL=1`.
   - **Distinct `Take photo` vs Multi-Select `Library` (`WorkerView.tsx`, `LiveCameraModal.tsx`):** Rear camera (`capture="environment"`) on mobile + `LiveCameraModal` webcam shutter on desktop vs `multiple` file picker (`galleryInputRef`) supporting multi-photo batch uploads.
   - **Counter Fix, Option A Smart Auto-File Advisory & 1-Tap Live Checklist (`types.ts`, `api.ts`, `LiveChecklistPanel.tsx`, `WorkerView.tsx`):** Tracks both required slots and total captured photos (`· N captured`) with opaque-filename routing so counters never stall at `2/7`, surfaces compact Target slot selector + non-blocking plain-text amber advisory (`Keep in <slot> anyway` / `Keep photo anyway`) matching Simon's PR `#28` aesthetic, and adds 1-tap `Capture | Live Checklist (X/Y)` view keeping `Customer Signature` strictly human-only (0 edits to `frontend/src/design-system/` or `DesignPreview.tsx`; **26/26 Playwright mobile QA PASS**).
-- **Live-Stack Backend Polish (`fix/clip-roof-prompt-chdb-lock-and-slm-label`):**
+- **Live-Stack Backend Polish (`fix/clip-roof-prompt-chdb-lock-and-slm-label`, PR `#32`, merged `cd5d209`):**
   - **CLIP PV-Roof Prompt Accuracy (`backend/app/services/vision_tagger.py`):** Tightened `heat_pump_outdoor_location` prompt to require visible outdoor heat-pump compressor/fan unit or narrow side-yard boundary, added `_EXTRA_DOMAIN_PROMPTS` for pitched tiled roofs with solar PV/thermal panels (`1q04fs` -> `99.76%` `photos_roof_surfaces`, `7y7qae` -> `99.82%` `photos_roof_surfaces`, `5cq8xi` -> `99.79%` `photo_heat_pump_location`), and summed softmax mass per canonical tag.
   - **Embedded `chdb` Lock Resilience (`backend/app/services/clickhouse_store.py`):** Added deferred session open, 3-attempt backoff retry, and cached graceful JSON fallback (`lock_busy: true`) so concurrent CLI `evals/run_evals.py` runs never cause HTTP 500s on `/api/evals/*`.
   - **Accurate Local SLM Label (`backend/app/config.py`, `.env.example`):** Updated default `local_slm_model` to `fieldproof-qwen3.5-0.8b-iter2-q6_k` (**46/46 pytest PASS** in both live CLIP and CI fallback modes, **0 edits to `frontend/`**).
+- **Non-Cosmetic Worker UX Cleanup (`fix/worker-ux-dock-labels-and-start-cleanup`):**
+  - Removed redundant `Deutsch / English` language toggle from `StartInspection.tsx` (auto-detects `navigator.language` quietly for offline dictation and sends `language: "any"` to Gradium WS).
+  - Fixed overlapping `Take photo / Library` dock in `WorkerView.tsx` using a true viewport-bottom dock (`fixed inset-x-0 bottom-0 z-40` + `pb-28` scroll clearance) so it never slices across `Capture` or `Live Checklist` content.
+  - Replaced raw `Gemini_Generated_Image_*` filenames in `LiveChecklistPanel.tsx` / `WorkerView.tsx` with human proof labels (`Verified via CLIP · 99%`, `Captured photo · On-device QA`) and prevented `Auto-detect slot` dropdown truncation (**0 edits to `src/design-system/` or `DesignPreview.tsx`**, **26/26 Playwright mobile QA PASS**).
 ---
 
 ## Active Branches & Ownership Split
@@ -94,7 +98,8 @@
 | `feat/clip-vision-smart-auto-refile-and-keepalive` (`PR #29`) | `@rhaveen-sa` | Backend offline CLIP pixel vision, Smart Auto-File & non-blocking wrong-photo advisory, keep-alive `local_slm.py` (0 edits to `frontend/`) | Merged (`5576fb3`) |
 | `feat/async-capture-multiselect-live-checklist` (`PR #30`) | `@rhaveen-sa` | Non-blocking `<50 ms` async capture queue, distinct camera vs `multiple` Library, Option A CLIP advisory, 1-tap `Live Checklist`, 26/26 mobile QA | Merged (`0b36243`) |
 | `docs/deadline-12-noon` (`PR #31`) | `@rhaveen-sa` | Update submission deadline to Sunday 12:00 CET (noon) and pre-flight start to 11:00 CET across docs and `demo_reset.sh` | Merged (`3586b49`) |
-| `fix/clip-roof-prompt-chdb-lock-and-slm-label` | `@rhaveen-sa` | CLIP PV-roof prompt fix (`99.76%`), `chdb` lock resilience (`lock_busy` fallback), `fieldproof-qwen3.5-0.8b-iter2-q6_k` label, 46/46 pytest | Ready for merge |
+| `fix/clip-roof-prompt-chdb-lock-and-slm-label` (`PR #32`) | `@rhaveen-sa` | CLIP PV-roof prompt fix (`99.76%`), `chdb` lock resilience (`lock_busy` fallback), `fieldproof-qwen3.5-0.8b-iter2-q6_k` label, 46/46 pytest | Merged (`cd5d209`) |
+| `fix/worker-ux-dock-labels-and-start-cleanup` | `@rhaveen-sa` | Remove redundant language toggle, fix viewport-bottom capture dock (`pb-28`), clean proof labels & untruncated `Auto-detect slot`, 26/26 mobile QA | Ready for merge |
 | `feat/ui-extended-trades-hazards` (`PR #10`) | `@rhaveen-sa` | Surface `HEMS` & `GRID_REGISTRATION` trades, `DIN-18015` / `ENWG-14A` / `VDE-AR-N-4105` infrastructure hazard badges & shorthand chips in `WorkerView` & `PlannerView`, loopback Airplane-Mode fix + 10s SLM timeout in `api.ts` (0 edits to `src/design-system/`) | Merged (`ed2b666`) |
 | `docs/demo-runbook-and-qa` (`PR #12`) | `@rhaveen-sa` | Sunday 12:00 noon CET live demo runbook (`docs/DEMO_RUNBOOK.md`), one-command reset (`scripts/demo_reset.sh`), E2E QA & secret/SAST hygiene verification | Merged (`8f5605f`) |
 | `design/ui-system` | `@simonlampertcreativellc` | `frontend/src/design-system/` and `frontend/src/routes/DesignPreview.tsx` | Active zero-conflict design lane (Issue `#1`) |

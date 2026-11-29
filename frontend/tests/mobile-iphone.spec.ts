@@ -147,6 +147,7 @@ async function saveIphoneScreenshot(page: Page, projectName: string, filename: s
 
 /** Worker opens on the Start inspection screen; tests skip voice recording. */
 async function enterInspection(page: Page) {
+  await expect(page.getByRole("radiogroup")).toHaveCount(0);
   await page.getByRole("button", { name: /Continue without recording/i }).click();
   await expect(page.getByRole("region", { name: /Photo progress/i })).toBeVisible();
 }
@@ -426,6 +427,9 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
     await expect(takePhotoBtn).toBeEnabled();
     await expect(libraryBtn).toBeEnabled();
     await expect(libraryInput).toHaveCount(1);
+    await expect(page.getByLabel("Target photo slot").locator('option[value=""]')).toHaveText(
+      "Auto-detect slot"
+    );
 
     // Go offline (Airplane Mode) before multi-select + consecutive captures
     await context.setOffline(true);
@@ -480,6 +484,8 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
     await expect(checklistRegion).toBeVisible();
     await expect(checklistRegion).toContainText(/Live Reonic checklist/i);
     await expect(checklistRegion).toContainText(/\d+\/\d+ filled/i);
+    await expect(checklistRegion).toContainText(/Captured photo|Verified via CLIP/i);
+    await expect(checklistRegion).not.toContainText(/Gemini_Generated_Image_|\.jpe?g/i);
     // Customer Signature stays strictly human-only (never auto-signed)
     await expect(checklistRegion).toContainText(/Customer Signature/i);
     await expect(checklistRegion).toContainText(/Human only/i);
