@@ -197,7 +197,7 @@ export function ReonicHqExportBar({
                 ? "Export verified Reonic checklist JSON to Reonic HQ"
                 : `Send report now with open advisories (${warningSummary})`
             }
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-fp border border-transparent bg-accent px-3.5 py-2 text-xs font-semibold text-accent-foreground transition-opacity hover:opacity-90"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-fp border border-transparent bg-accent px-3.5 py-2 text-xs font-semibold text-accent-foreground transition-opacity hover:opacity-90"
           >
             <Send className="h-3.5 w-3.5 shrink-0" />
             <span>{sendButtonLabel}</span>
@@ -206,7 +206,7 @@ export function ReonicHqExportBar({
           <button
             type="button"
             onClick={() => setShowPreview((v) => !v)}
-            className="inline-flex min-h-[40px] items-center gap-1 rounded-fp border border-border bg-surface-elevated px-2.5 py-2 text-xs font-medium text-ink hover:bg-surface-muted"
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-fp border border-border bg-surface-elevated px-2.5 py-2 text-xs font-medium text-ink hover:bg-surface-muted"
           >
             <span>{showPreview ? "Hide Reonic JSON" : "Preview Reonic JSON"}</span>
             {showPreview ? (
@@ -247,7 +247,7 @@ export function ReonicHqExportBar({
               <button
                 type="button"
                 onClick={handleCopy}
-                className="inline-flex items-center gap-1 rounded border border-border bg-surface-elevated px-2 py-1 text-[11px] font-medium text-ink hover:bg-surface-muted"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded border border-border bg-surface-elevated px-3 py-2 text-xs font-medium text-ink hover:bg-surface-muted"
               >
                 {copied ? <Check className="h-3 w-3 text-status-ok" /> : <Copy className="h-3 w-3" />}
                 <span>{copied ? "Copied" : "Copy JSON"}</span>
@@ -255,7 +255,7 @@ export function ReonicHqExportBar({
               <button
                 type="button"
                 onClick={handleDownload}
-                className="inline-flex items-center gap-1 rounded border border-border bg-surface-elevated px-2 py-1 text-[11px] font-medium text-ink hover:bg-surface-muted"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded border border-border bg-surface-elevated px-3 py-2 text-xs font-medium text-ink hover:bg-surface-muted"
               >
                 <Download className="h-3 w-3" />
                 <span>Export .json</span>
