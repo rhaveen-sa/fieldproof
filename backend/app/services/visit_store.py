@@ -232,7 +232,10 @@ class VisitStore:
                 return cached
         result = self.reconcile_and_store(request)
         self._reonic_cache[key] = result
-        self._write_reonic_cache(key, result)
+        # Keep only live Gemini runs on disk, so a keyless or failed run can
+        # never replace a good pre-warmed demo result.
+        if result.pipeline_mode == "gemini_live":
+            self._write_reonic_cache(key, result)
         return result
 
     def _reonic_cache_path(self, key: tuple[int, int]) -> Path:
