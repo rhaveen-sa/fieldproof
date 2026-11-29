@@ -2,6 +2,7 @@ import { Component, useEffect, type ErrorInfo, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { ChecklistPreview } from "@/features/checklist/ChecklistPreview";
 import { PlannerView } from "@/features/planner/PlannerView";
+import { JudgeQrWorkerHeaderSlot } from "@/features/shared/JudgeQrCode";
 import { SplitStageView } from "@/features/stage/SplitStageView";
 import { VerifyView } from "@/features/verify/VerifyView";
 import { WorkerView } from "@/features/worker/WorkerView";
@@ -85,6 +86,7 @@ export function App() {
   return (
     <AppErrorBoundary>
       <BrowserRouter basename={import.meta.env.BASE_URL}>
+        <JudgeQrWorkerHeaderSlot />
         <Routes>
           <Route path="/" element={<WorkerView />} />
           <Route path="/worker" element={<WorkerView />} />
