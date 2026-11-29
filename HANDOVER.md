@@ -46,7 +46,7 @@ FieldProof AI helps a solar or heat-pump consultant during a site visit.
 | #43 | old bot branch | Closed. Replaced by #48 |
 | #60 | claude-code | Review issues: critical (risks, conflicts, missing) vs "can follow later" (quality, signature). Each issue links to the screen where it is fixed. "Back to review" in the bottom dock. Design PR: waits for Simon |
 | #57 | claude-code | Worker review screen after the last photo, 1 s send animation, "Checklist sent to Reonic" state. New Swiss favicon (orange block, ink F). Design PR: waits for Simon |
-| #NEW | claude-code | New 11-slide web deck from Simon replaces `docs/pitch.html` (and its copy) and the old `.pptx`. Speaker notes inside. Overlaps #58 (QR code on the old deck) |
+| #67 | claude-code | New 11-slide web deck from Simon replaces `docs/pitch.html` (and its copy) and the old `.pptx`. Speaker notes inside. Overlaps #58 (QR code on the old deck) |
 | #65 | claude-code | Photo slot: when the photo model is under 50% sure, the slot the worker picked wins. Docs: 72/72 tests, ClickHouse Cloud live |
 
 Merged at 13:00: #61 (freeze removed), #63 (Cloud copy script, 81 + 75 rows in Cloud), #64 (backend writes new rows to Cloud).
