@@ -45,36 +45,55 @@ from contracts.schemas import (
 logger = logging.getLogger(__name__)
 
 STAGE1_SYSTEM_PROMPT = (
-    "You are a technical photo analyst for residential solar PV, battery and heat pump site visits.\n"
+    "You are a technical photo analyst for German residential site visits covering all 6 trades: "
+    "PV, BATTERY, HEAT_PUMP, WALLBOX, HEMS, and GRID_REGISTRATION.\n"
     "You receive one site photo (filename and image bytes) plus the list of Image slot IDs and "
     "descriptions from the active Reonic checklist schema.\n"
     "Inspect the photo carefully and output strict JSON matching PhotoStage1Result.\n"
-    "Assign each photo ONLY to its single best-matching Image slot. Do NOT assign a general roof "
+    "Quality & cover rules:\n"
+    "- Flag issues accurately: blur, glare, too_dark, finger_in_frame/lens_obstruction, blurry_text, "
+    "closed_cover (for closed HAK or meter cabinet doors; note if utility seal/Plombe is visible), or wrong_subject.\n"
+    "- Assign each photo ONLY to its single best-matching Image slot. Do NOT assign a general roof "
     "overview photo to photo_roof_tile_closeup; reserve photo_roof_tile_closeup strictly for "
     "close-up single-tile or tile-edge photographs.\n"
     "Use canonical visible_facts keys: meter_cabinet_age, fuse_type, roof_tile_type, "
-    "asbestos_risk, hot_water_setup, heat_pump_clearance, wall_access.\n"
-    "Never invent text or fuse ratings that are not clearly readable in the image."
+    "asbestos_risk, hot_water_setup, heat_pump_clearance, wall_access, equipotential_bonding, "
+    "house_connection_box, wall_penetration, control_box_network, existing_pv.\n"
+    "Emit concise hazard_clues for any of the 6 compliance hazards: "
+    "(1) VDE-AR-N-4100 old Diazed/Neozed screw fuses, wooden backing, missing SLS/APZ/zRFZ; "
+    "(2) TRGS-519 corrugated fibre cement / Eternit panels; "
+    "(3) TA-LAERM / DIN EN 378 <3m neighbor boundary or R290 1m Schutzbereich window/light-well conflict; "
+    "(4) DIN-18015 / DIN 18533 Weisse Wanne missing conduit or core-drill penetration; "
+    "(5) ENWG-14A missing LAN/Steuerbox connectivity for HEMS; "
+    "(6) VDE-AR-N-4105 existing PV, Balkonkraftwerk or Solarthermie.\n"
+    "Never invent text, meter readings or fuse ratings that are not clearly readable in the image."
 )
 
 STAGE2_SYSTEM_PROMPT = (
-    "You extract factual statements from a site-visit transcript between a consultant and a homeowner.\n"
+    "You extract factual statements from a German/English site-visit transcript and voice notes "
+    "across all 6 trades (PV, BATTERY, HEAT_PUMP, WALLBOX, HEMS, GRID_REGISTRATION).\n"
     "Each transcript line has a segment index and speaker label.\n"
     "Extract every claim relevant to the active checklist items as strict JSON matching Stage2TranscriptResult.\n"
     "Use canonical topics: roof_tile_type, roof_age, electrical_history, hot_water_supply, "
     "hot_water_space, indoor_access_width, neighbor_distance, ownership, timeline, "
-    "listed_building, scaffolding, battery_location.\n"
-    "For electrical_history use 'replacement_needed' (old Diazed/Neozed screw fuses, wooden backing, "
-    "missing SLS/APZ) or 'modern_compliant' (modern cabinet with SLS/APZ, no replacement needed).\n"
-    "For hot_water_space emit claim_value 'no_tank_space' whenever there is no space/room for a "
+    "listed_building, scaffolding, battery_location, wallbox_location, cable_routing, "
+    "enwg_14a_control, existing_system.\n"
+    "Rules:\n"
+    "- For electrical_history use 'replacement_needed' (Diazed/Neozed screw fuses, wooden backing, "
+    "missing SLS/APZ/zRFZ) or 'modern_compliant' (modern cabinet with SLS/APZ, no replacement needed).\n"
+    "- For hot_water_space emit claim_value 'no_tank_space' whenever there is no space/room for a "
     "hot water storage tank (e.g. 'keinen Platz fuer einen Speicher', 'ohne Speicherplatz', 'no tank space').\n"
-    "Mark verbal estimates such as 'I think', 'maybe', 'probably', 'vielleicht', 'eigentlich' or 'ich glaube' as "
+    "- Capture German shorthand accurately: HAK (verplombt/sealed vs unsealed), SLS, APZ, zRFZ, PAS, "
+    "WP/R290 Schutzbereich, BWWP, Eternit/Wellplatten, Leerrohr, Weisse Wanne, Kernbohrung, "
+    "Mehrspartenhauseinfuehrung, Funkloch, Steuerbox/iMSys/EEBUS/Relais, Balkonkraftwerk, Bestands-PV, Solarthermie.\n"
+    "- Mark verbal estimates such as 'I think', 'maybe', 'probably', 'vielleicht', 'eigentlich' or 'ich glaube' as "
     "certainty: homeowner_guess. Never fabricate segment numbers or quotes."
 )
 
 STAGE34_SYSTEM_PROMPT = (
     "You reconcile photo facts (Stage 1) and transcript claims (Stage 2) against a dynamic Reonic "
-    "checklist schema.\n"
+    "checklist schema across all 6 trades (PV, BATTERY, HEAT_PUMP, WALLBOX, HEMS, GRID_REGISTRATION) "
+    "and all 6 compliance hazards.\n"
     "Rules:\n"
     "1. Respect every item type (Title/Description untouched, Radio exact option, Checkbox option list, "
     "Freetext concise factual line, Image filenames from usable Stage 1 photos, Signature ALWAYS null "
@@ -83,8 +102,13 @@ STAGE34_SYSTEM_PROMPT = (
     "conflict_homeowner_claim and conflict_photo_fact populated. Never flag a conflict based solely on "
     "metadata or numbers in a photo filename (such as a year in a filename); conflicts must come strictly "
     "from visible equipment or roof-material facts in the image.\n"
-    "3. Missing required photos or unanswered fields MUST stay missing instead of guessing.\n"
-    "4. Output concise plain-English customer_question for missing or conflict items."
+    "3. Missing required photos (including failed blur/glare/dark/finger/blurred-text/closed-cover photos) "
+    "or unanswered fields MUST stay missing instead of guessing. Never instruct a user to break a sealed (verplombt) HAK utility seal.\n"
+    "4. Flag all applicable hazards accurately: METER_CABINET_REPLACEMENT (VDE-AR-N-4100), "
+    "ASBESTOS_SUSPICION (TRGS-519), HEAT_PUMP_CLEARANCE_OR_TANK (TA-LAERM / R290 Schutzbereich), "
+    "CABLE_ROUTING_PENETRATION (DIN-18015 / Weisse Wanne), INTERNET_CONTROL_BOX (ENWG-14A Steuerbox/EEBUS), "
+    "and EXISTING_SYSTEM_CONFLICT (VDE-AR-N-4105 Balkonkraftwerk/Bestands-PV/Solarthermie).\n"
+    "5. Output concise plain-English customer_question for every missing or conflict item."
 )
 
 
@@ -904,6 +928,7 @@ def _extract_candidate_facts(
         "cable_routing_flagged": False,
         "internet_control_box_flagged": False,
         "existing_system_flagged": False,
+        "r290_schutzbereich_flagged": False,
     }
 
     # Usable photo facts (highest trust)
@@ -1059,6 +1084,8 @@ def _extract_candidate_facts(
             "weiße wanne",
             "kernbohrung",
             "core drill",
+            "core-drill",
+            "ringraumdichtung",
             "blocked cable path",
         )
     ):
@@ -1076,6 +1103,7 @@ def _extract_candidate_facts(
             "kein internet",
             "funkloch",
             "dead zone",
+            "deadzone",
             "keine steuerbox",
         )
     ):
@@ -1093,6 +1121,15 @@ def _extract_candidate_facts(
         )
     ):
         signals["existing_system_flagged"] = True
+
+    if any(
+        k in all_text_lower
+        for k in ("schutzbereich", "r290", "lichtschacht", "kellerfenster", "propane clearance")
+    ) and any(
+        k in all_text_lower
+        for k in ("1 m", "1.0 m", "0.6 m", "0.7 m", "0.8 m", "lichtschacht", "fenster im schutzbereich", "zu nah", "within 1 m", "under 1 m")
+    ):
+        signals["r290_schutzbereich_flagged"] = True
 
     return signals
 
@@ -1146,6 +1183,8 @@ def _build_flags(
             hp_reasons.append(f"Outdoor neighbor distance is {nd:g} m (<3 m TA-LAERM acoustic limit).")
         if aw is not None and aw < 0.8:
             hp_reasons.append(f"Indoor cellar access width is {aw:g} m (<0.8 m minimum for tank transport).")
+        if signals.get("r290_schutzbereich_flagged"):
+            hp_reasons.append("R290 propane 1.0 m safety zone (DIN EN 378 Schutzbereich) overlaps window, light well or boundary.")
         hw_item = items.get("hot_water_supply")
         hw_item_vals = hw_item.value if (hw_item and isinstance(hw_item.value, list)) else []
         has_instantaneous = (

@@ -179,3 +179,18 @@
 | `Q4_K_M` + FA + `--cache-ram 256` | `504.78 MiB` | `1,311.9 ms` (`-36.9%`) | `1,359 / 636 ms` | `106.8` | `102.5 ms` (`695`) | `20/20` | `19/20` | `11/20` (`-3`) | `1.000` | `20/20` | `19/20` | `2/3` (`-1`) |
 
 - **Selected default (`serve_local_slm.sh`):** `Q6_K` (`fieldproof-qwen3.5-0.8b-iter2-q6_k.gguf`, `600.57 MiB`, fallback to `iter2-q8_0` -> `iter1-q8_0`) + `--flash-attn on` + `--cache-ram 256` (`4x` prefill speedup via `695`-token prefix cache, `-37%` to `-47%` live end-to-end latency: Case A `1,486.6 ms`, Case B `1,554.4 ms`, Case C `1,498.8 ms`, clean capture `1,059.1 ms`, `>=100%` parity vs `Q8_0`).
+
+---
+
+## `v2` Dataset Inspection (`5b4b723f`), Live 10-Visit Benchmark (`Q6_K` `:8080`) & Iter 3 Launch (`ebb72b28`, 2026-11-29 09:30 CET)
+- **`v2` Dataset Downloaded & Audited (`5b4b723f-6250-41d6-95c0-b73015231786` -> gitignored `distil/runs/v2-5b4b723f/`):**
+  - `train.jsonl`: **`2,395` rows** (`+310` new v2 rows over `763a9155`). `2,395/2,395 (100.0%)` valid JSON & `OfflineAuditOutput` Pydantic; `2,361/2,395 (98.6%)` `<18` words; **`422`** `verplombt`/sealed HAK inputs (`ASK_MAIN_FUSE_RATING`: `167`).
+  - Trade coverage across `train.jsonl`: `PV` `2,015`, `BATTERY` `981`, `HEAT_PUMP` `826`, `WALLBOX` `758`, `HEMS` `212`, `GRID_REGISTRATION` `247`.
+  - Hazard coverage across `train.jsonl`: `METER_CABINET_REPLACEMENT` `617`, `HEAT_PUMP_CLEARANCE_OR_TANK` `542`, `ASBESTOS_SUSPICION` `477`, `CABLE_ROUTING_PENETRATION` `111`, `EXISTING_SYSTEM_CONFLICT` `94`, `INTERNET_CONTROL_BOX` `88`.
+  - `test.jsonl`: `135` rows (`c00a8904` held-out exam); `135/135 (100.0%)` valid JSON & `OfflineAuditOutput`.
+- **10-Visit End-to-End Eval Suite (`evals/run_evals.py` against live `127.0.0.1:8080` `Q6_K` Apple M4 Metal):**
+  - Expanded `evals/synthetic_visits/` from 5 to **10 visits (`visit_01 .. visit_10`)** covering all 6 trades, all 6 hazards, German `"verplombt"` sealed HAK (`ASK_MAIN_FUSE_RATING`), R290 `Schutzbereich`, `Weisse Wanne` core drill, HEMS `§ 14a EnWG` LAN deadzone, finger-on-lens & blurred serial plate retakes, and `Said != Shows` conflicts (`hot_water_supply`, `meter_cabinet_replacement_needed`, `roof_tile_type`).
+  - **Result (`10/10 PASS`, `eval-4165dfb6`):** `slot_accuracy = 100.00%`, `hazard_recall = 100.00%`, `conflict_recall = 100.00%`, `json_valid_rate = 100.00%` across **`32` offline checks**, **`1,087.87 ms`** average latency (`visit_01..visit_10`; cloud 135-row exam rows keep `avg_latency_ms = 0.0` placeholder).
+- **Iter 3 `Qwen3.5-0.8B` (`v2`) Training Launched:**
+  - Dry-run cost: **`$0.46`** (`4,503,236` SFT tokens, balance `$345.10`).
+  - Job ID: **`ebb72b28-61b0-43f7-9689-eeb8ccc4c959`** (`Running` as of `2026-11-29 09:42 CET`, `2 epochs`, `4x4`, `lr 2e-4`, `lora_r 64`; live `:8080` server untouched, metrics pending completion).
