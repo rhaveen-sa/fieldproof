@@ -7,7 +7,11 @@ Built for the **Reonic: Site Visit Copilot** track at Big Berlin Hack 2026.
 
 - **Repository:** https://github.com/rhaveen-sa/fieldproof-ai
 - **Live Offline PWA:** https://rhaveen-sa.github.io/fieldproof-ai/
-- **Live Web Pitch Deck (HTML):** https://rhaveen-sa.github.io/fieldproof-ai/pitch.html (press `F` fullscreen, `N` notes, `G` grid, `Cmd+P` PDF; local [docs/pitch.html](docs/pitch.html) plus `/pitch` route)
+- **Live Web Pitch Deck (`/pitch`):** https://rhaveen-sa.github.io/fieldproof-ai/pitch.html (press `F` fullscreen, `N` notes, `G` grid, `Cmd+P` PDF; local [docs/pitch.html](docs/pitch.html) and `/pitch` route)
+- **Architecture & Decisions:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- **5-Judge Panel Evaluation:** [docs/JUDGE_PANEL_EVALUATION.md](docs/JUDGE_PANEL_EVALUATION.md) (`94.4/100` Round 2 average)
+- **Design Suggestions for Simon:** [docs/DESIGN_SUGGESTIONS_FOR_SIMON.md](docs/DESIGN_SUGGESTIONS_FOR_SIMON.md)
+- **Live Partner API Proof:** [docs/PARTNER_PROOF.md](docs/PARTNER_PROOF.md)
 - **Pitch and Submission Pack:** [docs/PITCH_AND_SUBMISSION.md](docs/PITCH_AND_SUBMISSION.md)
 - **Pitch Deck (.pptx):** [docs/FieldProof_AI_Pitch_Deck.pptx](docs/FieldProof_AI_Pitch_Deck.pptx)
 - **Live Demo Runbook:** [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md)
@@ -94,7 +98,7 @@ If any check fails, [local_slm.py](backend/app/services/local_slm.py) stops in `
 - Instead of calling cloud vision per shot, **Finish visit & run Gemini verifier** runs `POST /api/visits/{visit_id}/reconcile` **once** after the visit.
 - **Google Gemini (`gemini-4-neon`):** Concurrent Stage 1 and Stage 2 tasks extract evidence from all photos, transcripts and voice notes. Stage 3 surfaces `"Said != Shows"` conflicts. Stage 4 fills Reonic's dynamic `h360Offer` schema (`78` items, `18` `Image` slots, `48` photos, `3` transcripts).
 - **Human-only signatures:** `Signature` items always stay `needs_human`.
-- **Tavily & ClickHouse:** **Tavily** adds live compliance citations to hazards. Embedded **ClickHouse (`chdb`)** logs 5-visit evals, planner overrides and the 9-model Distil curve.
+- **Tavily & ClickHouse:** **Tavily** adds live compliance citations to hazards. Embedded **ClickHouse (`chdb`)** logs 10-visit evals, planner overrides and the 9-model Distil curve.
 
 ### 4. Non-blocking export and Customer Check Link (`/verify/:token`, `/stage`)
 - [ReonicHqExportBar.tsx](frontend/src/features/shared/ReonicHqExportBar.tsx) generates `reonic-h360-site-visit-report-v1` JSON with `submission_mode: "complete"` or `"submitted_with_warnings"` plus `open_warnings`.
@@ -121,9 +125,10 @@ We tested every model on a held-out **135-row exam** scored by `zai.glm-5.3-low-
 | **Iter 2 `Qwen3.5-4B` (Champion)** | `0f07dac5` (`2,583 MiB` `Q4_K_M`) | **`0.8963` (`121/135`)** | **`127.3%`** (`+10.0` vs teacher) | **`100%` / `100%`** | **`100.0%` (`115/115`) / `100.0%`** | **`99.3%`** | **`100.0%` (`25/25`)** |
 
 Additional verification suites:
-- **End-to-end evals (`evals/run_evals.py`):** `5/5` synthetic ground-truth visits pass `100.00%` of slot, hazard, conflict and schema checks.
-- **Backend API & unit tests (`pytest`):** `46/46` tests pass across contracts, dynamic schema, deterministic CV, local SLM, Gemini, Gradium and Tavily.
-- **Mobile browser QA (`npm run test:mobile`):** `28/28` Playwright checks pass on `iPhone 15` WebKit and Mobile Chromium. They cover all routes (including `/pitch`), uploads, advisory warnings and offline mode.
+- **End-to-end evals (`evals/run_evals.py`):** `10/10` synthetic ground-truth visits pass `100.00%` across `32` offline checks (`1,233.36 ms` avg live `Q6_K` M4 latency).
+- **Backend API & unit tests (`pytest`):** `59/59` tests pass across contracts, dynamic schema, deterministic CV, local SLM, Gemini, Gradium, Tavily, disk cache and all 6 partner integrations.
+- **Mobile & desktop QA (`npm run test:mobile`):** `51/51` Playwright checks pass on `iPhone 15` WebKit, `Pixel 7` Android Chromium and `Desktop Chromium`. They cover all routes (including `/pitch`), uploads, Airplane Mode and Reonic `#1..#3` loading.
+- **5-judge expert panel ([docs/JUDGE_PANEL_EVALUATION.md](docs/JUDGE_PANEL_EVALUATION.md)):** Round 2 score rose from `78.0/100` to `94.4/100` across VDE/SHK, Edge AI, Swiss UX, Reonic VC and Security reviewers.
 
 ---
 
@@ -151,9 +156,9 @@ fieldproof-ai/
 ├── data/
 │   ├── sample-reonic-challenge/ Synthetic schema and 10 diagnostic JPEGs for automated tests
 │   └── reonic-challenge/        Official unpacked Reonic challenge pack (schema, 48 photos, 3 transcripts)
-├── evals/                       5 synthetic ground-truth visits and ClickHouse benchmark runner
-├── scripts/                     Reonic pack verifier (verify_reonic_pack.py) & 1-command stage reset (demo_reset.sh)
-└── docs/                        Pitch & submission pack, web deck (pitch.html), PowerPoint deck, demo runbook, build plan and UI spec
+├── evals/                       10 synthetic ground-truth visits and ClickHouse benchmark runner
+├── scripts/                     Reonic pack verifier (verify_reonic_pack.py), partner proof & demo reset (demo_reset.sh)
+└── docs/                        Architecture, 5-judge evaluation, Simon design suggestions, pitch deck, runbook & build plan
 ```
 
 ---
