@@ -57,21 +57,47 @@ export function computeLiveChecklistValues(params: {
 
   const values: Record<string, { value: string | null; status: "filled" | "missing" | "conflict" | "needs_human" | "analyzing"; note?: string; thumb?: string }> = {};
 
+  const formatPhotoProof = (entry: LivePhotoEntry | undefined): { value: string; note?: string } => {
+    if (!entry) return { value: "Captured on site" };
+    if (entry.status === "analyzing") {
+      return { value: "Analyzing photo…" };
+    }
+    const keptWarning = params.keptAnywayIds.includes(entry.id);
+    if (entry.envelope?.vision_mode === "clip" && typeof entry.envelope.vision_confidence === "number") {
+      return {
+        value: `Verified via CLIP · ${Math.round(entry.envelope.vision_confidence * 100)}%`,
+        note: keptWarning ? "Kept w/ QA warning" : undefined,
+      };
+    }
+    if (entry.envelope?.vision_mode === "clip") {
+      return {
+        value: "Verified via CLIP",
+        note: keptWarning ? "Kept w/ QA warning" : undefined,
+      };
+    }
+    return {
+      value: "Captured photo",
+      note: keptWarning ? "Kept w/ QA warning" : "On-device QA",
+    };
+  };
+
   for (const slot of params.capturedSlots) {
     const entry = entryBySlot.get(slot);
+    const proof = formatPhotoProof(entry);
     values[slot] = {
-      value: entry?.filename ?? "Captured on site",
+      value: proof.value,
       status: entry?.status === "analyzing" ? "analyzing" : "filled",
-      note: entry?.envelope?.vision_mode === "clip" ? "Verified via CLIP" : entry ? "Captured" : "On site",
+      note: proof.note,
       thumb: entry?.previewUrl,
     };
   }
   for (const [slot, entry] of entryBySlot.entries()) {
     if (!values[slot]) {
+      const proof = formatPhotoProof(entry);
       values[slot] = {
-        value: entry.filename,
+        value: proof.value,
         status: entry.status === "analyzing" ? "analyzing" : "filled",
-        note: entry.status === "analyzing" ? "Analyzing…" : "Captured",
+        note: proof.note,
         thumb: entry.previewUrl,
       };
     }
