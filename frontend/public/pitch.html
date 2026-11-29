@@ -72,8 +72,20 @@ td{padding:9px 10px;border-bottom:1px solid var(--fp-border-subtle);font-size:14
 .ov-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:16px}
 .ov-card{border:1px solid #F5F4F0;padding:14px;background:#161616;text-align:left;color:#F5F4F0;cursor:pointer}
 .ov-card.curr{border-color:#FF4F00;border-width:2px}
+.qr-card{border:2px solid var(--fp-border);background:var(--fp-surface-muted);padding:16px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px}
+.qr-card-accent{border-color:var(--fp-accent)}
+.qr-frame{background:#FFFFFF;padding:10px;border:2px solid #0A0A0A;display:inline-flex;align-items:center;justify-content:center}
+.qr-svg{display:block;width:168px;height:168px;max-width:100%}
+.qr-svg-lg{display:block;width:216px;height:216px;max-width:100%}
+.qr-svg-xl{display:block;width:260px;height:260px;max-width:100%}
+.qr-url{font-family:var(--font-mono);font-size:11px;letter-spacing:.04em;color:var(--fp-ink);word-break:break-all;text-decoration:none}
+.qr-modal{display:none;position:fixed;inset:0;background:rgba(10,10,10,.88);z-index:50;align-items:center;justify-content:center;padding:20px}
+.qr-modal.open{display:flex}
+.qr-modal-box{width:100%;max-width:380px;border:2px solid #F5F4F0;background:#FFFFFF;color:#0A0A0A;padding:20px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
+.grid-2x2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(max-width:760px){.grid-2x2{grid-template-columns:1fr}}
 @media print{
-  .topbar,.footbar,.notes,.grid-ov{display:none!important}
+  .topbar,.footbar,.notes,.grid-ov,.qr-modal{display:none!important}
   .slide{display:flex!important;page-break-after:always;min-height:100vh}
 }
 </style>
@@ -86,6 +98,7 @@ td{padding:9px 10px;border-bottom:1px solid var(--fp-border-subtle);font-size:14
       <span class="mono" id="counter">[SLIDE 01/06]</span>
       <button class="btn" type="button" id="btn-grid">Grid [G]</button>
       <button class="btn" type="button" id="btn-notes">Notes [N]</button>
+      <button class="btn" type="button" id="btn-qr">QR [Q]</button>
       <button class="btn" type="button" id="btn-fs">Full [F]</button>
       <a class="btn js-demo" href="./stage">Live Stage ↗</a>
     </div>
@@ -94,14 +107,23 @@ td{padding:9px 10px;border-bottom:1px solid var(--fp-border-subtle);font-size:14
   <main class="deck" id="deck">
     <!-- SLIDE 01 -->
     <section class="slide active" data-dark="1" data-note="Zero bars in basements cause blurry photos, EUR 2,500 meter surprises and wasted second truck rolls. FieldProof AI prevents return drives without blocking the consultant.">
-      <div class="grid-12">
-        <div class="col-12">
+      <div class="grid-12" style="align-items:center">
+        <div class="col-8">
           <p class="mono" style="color:var(--fp-accent)">[BIG BERLIN HACK 2026] · [REONIC TRACK FINALS]</p>
           <h1 style="margin-top:10px">FIELDPROOF AI</h1>
           <p class="lead" style="margin-top:16px">A phone helper for solar and heat-pump site visits. It works in basements with no signal, spots costly problems before install day and drafts the Reonic checklist.</p>
           <div style="margin-top:24px;display:flex;flex-wrap:wrap;gap:12px;align-items:center">
             <a class="btn btn-cta js-demo" href="./stage">Open Live Split Stage -></a>
             <span class="badge b-ok">✓ The report can always be sent</span>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="qr-card">
+            <span class="badge b-hz">SCAN TO TRY THE APP</span>
+            <div class="qr-frame">
+              <svg class="qr-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 41 41" role="img" aria-label="QR code for https://rhaveen-sa.github.io/fieldproof-ai/" shape-rendering="crispEdges"><rect width="41" height="41" fill="#FFFFFF"/><path fill="#000000" d="M4 4h7v1h-7zM14 4h3v1h-3zM18 4h1v1h-1zM23 4h2v1h-2zM27 4h1v1h-1zM30 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h3v1h-3zM16 5h6v1h-6zM25 5h4v1h-4zM30 5h1v1h-1zM36 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h2v1h-2zM16 6h1v1h-1zM19 6h2v1h-2zM22 6h2v1h-2zM28 6h1v1h-1zM30 6h1v1h-1zM32 6h3v1h-3zM36 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM14 7h1v1h-1zM19 7h2v1h-2zM22 7h2v1h-2zM26 7h1v1h-1zM28 7h1v1h-1zM30 7h1v1h-1zM32 7h3v1h-3zM36 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM13 8h1v1h-1zM15 8h2v1h-2zM19 8h4v1h-4zM28 8h1v1h-1zM30 8h1v1h-1zM32 8h3v1h-3zM36 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM14 9h1v1h-1zM17 9h1v1h-1zM19 9h1v1h-1zM22 9h1v1h-1zM30 9h1v1h-1zM36 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h7v1h-7zM14 11h1v1h-1zM16 11h2v1h-2zM21 11h1v1h-1zM23 11h1v1h-1zM26 11h1v1h-1zM5 12h3v1h-3zM9 12h2v1h-2zM14 12h2v1h-2zM18 12h1v1h-1zM21 12h2v1h-2zM25 12h1v1h-1zM34 12h2v1h-2zM5 13h1v1h-1zM7 13h2v1h-2zM15 13h1v1h-1zM17 13h3v1h-3zM21 13h4v1h-4zM27 13h1v1h-1zM30 13h2v1h-2zM33 13h2v1h-2zM36 13h1v1h-1zM5 14h1v1h-1zM8 14h3v1h-3zM13 14h1v1h-1zM15 14h3v1h-3zM19 14h2v1h-2zM22 14h1v1h-1zM25 14h3v1h-3zM31 14h3v1h-3zM36 14h1v1h-1zM6 15h3v1h-3zM11 15h1v1h-1zM13 15h1v1h-1zM16 15h2v1h-2zM19 15h3v1h-3zM24 15h1v1h-1zM27 15h2v1h-2zM31 15h1v1h-1zM33 15h1v1h-1zM35 15h2v1h-2zM4 16h1v1h-1zM10 16h1v1h-1zM12 16h2v1h-2zM15 16h1v1h-1zM17 16h2v1h-2zM20 16h1v1h-1zM26 16h1v1h-1zM29 16h1v1h-1zM31 16h3v1h-3zM9 17h1v1h-1zM11 17h2v1h-2zM14 17h1v1h-1zM16 17h2v1h-2zM24 17h2v1h-2zM28 17h1v1h-1zM31 17h1v1h-1zM34 17h2v1h-2zM6 18h2v1h-2zM10 18h1v1h-1zM13 18h2v1h-2zM16 18h1v1h-1zM18 18h3v1h-3zM23 18h3v1h-3zM30 18h1v1h-1zM34 18h1v1h-1zM4 19h2v1h-2zM9 19h1v1h-1zM11 19h2v1h-2zM14 19h1v1h-1zM16 19h1v1h-1zM18 19h8v1h-8zM28 19h3v1h-3zM33 19h2v1h-2zM4 20h4v1h-4zM10 20h3v1h-3zM14 20h2v1h-2zM17 20h1v1h-1zM19 20h1v1h-1zM21 20h5v1h-5zM27 20h4v1h-4zM32 20h3v1h-3zM5 21h1v1h-1zM9 21h1v1h-1zM11 21h1v1h-1zM13 21h1v1h-1zM15 21h4v1h-4zM22 21h1v1h-1zM24 21h1v1h-1zM26 21h3v1h-3zM30 21h1v1h-1zM32 21h2v1h-2zM35 21h2v1h-2zM7 22h2v1h-2zM10 22h5v1h-5zM18 22h1v1h-1zM20 22h3v1h-3zM26 22h1v1h-1zM29 22h1v1h-1zM31 22h2v1h-2zM34 22h2v1h-2zM4 23h1v1h-1zM11 23h8v1h-8zM23 23h1v1h-1zM27 23h1v1h-1zM29 23h2v1h-2zM32 23h1v1h-1zM35 23h2v1h-2zM4 24h4v1h-4zM9 24h2v1h-2zM16 24h1v1h-1zM21 24h2v1h-2zM25 24h2v1h-2zM28 24h1v1h-1zM33 24h2v1h-2zM4 25h1v1h-1zM6 25h2v1h-2zM11 25h2v1h-2zM14 25h4v1h-4zM20 25h2v1h-2zM23 25h1v1h-1zM27 25h1v1h-1zM30 25h1v1h-1zM36 25h1v1h-1zM6 26h2v1h-2zM9 26h2v1h-2zM12 26h2v1h-2zM16 26h3v1h-3zM20 26h2v1h-2zM26 26h2v1h-2zM30 26h3v1h-3zM35 26h2v1h-2zM5 27h1v1h-1zM9 27h1v1h-1zM12 27h1v1h-1zM14 27h2v1h-2zM17 27h1v1h-1zM19 27h2v1h-2zM23 27h1v1h-1zM28 27h4v1h-4zM33 27h1v1h-1zM36 27h1v1h-1zM4 28h1v1h-1zM7 28h2v1h-2zM10 28h3v1h-3zM14 28h4v1h-4zM19 28h5v1h-5zM26 28h1v1h-1zM28 28h5v1h-5zM36 28h1v1h-1zM12 29h1v1h-1zM17 29h1v1h-1zM20 29h2v1h-2zM23 29h6v1h-6zM32 29h2v1h-2zM35 29h1v1h-1zM4 30h7v1h-7zM13 30h1v1h-1zM23 30h2v1h-2zM27 30h2v1h-2zM30 30h1v1h-1zM32 30h1v1h-1zM4 31h1v1h-1zM10 31h1v1h-1zM12 31h1v1h-1zM14 31h2v1h-2zM17 31h1v1h-1zM20 31h1v1h-1zM25 31h4v1h-4zM32 31h3v1h-3zM4 32h1v1h-1zM6 32h3v1h-3zM10 32h1v1h-1zM13 32h1v1h-1zM15 32h1v1h-1zM18 32h3v1h-3zM22 32h1v1h-1zM24 32h9v1h-9zM34 32h1v1h-1zM4 33h1v1h-1zM6 33h3v1h-3zM10 33h1v1h-1zM12 33h2v1h-2zM17 33h1v1h-1zM24 33h1v1h-1zM26 33h1v1h-1zM31 33h1v1h-1zM33 33h4v1h-4zM4 34h1v1h-1zM6 34h3v1h-3zM10 34h1v1h-1zM12 34h1v1h-1zM15 34h2v1h-2zM18 34h1v1h-1zM22 34h1v1h-1zM24 34h1v1h-1zM30 34h2v1h-2zM33 34h1v1h-1zM4 35h1v1h-1zM10 35h1v1h-1zM12 35h1v1h-1zM16 35h1v1h-1zM18 35h1v1h-1zM20 35h2v1h-2zM24 35h1v1h-1zM26 35h4v1h-4zM31 35h3v1h-3zM36 35h1v1h-1zM4 36h7v1h-7zM13 36h2v1h-2zM17 36h1v1h-1zM19 36h5v1h-5zM25 36h1v1h-1zM27 36h1v1h-1zM29 36h1v1h-1zM32 36h1v1h-1zM34 36h1v1h-1z"/></svg>
+            </div>
+            <a class="qr-url" href="https://rhaveen-sa.github.io/fieldproof-ai/" target="_blank" rel="noreferrer">rhaveen-sa.github.io/fieldproof-ai</a>
           </div>
         </div>
       </div>
@@ -239,14 +261,26 @@ td{padding:9px 10px;border-bottom:1px solid var(--fp-border-subtle);font-size:14
         <p class="mono" style="color:var(--fp-accent)">[06 · WHERE IT STILL FAILS &amp; LIVE DEMO]</p>
         <h2>Honest failure boundaries.</h2>
       </div>
-      <div class="grid-12">
-        <div class="col-6 panel"><div class="mono" style="color:var(--fp-accent)">01 · CLOSED STEEL DOORS</div><p style="margin:8px 0 0;font-size:14px">A camera cannot see inside a closed cabinet. The app asks the worker to open it and take the photo again. It does not guess.</p></div>
-        <div class="col-6 panel"><div class="mono" style="color:var(--fp-accent)">02 · THE GEMINI REVIEW IS EARLY</div><p style="margin:8px 0 0;font-size:14px">On real Reonic visits, the Gemini review filled about 1 in 10 checklist items and took about 2 to 3 minutes. The office still fills the rest. It still found 5 risks worth €8,100 on one real visit.</p></div>
-        <div class="col-6 panel"><div class="mono" style="color:var(--fp-accent)">03 · SHINY LABELS</div><p style="margin:8px 0 0;font-size:14px">Shiny metal labels can look blurry to the check. The worker can keep the photo anyway, so the visit never gets stuck.</p></div>
-        <div class="col-6 panel"><div class="mono" style="color:var(--fp-accent)">04 · HUMAN-ONLY SIGNATURES</div><p style="margin:8px 0 0;font-size:14px">The AI never signs for the customer. A person signs on site or later by link.</p></div>
+      <div class="grid-12" style="align-items:stretch">
+        <div class="col-8 grid-2x2">
+          <div class="panel"><div class="mono" style="color:var(--fp-accent)">01 · CLOSED STEEL DOORS</div><p style="margin:8px 0 0;font-size:14px">A camera cannot see inside a closed cabinet. The app asks the worker to open it and take the photo again. It does not guess.</p></div>
+          <div class="panel"><div class="mono" style="color:var(--fp-accent)">02 · THE GEMINI REVIEW IS EARLY</div><p style="margin:8px 0 0;font-size:14px">On real Reonic visits, the Gemini review filled about 1 in 10 checklist items and took about 2 to 3 minutes. The office still fills the rest. It still found 5 risks worth €8,100 on one real visit.</p></div>
+          <div class="panel"><div class="mono" style="color:var(--fp-accent)">03 · SHINY LABELS</div><p style="margin:8px 0 0;font-size:14px">Shiny metal labels can look blurry to the check. The worker can keep the photo anyway, so the visit never gets stuck.</p></div>
+          <div class="panel"><div class="mono" style="color:var(--fp-accent)">04 · HUMAN-ONLY SIGNATURES</div><p style="margin:8px 0 0;font-size:14px">The AI never signs for the customer. A person signs on site or later by link.</p></div>
+        </div>
+        <div class="col-4">
+          <div class="qr-card qr-card-accent" style="height:100%;justify-content:center">
+            <span class="badge b-hz">SCAN TO TRY THE APP</span>
+            <div class="qr-frame">
+              <svg class="qr-svg-lg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 41 41" role="img" aria-label="QR code for https://rhaveen-sa.github.io/fieldproof-ai/" shape-rendering="crispEdges"><rect width="41" height="41" fill="#FFFFFF"/><path fill="#000000" d="M4 4h7v1h-7zM14 4h3v1h-3zM18 4h1v1h-1zM23 4h2v1h-2zM27 4h1v1h-1zM30 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h3v1h-3zM16 5h6v1h-6zM25 5h4v1h-4zM30 5h1v1h-1zM36 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h2v1h-2zM16 6h1v1h-1zM19 6h2v1h-2zM22 6h2v1h-2zM28 6h1v1h-1zM30 6h1v1h-1zM32 6h3v1h-3zM36 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM14 7h1v1h-1zM19 7h2v1h-2zM22 7h2v1h-2zM26 7h1v1h-1zM28 7h1v1h-1zM30 7h1v1h-1zM32 7h3v1h-3zM36 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM13 8h1v1h-1zM15 8h2v1h-2zM19 8h4v1h-4zM28 8h1v1h-1zM30 8h1v1h-1zM32 8h3v1h-3zM36 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM14 9h1v1h-1zM17 9h1v1h-1zM19 9h1v1h-1zM22 9h1v1h-1zM30 9h1v1h-1zM36 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h7v1h-7zM14 11h1v1h-1zM16 11h2v1h-2zM21 11h1v1h-1zM23 11h1v1h-1zM26 11h1v1h-1zM5 12h3v1h-3zM9 12h2v1h-2zM14 12h2v1h-2zM18 12h1v1h-1zM21 12h2v1h-2zM25 12h1v1h-1zM34 12h2v1h-2zM5 13h1v1h-1zM7 13h2v1h-2zM15 13h1v1h-1zM17 13h3v1h-3zM21 13h4v1h-4zM27 13h1v1h-1zM30 13h2v1h-2zM33 13h2v1h-2zM36 13h1v1h-1zM5 14h1v1h-1zM8 14h3v1h-3zM13 14h1v1h-1zM15 14h3v1h-3zM19 14h2v1h-2zM22 14h1v1h-1zM25 14h3v1h-3zM31 14h3v1h-3zM36 14h1v1h-1zM6 15h3v1h-3zM11 15h1v1h-1zM13 15h1v1h-1zM16 15h2v1h-2zM19 15h3v1h-3zM24 15h1v1h-1zM27 15h2v1h-2zM31 15h1v1h-1zM33 15h1v1h-1zM35 15h2v1h-2zM4 16h1v1h-1zM10 16h1v1h-1zM12 16h2v1h-2zM15 16h1v1h-1zM17 16h2v1h-2zM20 16h1v1h-1zM26 16h1v1h-1zM29 16h1v1h-1zM31 16h3v1h-3zM9 17h1v1h-1zM11 17h2v1h-2zM14 17h1v1h-1zM16 17h2v1h-2zM24 17h2v1h-2zM28 17h1v1h-1zM31 17h1v1h-1zM34 17h2v1h-2zM6 18h2v1h-2zM10 18h1v1h-1zM13 18h2v1h-2zM16 18h1v1h-1zM18 18h3v1h-3zM23 18h3v1h-3zM30 18h1v1h-1zM34 18h1v1h-1zM4 19h2v1h-2zM9 19h1v1h-1zM11 19h2v1h-2zM14 19h1v1h-1zM16 19h1v1h-1zM18 19h8v1h-8zM28 19h3v1h-3zM33 19h2v1h-2zM4 20h4v1h-4zM10 20h3v1h-3zM14 20h2v1h-2zM17 20h1v1h-1zM19 20h1v1h-1zM21 20h5v1h-5zM27 20h4v1h-4zM32 20h3v1h-3zM5 21h1v1h-1zM9 21h1v1h-1zM11 21h1v1h-1zM13 21h1v1h-1zM15 21h4v1h-4zM22 21h1v1h-1zM24 21h1v1h-1zM26 21h3v1h-3zM30 21h1v1h-1zM32 21h2v1h-2zM35 21h2v1h-2zM7 22h2v1h-2zM10 22h5v1h-5zM18 22h1v1h-1zM20 22h3v1h-3zM26 22h1v1h-1zM29 22h1v1h-1zM31 22h2v1h-2zM34 22h2v1h-2zM4 23h1v1h-1zM11 23h8v1h-8zM23 23h1v1h-1zM27 23h1v1h-1zM29 23h2v1h-2zM32 23h1v1h-1zM35 23h2v1h-2zM4 24h4v1h-4zM9 24h2v1h-2zM16 24h1v1h-1zM21 24h2v1h-2zM25 24h2v1h-2zM28 24h1v1h-1zM33 24h2v1h-2zM4 25h1v1h-1zM6 25h2v1h-2zM11 25h2v1h-2zM14 25h4v1h-4zM20 25h2v1h-2zM23 25h1v1h-1zM27 25h1v1h-1zM30 25h1v1h-1zM36 25h1v1h-1zM6 26h2v1h-2zM9 26h2v1h-2zM12 26h2v1h-2zM16 26h3v1h-3zM20 26h2v1h-2zM26 26h2v1h-2zM30 26h3v1h-3zM35 26h2v1h-2zM5 27h1v1h-1zM9 27h1v1h-1zM12 27h1v1h-1zM14 27h2v1h-2zM17 27h1v1h-1zM19 27h2v1h-2zM23 27h1v1h-1zM28 27h4v1h-4zM33 27h1v1h-1zM36 27h1v1h-1zM4 28h1v1h-1zM7 28h2v1h-2zM10 28h3v1h-3zM14 28h4v1h-4zM19 28h5v1h-5zM26 28h1v1h-1zM28 28h5v1h-5zM36 28h1v1h-1zM12 29h1v1h-1zM17 29h1v1h-1zM20 29h2v1h-2zM23 29h6v1h-6zM32 29h2v1h-2zM35 29h1v1h-1zM4 30h7v1h-7zM13 30h1v1h-1zM23 30h2v1h-2zM27 30h2v1h-2zM30 30h1v1h-1zM32 30h1v1h-1zM4 31h1v1h-1zM10 31h1v1h-1zM12 31h1v1h-1zM14 31h2v1h-2zM17 31h1v1h-1zM20 31h1v1h-1zM25 31h4v1h-4zM32 31h3v1h-3zM4 32h1v1h-1zM6 32h3v1h-3zM10 32h1v1h-1zM13 32h1v1h-1zM15 32h1v1h-1zM18 32h3v1h-3zM22 32h1v1h-1zM24 32h9v1h-9zM34 32h1v1h-1zM4 33h1v1h-1zM6 33h3v1h-3zM10 33h1v1h-1zM12 33h2v1h-2zM17 33h1v1h-1zM24 33h1v1h-1zM26 33h1v1h-1zM31 33h1v1h-1zM33 33h4v1h-4zM4 34h1v1h-1zM6 34h3v1h-3zM10 34h1v1h-1zM12 34h1v1h-1zM15 34h2v1h-2zM18 34h1v1h-1zM22 34h1v1h-1zM24 34h1v1h-1zM30 34h2v1h-2zM33 34h1v1h-1zM4 35h1v1h-1zM10 35h1v1h-1zM12 35h1v1h-1zM16 35h1v1h-1zM18 35h1v1h-1zM20 35h2v1h-2zM24 35h1v1h-1zM26 35h4v1h-4zM31 35h3v1h-3zM36 35h1v1h-1zM4 36h7v1h-7zM13 36h2v1h-2zM17 36h1v1h-1zM19 36h5v1h-5zM25 36h1v1h-1zM27 36h1v1h-1zM29 36h1v1h-1zM32 36h1v1h-1zM34 36h1v1h-1z"/></svg>
+            </div>
+            <p style="margin:0;font-size:13px;color:var(--fp-ink-muted)">Works offline on your phone. No login needed.</p>
+            <a class="qr-url" href="https://rhaveen-sa.github.io/fieldproof-ai/" target="_blank" rel="noreferrer">rhaveen-sa.github.io/fieldproof-ai</a>
+          </div>
+        </div>
       </div>
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center;border-top:1px solid var(--fp-border);padding-top:14px">
-        <span class="mono">github.com/rhaveen-sa/fieldproof-ai · rhaveen-sa.github.io/fieldproof-ai/pitch.html</span>
+        <span class="mono">github.com/rhaveen-sa/fieldproof-ai · rhaveen-sa.github.io/fieldproof-ai</span>
         <a class="btn btn-cta js-demo" href="./stage">Launch Split Stage Demo -></a>
       </div>
     </section>
@@ -254,7 +288,7 @@ td{padding:9px 10px;border-bottom:1px solid var(--fp-border-subtle);font-size:14
 
   <div class="notes" id="notes-bar"></div>
   <footer class="footbar">
-    <span class="micro">ARROWS TO NAVIGATE · N NOTES · G GRID · F FULLSCREEN · CMD+P PDF</span>
+    <span class="micro">ARROWS TO NAVIGATE · N NOTES · G GRID · Q QR · F FULLSCREEN · CMD+P PDF</span>
     <div style="display:flex;gap:8px">
       <button class="btn" type="button" id="btn-prev">← Prev</button>
       <button class="btn" type="button" id="btn-next">Next -></button>
@@ -270,10 +304,25 @@ td{padding:9px 10px;border-bottom:1px solid var(--fp-border-subtle);font-size:14
   <div class="ov-cards" id="ov-cards"></div>
 </div>
 
+<div class="qr-modal" id="qr-modal" role="dialog" aria-modal="true" aria-label="Scan to try FieldProof AI">
+  <div class="qr-modal-box">
+    <div style="width:100%;display:flex;justify-content:space-between;align-items:center">
+      <span class="mono" style="color:#C73E00"><strong>TRY ON YOUR PHONE</strong></span>
+      <button class="btn" style="color:#0A0A0A;border-color:#0A0A0A;min-height:44px" type="button" id="btn-close-qr">Close [ESC]</button>
+    </div>
+    <div class="qr-frame">
+      <svg class="qr-svg-xl" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 41 41" role="img" aria-label="QR code for https://rhaveen-sa.github.io/fieldproof-ai/" shape-rendering="crispEdges"><rect width="41" height="41" fill="#FFFFFF"/><path fill="#000000" d="M4 4h7v1h-7zM14 4h3v1h-3zM18 4h1v1h-1zM23 4h2v1h-2zM27 4h1v1h-1zM30 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h3v1h-3zM16 5h6v1h-6zM25 5h4v1h-4zM30 5h1v1h-1zM36 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h2v1h-2zM16 6h1v1h-1zM19 6h2v1h-2zM22 6h2v1h-2zM28 6h1v1h-1zM30 6h1v1h-1zM32 6h3v1h-3zM36 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM14 7h1v1h-1zM19 7h2v1h-2zM22 7h2v1h-2zM26 7h1v1h-1zM28 7h1v1h-1zM30 7h1v1h-1zM32 7h3v1h-3zM36 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM13 8h1v1h-1zM15 8h2v1h-2zM19 8h4v1h-4zM28 8h1v1h-1zM30 8h1v1h-1zM32 8h3v1h-3zM36 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM14 9h1v1h-1zM17 9h1v1h-1zM19 9h1v1h-1zM22 9h1v1h-1zM30 9h1v1h-1zM36 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h7v1h-7zM14 11h1v1h-1zM16 11h2v1h-2zM21 11h1v1h-1zM23 11h1v1h-1zM26 11h1v1h-1zM5 12h3v1h-3zM9 12h2v1h-2zM14 12h2v1h-2zM18 12h1v1h-1zM21 12h2v1h-2zM25 12h1v1h-1zM34 12h2v1h-2zM5 13h1v1h-1zM7 13h2v1h-2zM15 13h1v1h-1zM17 13h3v1h-3zM21 13h4v1h-4zM27 13h1v1h-1zM30 13h2v1h-2zM33 13h2v1h-2zM36 13h1v1h-1zM5 14h1v1h-1zM8 14h3v1h-3zM13 14h1v1h-1zM15 14h3v1h-3zM19 14h2v1h-2zM22 14h1v1h-1zM25 14h3v1h-3zM31 14h3v1h-3zM36 14h1v1h-1zM6 15h3v1h-3zM11 15h1v1h-1zM13 15h1v1h-1zM16 15h2v1h-2zM19 15h3v1h-3zM24 15h1v1h-1zM27 15h2v1h-2zM31 15h1v1h-1zM33 15h1v1h-1zM35 15h2v1h-2zM4 16h1v1h-1zM10 16h1v1h-1zM12 16h2v1h-2zM15 16h1v1h-1zM17 16h2v1h-2zM20 16h1v1h-1zM26 16h1v1h-1zM29 16h1v1h-1zM31 16h3v1h-3zM9 17h1v1h-1zM11 17h2v1h-2zM14 17h1v1h-1zM16 17h2v1h-2zM24 17h2v1h-2zM28 17h1v1h-1zM31 17h1v1h-1zM34 17h2v1h-2zM6 18h2v1h-2zM10 18h1v1h-1zM13 18h2v1h-2zM16 18h1v1h-1zM18 18h3v1h-3zM23 18h3v1h-3zM30 18h1v1h-1zM34 18h1v1h-1zM4 19h2v1h-2zM9 19h1v1h-1zM11 19h2v1h-2zM14 19h1v1h-1zM16 19h1v1h-1zM18 19h8v1h-8zM28 19h3v1h-3zM33 19h2v1h-2zM4 20h4v1h-4zM10 20h3v1h-3zM14 20h2v1h-2zM17 20h1v1h-1zM19 20h1v1h-1zM21 20h5v1h-5zM27 20h4v1h-4zM32 20h3v1h-3zM5 21h1v1h-1zM9 21h1v1h-1zM11 21h1v1h-1zM13 21h1v1h-1zM15 21h4v1h-4zM22 21h1v1h-1zM24 21h1v1h-1zM26 21h3v1h-3zM30 21h1v1h-1zM32 21h2v1h-2zM35 21h2v1h-2zM7 22h2v1h-2zM10 22h5v1h-5zM18 22h1v1h-1zM20 22h3v1h-3zM26 22h1v1h-1zM29 22h1v1h-1zM31 22h2v1h-2zM34 22h2v1h-2zM4 23h1v1h-1zM11 23h8v1h-8zM23 23h1v1h-1zM27 23h1v1h-1zM29 23h2v1h-2zM32 23h1v1h-1zM35 23h2v1h-2zM4 24h4v1h-4zM9 24h2v1h-2zM16 24h1v1h-1zM21 24h2v1h-2zM25 24h2v1h-2zM28 24h1v1h-1zM33 24h2v1h-2zM4 25h1v1h-1zM6 25h2v1h-2zM11 25h2v1h-2zM14 25h4v1h-4zM20 25h2v1h-2zM23 25h1v1h-1zM27 25h1v1h-1zM30 25h1v1h-1zM36 25h1v1h-1zM6 26h2v1h-2zM9 26h2v1h-2zM12 26h2v1h-2zM16 26h3v1h-3zM20 26h2v1h-2zM26 26h2v1h-2zM30 26h3v1h-3zM35 26h2v1h-2zM5 27h1v1h-1zM9 27h1v1h-1zM12 27h1v1h-1zM14 27h2v1h-2zM17 27h1v1h-1zM19 27h2v1h-2zM23 27h1v1h-1zM28 27h4v1h-4zM33 27h1v1h-1zM36 27h1v1h-1zM4 28h1v1h-1zM7 28h2v1h-2zM10 28h3v1h-3zM14 28h4v1h-4zM19 28h5v1h-5zM26 28h1v1h-1zM28 28h5v1h-5zM36 28h1v1h-1zM12 29h1v1h-1zM17 29h1v1h-1zM20 29h2v1h-2zM23 29h6v1h-6zM32 29h2v1h-2zM35 29h1v1h-1zM4 30h7v1h-7zM13 30h1v1h-1zM23 30h2v1h-2zM27 30h2v1h-2zM30 30h1v1h-1zM32 30h1v1h-1zM4 31h1v1h-1zM10 31h1v1h-1zM12 31h1v1h-1zM14 31h2v1h-2zM17 31h1v1h-1zM20 31h1v1h-1zM25 31h4v1h-4zM32 31h3v1h-3zM4 32h1v1h-1zM6 32h3v1h-3zM10 32h1v1h-1zM13 32h1v1h-1zM15 32h1v1h-1zM18 32h3v1h-3zM22 32h1v1h-1zM24 32h9v1h-9zM34 32h1v1h-1zM4 33h1v1h-1zM6 33h3v1h-3zM10 33h1v1h-1zM12 33h2v1h-2zM17 33h1v1h-1zM24 33h1v1h-1zM26 33h1v1h-1zM31 33h1v1h-1zM33 33h4v1h-4zM4 34h1v1h-1zM6 34h3v1h-3zM10 34h1v1h-1zM12 34h1v1h-1zM15 34h2v1h-2zM18 34h1v1h-1zM22 34h1v1h-1zM24 34h1v1h-1zM30 34h2v1h-2zM33 34h1v1h-1zM4 35h1v1h-1zM10 35h1v1h-1zM12 35h1v1h-1zM16 35h1v1h-1zM18 35h1v1h-1zM20 35h2v1h-2zM24 35h1v1h-1zM26 35h4v1h-4zM31 35h3v1h-3zM36 35h1v1h-1zM4 36h7v1h-7zM13 36h2v1h-2zM17 36h1v1h-1zM19 36h5v1h-5zM25 36h1v1h-1zM27 36h1v1h-1zM29 36h1v1h-1zM32 36h1v1h-1zM34 36h1v1h-1z"/></svg>
+    </div>
+    <div style="font-weight:700;font-size:18px">Scan to try the app</div>
+    <p style="margin:0;font-size:13px;color:#5C5C5C">Works offline in Airplane Mode. No login needed.</p>
+    <a class="qr-url" style="color:#0A0A0A" href="https://rhaveen-sa.github.io/fieldproof-ai/" target="_blank" rel="noreferrer">rhaveen-sa.github.io/fieldproof-ai</a>
+  </div>
+</div>
+
 <script>
 (function(){
   const slides=Array.from(document.querySelectorAll(".slide"));
-  const app=document.getElementById("app"),counter=document.getElementById("counter"),notes=document.getElementById("notes-bar"),ov=document.getElementById("grid-ov"),ovCards=document.getElementById("ov-cards");
+  const app=document.getElementById("app"),counter=document.getElementById("counter"),notes=document.getElementById("notes-bar"),ov=document.getElementById("grid-ov"),ovCards=document.getElementById("ov-cards"),qrModal=document.getElementById("qr-modal");
   let idx=Math.max(0,Math.min(slides.length-1,(parseInt((location.hash||"").replace(/\D+/g,""),10)||1)-1));
   if(location.protocol==="file:"){document.querySelectorAll(".js-demo").forEach(a=>a.href="https://rhaveen-sa.github.io/fieldproof-ai/stage");}
   function render(){
@@ -294,6 +343,9 @@ td{padding:9px 10px;border-bottom:1px solid var(--fp-border-subtle);font-size:14
   document.getElementById("btn-notes").onclick=()=>notes.classList.toggle("open");
   document.getElementById("btn-grid").onclick=()=>ov.classList.toggle("open");
   document.getElementById("btn-close-ov").onclick=()=>ov.classList.remove("open");
+  document.getElementById("btn-qr").onclick=()=>qrModal.classList.toggle("open");
+  document.getElementById("btn-close-qr").onclick=()=>qrModal.classList.remove("open");
+  qrModal.onclick=e=>{if(e.target===qrModal)qrModal.classList.remove("open");};
   document.getElementById("btn-fs").onclick=()=>{if(!document.fullscreenElement){document.documentElement.requestFullscreen?.();}else{document.exitFullscreen?.();}};
   document.addEventListener("keydown",e=>{
     if(e.key==="ArrowRight"||e.key==="ArrowDown"||e.key===" "){e.preventDefault();go(1);}
@@ -301,8 +353,9 @@ td{padding:9px 10px;border-bottom:1px solid var(--fp-border-subtle);font-size:14
     else if(e.key>="1"&&e.key<=String(slides.length)){idx=+e.key-1;render();}
     else if(e.key.toLowerCase()==="n"){notes.classList.toggle("open");}
     else if(e.key.toLowerCase()==="g"){ov.classList.toggle("open");}
+    else if(e.key.toLowerCase()==="q"){qrModal.classList.toggle("open");}
     else if(e.key.toLowerCase()==="f"){document.getElementById("btn-fs").click();}
-    else if(e.key==="Escape"){ov.classList.remove("open");}
+    else if(e.key==="Escape"){ov.classList.remove("open");qrModal.classList.remove("open");}
   });
   let tx=0;
   document.addEventListener("touchstart",e=>{tx=e.changedTouches[0].clientX;},{passive:true});

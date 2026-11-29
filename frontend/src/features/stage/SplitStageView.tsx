@@ -2,12 +2,21 @@ import { useState } from "react";
 import { ClipboardCheck, Columns2, Smartphone } from "lucide-react";
 import { StatusBadge, SurfaceShell } from "@/design-system";
 import { PlannerView } from "@/features/planner/PlannerView";
+import {
+  JudgeQrButton,
+  JudgeQrModal,
+  JudgeQrStageCard,
+} from "@/features/shared/JudgeQrCode";
 import { WorkerView } from "@/features/worker/WorkerView";
 
 type StageLayout = "split" | "worker" | "planner";
 
 export function SplitStageView() {
   const [layout, setLayout] = useState<StageLayout>("split");
+  const [qrCardOpen, setQrCardOpen] = useState<boolean>(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 1280 : false
+  );
+  const [qrModalOpen, setQrModalOpen] = useState(false);
 
   return (
     <SurfaceShell
@@ -16,6 +25,13 @@ export function SplitStageView() {
       subtitle="Run basement offline photo capture on the left and reconcile in the 3-pane Office Planner Cockpit on the right."
       status="live"
       statusLabel="Dual Surface"
+      headerActions={
+        <JudgeQrButton
+          compactOnMobile
+          label="Try on your phone"
+          onClick={() => setQrModalOpen(true)}
+        />
+      }
     >
       <div className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -51,7 +67,21 @@ export function SplitStageView() {
               <span>Planner</span>
             </button>
           </div>
+
+          <JudgeQrButton
+            label={qrCardOpen ? "Hide phone QR" : "Try on your phone"}
+            ariaExpanded={qrCardOpen}
+            onClick={() => setQrCardOpen((prev) => !prev)}
+          />
         </div>
+
+        <JudgeQrStageCard
+          open={qrCardOpen}
+          onClose={() => setQrCardOpen(false)}
+          onExpand={() => setQrModalOpen(true)}
+        />
+
+        <JudgeQrModal open={qrModalOpen} onClose={() => setQrModalOpen(false)} />
 
         <div
           className={

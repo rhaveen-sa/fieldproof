@@ -12,6 +12,7 @@ import {
   Upload,
 } from "lucide-react";
 import { CaptureButton, EvidenceCard, StatusBadge, SurfaceShell } from "@/design-system";
+import { JudgeQrButton } from "@/features/shared/JudgeQrCode";
 import { ReonicHqExportBar } from "@/features/shared/ReonicHqExportBar";
 import {
   createCustomerLink,
@@ -680,6 +681,7 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
       subtitle="Verify auto-filled Reonic checklist answers with per-item photo/transcript evidence, review open advisories, and export to Reonic HQ anytime."
       status={source === "live" ? "live" : "offline"}
       statusLabel={source === "live" ? "Live" : "Offline"}
+      headerActions={<JudgeQrButton compactOnMobile />}
     >
       {body}
     </SurfaceShell>
