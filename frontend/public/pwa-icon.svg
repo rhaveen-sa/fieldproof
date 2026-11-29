@@ -1,5 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#0f172a"/>
-  <path d="M256 76L116 134v112c0 92 59 173 140 202 81-29 140-110 140-202V134L256 76z" fill="#1e293b" stroke="#38bdf8" stroke-width="20" stroke-linejoin="round"/>
-  <path d="M196 258l42 42 82-92" fill="none" stroke="#4ade80" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- FieldProof mark (DESIGN.md): safety-orange block, ink "F", ink square = filled/verified. No radius. -->
+  <rect width="512" height="512" fill="#FF4F00"/>
+  <g fill="#0A0A0A">
+    <rect x="120" y="96" width="88" height="320"/>
+    <rect x="120" y="96" width="272" height="80"/>
+    <rect x="120" y="224" width="200" height="72"/>
+    <rect x="304" y="336" width="88" height="80"/>
+  </g>
 </svg>

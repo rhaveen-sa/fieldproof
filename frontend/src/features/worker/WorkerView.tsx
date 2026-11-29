@@ -45,6 +45,7 @@ import {
 import { LiveTranscriptionStream } from "./liveTranscription";
 import { StartInspection } from "./StartInspection";
 import { useVoiceRecorder } from "./useVoiceRecorder";
+import { VisitReview, type ReviewIssue } from "./VisitReview";
 
 const REQUIRED_SLOTS_BY_TRADE: Record<TradeType, string[]> = {
   PV: [
@@ -152,7 +153,8 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   tradesRef.current = trades;
   const visitIdRef = useRef(visitId);
   visitIdRef.current = visitId;
-  const [phase, setPhase] = useState<"start" | "inspecting">("start");
+  const [phase, setPhase] = useState<"start" | "inspecting" | "review">("start");
+  const autoReviewDoneRef = useRef(false);
   const [starting, setStarting] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [recordingNotice, setRecordingNotice] = useState<string | null>(null);
@@ -356,6 +358,62 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
     collectedHazards,
     transcript,
   ]);
+
+  /** Once every required photo is in and analysed, jump to the review screen (once per completion). */
+  useEffect(() => {
+    if (phase !== "inspecting") return;
+    if (missingSlots.length > 0) {
+      autoReviewDoneRef.current = false;
+      return;
+    }
+    if (history.length === 0 || pendingAnalysisCount > 0 || autoReviewDoneRef.current) return;
+    autoReviewDoneRef.current = true;
+    setPhase("review");
+  }, [phase, missingSlots.length, history.length, pendingAnalysisCount]);
+
+  const reviewIssues = useMemo<ReviewIssue[]>(() => {
+    const issues: ReviewIssue[] = collectedHazards.map((h) => {
+      const meta = getHazardMeta(h.code, h.rule);
+      return {
+        id: `hazard-${h.code}`,
+        kind: "hazard",
+        title: meta.shortTitle,
+        detail: meta.meaning,
+        riskEur: h.risk_eur || undefined,
+        ruleHint: `${meta.ruleBadge} · ${h.code}`,
+      };
+    });
+    activeConflicts.forEach((h) => {
+      issues.push({
+        id: `conflict-${h.id}`,
+        kind: "conflict",
+        title: h.envelope?.audit.source_conflict.detail || "Owner said something different from the photo",
+      });
+    });
+    missingSlots.forEach((slot) => {
+      issues.push({ id: `missing-${slot}`, kind: "missing", title: `${humanizeSlot(slot)} photo missing` });
+    });
+    history
+      .filter((h) => keptAnywayIds.includes(h.id))
+      .forEach((h) => {
+        const slot = overriddenSlotByEntry[h.id] ?? h.envelope?.audit.assigned_slot;
+        issues.push({
+          id: `quality-${h.id}`,
+          kind: "quality",
+          title: `${slot && slot !== "unknown" ? humanizeSlot(slot) : "Photo"} kept with a quality warning`,
+          detail: "Check it in the office or take a new one on the next visit.",
+        });
+      });
+    if (!onSiteSigned) {
+      issues.push({
+        id: "signature",
+        kind: "signature",
+        title: "Customer has not signed yet",
+        detail: "The customer can sign later by link.",
+      });
+    }
+    return issues;
+  }, [collectedHazards, activeConflicts, missingSlots, history, keptAnywayIds, overriddenSlotByEntry, onSiteSigned]);
 
   const toggleTrade = (trade: TradeType) => {
     setTrades((prev) => {
@@ -742,6 +800,25 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
     );
   }
 
+  if (phase === "review") {
+    const review = (
+      <VisitReview
+        issues={reviewIssues}
+        photoCount={history.length}
+        filledCount={liveChecklist.summary.filled}
+        totalCount={liveChecklist.summary.total}
+        embedded={embedded}
+        onBack={() => setPhase("inspecting")}
+      />
+    );
+    if (embedded) return review;
+    return (
+      <SurfaceShell mode="worker" surfaceOverride="light">
+        {review}
+      </SurfaceShell>
+    );
+  }
+
   const content = (
     <div className={cn("flex flex-col gap-10", !embedded && "pb-28")}>
       {/* Recording state */}
@@ -850,6 +927,16 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
                 "All required slots covered."
               )}
             </p>
+            {!firstMissing && history.length > 0 && (
+              <button
+                type="button"
+                disabled={pendingAnalysisCount > 0}
+                onClick={() => setPhase("review")}
+                className="fp-label mt-2 min-h-[44px] text-ink underline underline-offset-4 disabled:text-ink-muted"
+              >
+                {pendingAnalysisCount > 0 ? "Finishing analysis…" : "Review & send →"}
+              </button>
+            )}
 
             {/* Optional target photo slot (for CLIP smart auto-file / mismatch advisory) */}
             <label className="mt-3 flex min-w-0 items-center gap-3 text-xs text-ink-muted">
