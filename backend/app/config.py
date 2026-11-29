@@ -26,6 +26,7 @@ class Settings(BaseSettings):
 
     gradium_api_key: str = ""
     gradium_api_base: str = "https://api.gradium.ai/api"
+    gradium_voice_id: str = "YTpq7expH9539ERJ"
 
     tavily_api_key: str = ""
 

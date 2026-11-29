@@ -1,7 +1,7 @@
 # FieldProof AI: Handover and Shared Cowork Log
 
 **Product:** **FieldProof AI** (*Offline Site-Visit Audit Agent*)  
-**Last updated:** 2026-11-29 03:52 CET  
+**Last updated:** 2026-11-29 10:05 CET  
 **Hard deadline:** Sunday, Nov 29, 2026 at 12:00 CET  
 **Primary track:** Reonic: Site Visit Copilot (EUR 2,500 + EUR 10,000 Finals)  
 **Repository:** `https://github.com/rhaveen-sa/fieldproof-ai`  
@@ -10,6 +10,23 @@
 **Collaborators:** `@rhaveen-sa` (Engineering & Orchestration), `@simonlampertcreativellc` (Design System & UI)
 
 ---
+
+## Morning status (2026-11-29, 10:05 CET)
+
+**Open PRs, all CI green, waiting for a human merge:**
+- #35 Architecture decisions, stack, plan and design suggestions. Reviewer: `@simonlampertcreativellc`.
+- #36 10 synthetic visits, prompt and Tavily rule updates. 57/57 pytest.
+- #37 44 px touch targets, real Reonic schema offline in the PWA, `?api=` override.
+- #38 Accurate pitch numbers and the stage warm-up step (this PR).
+- #39 Judge panel round 1 (78.0) and round 2 (81.2).
+- #40 Live Gradium TTS and STT, partner proof report, Aikido scan doc.
+- #41 Reonic visit cache (memory and disk, `?refresh=true`). 48/48 pytest.
+
+**Demo risks, in order:**
+1. Gemini on real Reonic visit 1 takes about 120 s and reaches 8% readiness. The planner reruns it on every open. PR #41 adds a result cache. Pre-warm it after the restart (see `docs/DEMO_RUNBOOK.md`).
+2. No Aikido scan yet. The repo owner must run it in the Aikido dashboard.
+3. Tavily key and ClickHouse Cloud are not set. Both run in fallback or embedded mode.
+4. After any code change, restart the backend. A stale process made Gradium fall back to the browser voice.
 
 ## Completed on `main`
 
