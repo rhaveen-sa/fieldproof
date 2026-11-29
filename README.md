@@ -1,68 +1,169 @@
 # FieldProof AI
 
-**FieldProof AI** (*Offline Site-Visit Audit Agent*) is an offline-first on-site consultant checklist copilot for residential solar PV, battery, heat pump, wallbox, HEMS, and grid-registration site visits.  
+**FieldProof AI** automates residential solar, battery, heat pump, wallbox, HEMS and grid-registration surveys.
+It runs offline in zero-signal basements, catches hazards early and fills Reonic checklists without locking the submit button.
+
 Built for the **Reonic: Site Visit Copilot** track at Big Berlin Hack 2026.
 
 - **Repository:** https://github.com/rhaveen-sa/fieldproof-ai
-- **Live Offline PWA (GitHub Pages):** https://rhaveen-sa.github.io/fieldproof-ai/
-- **Designer Sandbox (`/design-preview`):** https://rhaveen-sa.github.io/fieldproof-ai/design-preview
+- **Live Offline PWA:** https://rhaveen-sa.github.io/fieldproof-ai/
+- **Pitch and Submission Pack:** [docs/PITCH_AND_SUBMISSION.md](docs/PITCH_AND_SUBMISSION.md)
+- **Pitch Deck (.pptx):** [docs/FieldProof_AI_Pitch_Deck.pptx](docs/FieldProof_AI_Pitch_Deck.pptx)
+- **Live Demo Runbook:** [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md)
+- **Design System Sandbox (`/design-preview`):** https://rhaveen-sa.github.io/fieldproof-ai/design-preview
+
+## Reonic submission checklist
+
+| Requirement | Where to inspect | Status |
+| :--- | :--- | :--- |
+| Working demo & fallback plan | Live PWA `/stage` plus [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md) (Tier 2 loopback & MP4 backup clips) | Ready |
+| Setup, pipeline, image note & limits | [Quick start](#quick-start), [Architecture](#how-fieldproof-ai-works), [Image note](#synthetic-and-public-image-note), [Limits](#known-limitations) | Complete |
+| Short pitch deck & script | [docs/FieldProof_AI_Pitch_Deck.pptx](docs/FieldProof_AI_Pitch_Deck.pptx) & [docs/PITCH_AND_SUBMISSION.md](docs/PITCH_AND_SUBMISSION.md) | Complete |
+
+---
 
 ## The problem
-Energy consultants inspect homes inside concrete basements with zero cell signal.
-Junior reps take blurry photos, miss critical shots (such as the house connection box or equipotential bonding bar), and overlook expensive hazards (old Diazed screw-fuse cabinets, pre-1993 asbestos roofs, or narrow heat-pump clearances).
-Homeowners also give wrong guesses about their own heating equipment.
-One missed photo forces a second site drive. One missed meter-cabinet upgrade adds EUR 2,500 on install day.
 
-## How FieldProof AI works (Hybrid Offline Edge + Online Reconciliation)
-1. **On-Site Consultant Checklist Copilot (`/`, `/worker`, offline PWA + loopback):**
-   - Browser HTML5 `<canvas>` checks photo blur, glare, and brightness in under 30 ms.
-   - Local Python edge service tags equipment type (`openai/clip-vit-base-patch32` or fast heuristic mode).
-   - Fine-tuned **Distil Labs SLMs** running locally on Apple M4 Metal via `llama-server` (`127.0.0.1:8080`, `./distil/scripts/serve_local_slm.sh`):
-     - **Champion `Qwen3.5-4B` (`0f07dac5`, `Q4_K_M`, 2.58 GB):** **`89.63%`** judge score (**+10.0 pts** above the `zai.glm-5.3-low-thinking` teacher at `79.63%`), **`100.0%`** hazard recall/precision (`115/115`), **`100.0%`** conflict recall (`25/25`), **`100.0%`** JSON & Pydantic valid.
-     - **Mobile / Ultra-Fast `Qwen3.5-0.8B` (`e4a6aafa`, `Q8_0`, 774 MiB, safe default):** **`77.78%`** judge score (**97.7%** of teacher gap closed, **105x** over base), **`100.0%`** hazard recall, `~2.5s` end-to-end on M4 Metal.
-   - Flags `VDE-AR-N-4100`, `TRGS-519`, `TA-LAERM`, `DIN-18015`, `ENWG-14A`, and `VDE-AR-N-4105` hazards + missing dependent photos, queues captures in IndexedDB when offline, and enforces a **Pre-Departure Gate** before exporting the verified report to Reonic HQ.
-   - **Gradium** voice adapter reads the next action out loud and transcribes field voice notes.
-2. **Office Planner Desktop Mode (`/planner`, online reconciliation):**
-   - **Dynamic Reonic Engine** parses both `data/sample-reonic-challenge/` and the real 78-slot, 48-photo, 3-transcript `data/reonic-challenge/` pack (`Block -> Segment -> Item`, `parts[]`, `conditionalAction`, `h360Installation`, all 7 Reonic item types while keeping `Signature` strictly `needs_human`).
-   - **Gemini 4-Stage Pipeline (`gemini-4-neon` via official `google-genai >= 3.5.0` Interactions API)** runs concurrent Stage 1+2 photo/transcript extraction, detects "Homeowner Said vs Photo Shows" conflicts side by side, and fills the active checklist incrementally (`5/5` live visits `100.00%` flags & conflicts).
-   - **Tavily** attaches cited German compliance references (`VDE-AR-N-4100`, `VDE-AR-N-4105`, `TRGS-519`, `TA-LAERM`, `DIN-18015`, `ENWG-14A`) to flagged hazards.
-   - **ClickHouse (`chdb`)** stores 5 synthetic benchmark runs, planner override diffs, and the full 9-model Distil Labs held-out progression in the Eval Lab.
-3. **Optional Customer Check Link (`/verify/:token`) & Split Stage (`/stage`):**
-   - Optional post-visit link if homeowner confirmation or human `Signature` (`react-signature-canvas`) is needed after departure.
-   - `/stage` puts the On-Site Consultant Phone and Office Planner Cockpit side by side for live demos.
+Energy consultants inspect home basements that block cellular reception.
+Manual form entry slows every visit. Still, rushed reps miss required photos like the house connection box (`HAK`) or bonding bar.
+Blurry cabinet shots, pre-1993 `Eternit` asbestos sheets or old `Diazed` screw-in fuses cause `EUR 2,500+` install-day surprises.
+Homeowners also give inaccurate guesses about their own heating setup.
+
+Rigid forms that lock the submit button force reps onto paper workarounds.
+**FieldProof AI** acts as an advisory assistant: it automates entry, catches defects early and allows submission anytime.
+
+---
+
+## Domain glossary
+
+| Term | Plain meaning |
+| :--- | :--- |
+| **`Diazed`** | Legacy German screw-in bottle fuse panel; often requires an `EUR 2,500` upgrade (`VDE-AR-N-4100`). |
+| **`HAK`** | House connection box (`Hausanschlusskasten`) where utility power enters the basement. |
+| **`Eternit` / `TRGS-519`** | Older fiber-cement roof panels that can hold asbestos and trigger `TRGS-519` safety rules. |
+| **`TA-LAERM` / `ENWG-14A`** | German heat-pump noise clearance rule (`TA-LAERM`) and controllable load grid rule (`ENWG-14A`). |
+| **`GGUF`** | Compact binary model format for offline inference via `llama-server`. |
+| **`chdb`** | In-process ClickHouse SQL engine storing local eval metrics without a separate DB server. |
+
+---
+
+## How FieldProof AI works
+
+```text
+[Basement Phone / PWA] (/worker)
+   |
+   +--> Tier 0: Deterministic Canvas & NumPy QA (< 18 ms, 0 AI tokens)
+   |      Blur variance · Glare ratio · Brightness · 4-corner finger check · 24x24 nameplate sharpness
+   |      Fails? -> Pre-SLM 0 ms short-circuit returns RETAKE_PHOTO immediately
+   |
+   +--> Tier 1: Local Distil Labs Edge SLM (127.0.0.1:8080, 0 cloud tokens per shot)
+   |      Vision tags + Gradium STT/TTS + Fine-tuned Qwen3.5 GGUF on Apple Metal + IndexedDB queue
+   |      Flags VDE-AR-N-4100 / TRGS-519 / TA-LAERM / DIN-18015 / ENWG-14A / VDE-AR-N-4105 risks
+   |      Syncs clean shots to /api/visits/{visit_id}/photos?run_gemini=false
+   |
+[Visit Complete -> Office Planner] (/planner)
+   |
+   +--> Tier 2: End-of-Visit 4-Stage Gemini Verifier (1 call per visit via POST /api/visits/{visit_id}/reconcile)
+   |      gemini-4-neon (google-genai >= 3.5.0 Interactions API) reconciles all photos, transcripts & voice notes
+   |      Detects "Said != Shows" conflicts · Tavily attaches VDE citations · ClickHouse chdb logs evals
+   |      Signature items remain needs_human
+   |
+[Non-Blocking Report Export + Optional Customer Check Link] (/verify/:token)
+          Submit Reonic HQ JSON anytime ("Send Report to Reonic HQ" or "Keep photo anyway")
+          Optional 1-tap link lets homeowners send follow-up photos or draw their signature later
+```
+
+### 1. Deterministic pixel QA first (zero AI tokens)
+Browser `<canvas>` ([canvasQuality.ts](frontend/src/lib/canvasQuality.ts)) and Python NumPy ([vision_tagger.py](backend/app/services/vision_tagger.py)) run five fast math checks first:
+- **Laplacian variance blur check** (`blur_ok >= 45.0`)
+- **Highlight glare ratio check** (`glare_ratio <= 0.22` at pixel level >= 250)
+- **Mean luminance check** (`30.0 <= brightness_mean <= 230.0`)
+- **4-corner lens obstruction check** (`obstruction_ok` catches fingertips or dark covers in corners)
+- **24x24 inner nameplate acutance check** (`text_legible_ok` catches blurry type plates)
+
+If any check fails, [local_slm.py](backend/app/services/local_slm.py) stops in `0 ms`. It returns `RETAKE_PHOTO` without calling `llama-server`. Clean photos keep only Distil Labs' 4 trained boolean/tag fields so model accuracy stays high.
+
+### 2. Local edge SLM and Gradium voice (`/`, `/worker`)
+- **Distil Labs `Qwen3.5` on Apple Metal (`127.0.0.1:8080`):** Visual taggers (`CLIP` or fast pixel heuristics) pair photo tags with field notes for local `llama-server` inference (`serve_local_slm.sh`).
+- **Gradium voice pipeline:** [frontend/src/lib/voiceRecorder.ts](frontend/src/lib/voiceRecorder.ts) captures Chrome `.webm` and iOS Safari `.mp4` notes for [backend/app/services/gradium_voice.py](backend/app/services/gradium_voice.py) (`/api/voice/transcribe`), with Web Speech fallback. Hazard alerts speak via `/api/voice/speak` or browser speech.
+- **Offline IndexedDB queue ([offlineQueue.ts](frontend/src/lib/offlineQueue.ts)):** Basement captures queue locally in Airplane Mode and sync automatically when online.
+- **Advisory site progress:** Section `01` tracks required slots without locking controls. Reps can click **Keep photo anyway** on QA alerts or **Send Report to Reonic HQ** anytime to leave early.
+
+### 3. End-of-visit Gemini verifier and Office Planner (`/planner`)
+- Instead of calling cloud vision per shot, **Finish visit & run Gemini verifier** runs `POST /api/visits/{visit_id}/reconcile` **once** after the visit.
+- **Google Gemini (`gemini-4-neon`):** Concurrent Stage 1 and Stage 2 tasks extract evidence from all photos, transcripts and voice notes. Stage 3 surfaces `"Said != Shows"` conflicts. Stage 4 fills Reonic's dynamic `h360Offer` schema (`78` items, `18` `Image` slots, `48` photos, `3` transcripts).
+- **Human-only signatures:** `Signature` items always stay `needs_human`.
+- **Tavily & ClickHouse:** **Tavily** adds live compliance citations to hazards. Embedded **ClickHouse (`chdb`)** logs 5-visit evals, planner overrides and the 9-model Distil curve.
+
+### 4. Non-blocking export and Customer Check Link (`/verify/:token`, `/stage`)
+- [ReonicHqExportBar.tsx](frontend/src/features/shared/ReonicHqExportBar.tsx) generates `reonic-h360-site-visit-report-v1` JSON with `submission_mode: "complete"` or `"submitted_with_warnings"` plus `open_warnings`.
+- Open warnings appear as amber advisory badges in the office planner review queue so HQ sees every gap immediately.
+- Optional `/verify/:token` gives homeowners a 1-tap page to upload a missing photo or draw their signature (`react-signature-canvas`).
+- `/stage` shows the Worker Phone and Office Planner side by side.
+
+---
+
+## Benchmarks: Distil Labs 9-model training curve
+
+We tested every model on a held-out **135-row exam** scored by `zai.glm-5.3-low-thinking` (`0.7963` teacher mean across two runs):
+
+| Model | Iteration / Run | `ref-free` Score | Gap Closed | JSON / Pydantic | Hazard Recall / Prec | `photo_action` | Conflict Recall |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| Teacher (`zai.glm-5.3-low-thinking`) | `017009b7` / `ad5c00ec` | `0.7963` (`±0.0074`) | Target | `100%` | - | - | - |
+| Base `Qwen3.5-0.8B` | zero-shot | `0.0074` (`1/135`) | `0.0%` | - | - | - | - |
+| Base `Qwen3.5-2B` | zero-shot | `0.0370` (`5/135`) | `0.0%` | - | - | - | - |
+| Base `Qwen3.5-4B` | zero-shot | `0.4296` (`58/135`) | `0.0%` | - | - | - | - |
+| Iter 1 `Qwen3.5-0.8B` | `d29d43b7` (`1,503` rows) | `0.5556` (`75/135`) | `69.5%` | `100%` / `98.5%` | `96.5%` / `99.1%` | `97.0%` | `92.0%` |
+| Iter 1 `Qwen3.5-2B` | `f29c00d2` (`1,503` rows) | `0.6667` (`90/135`) | `83.1%` | - | - | - | - |
+| Iter 2 `Qwen3.5-2B` | `f609dded` (`2,085` rows) | `0.6889` (`93/135`) | `85.9%` | `100%` / `98.5%` | `97.4%` / `98.2%` | `97.0%` | `92.0%` |
+| **Iter 2 `Qwen3.5-0.8B` (Safe Default)** | `e4a6aafa` (`774 MiB` `Q8_0`) | **`0.7778` (`105/135`)** | **`97.7%`** | `100%` / `100%` | **`100.0%`** / `98.3%` | `97.8%` | `92.0%` |
+| **Iter 2 `Qwen3.5-4B` (Champion)** | `0f07dac5` (`2,583 MiB` `Q4_K_M`) | **`0.8963` (`121/135`)** | **`127.3%`** (`+10.0` vs teacher) | **`100%` / `100%`** | **`100.0%` (`115/115`) / `100.0%`** | **`99.3%`** | **`100.0%` (`25/25`)** |
+
+Additional verification suites:
+- **End-to-end evals (`evals/run_evals.py`):** `5/5` synthetic ground-truth visits pass `100.00%` of slot, hazard, conflict and schema checks.
+- **Backend API & unit tests (`pytest`):** `32/32` tests pass across contracts, dynamic schema, deterministic CV, local SLM, Gemini, Gradium and Tavily.
+- **Mobile browser QA (`npm run test:mobile`):** `22/22` Playwright checks pass on `iPhone 15` WebKit and Mobile Chromium across all 7 routes, uploads, non-blocking warnings (`Keep photo anyway`, `Send Report to Reonic HQ`) and offline mode.
+
+---
 
 ## Partner technologies used
+
 | Partner | Role in FieldProof AI |
 | :--- | :--- |
-| **Reonic** | Native `checklist.types.ts` dynamic `schema.json` engine (78 slots, 48 real photos, 3 transcripts), evidence grounding, Pre-Departure Gate & HQ JSON export |
-| **Distil Labs** | Fine-tuned offline `Qwen3.5-4B` (`0.8963` Champion) & `Qwen3.5-0.8B` (`0.7778` Mobile Winner) GGUF models on Apple M4 Metal |
-| **Google DeepMind (Gemini)** | 4-stage online multimodal pipeline using `gemini-4-neon` and official `google-genai` Interactions API |
-| **Gradium** | On-site voice note transcription (STT) and spoken basement hazard prompts (TTS) |
-| **ClickHouse** | Embedded `chdb` analytics store for 5-visit eval benchmarks, 9-model Distil progression & human override diffs |
-| **Tavily** | Real-time German VDE/TRGS/TA-LAERM/DIN/EnWG §14a compliance snippet lookup |
+| **Reonic** | Native `schema.json` parser (`78` items, `18` slots, `48` photos, `3` transcripts), evidence links, conflict review and HQ JSON export |
+| **Distil Labs** | Fine-tuned offline `Qwen3.5-0.8B` (`0.7778`) and `Qwen3.5-4B` (`0.8963` Champion) GGUFs served on Apple M4 Metal |
+| **Google DeepMind (Gemini)** | End-of-visit 4-stage reconciliation using `gemini-4-neon` via official `google-genai >= 3.5.0` Interactions API |
+| **Gradium** | Live mic transcription (`STT`) across Chrome/iOS audio formats and spoken hazard alerts (`TTS`) |
+| **ClickHouse** | Embedded `chdb` analytics storing eval benchmarks, override diffs and the 9-model Distil curve |
+| **Tavily** | Real-time German VDE, TRGS-519, TA-LAERM, DIN-18015 and EnWG §14a rule citations |
 
-## Repository layout
+---
+
+## Repository structure
+
 ```text
 fieldproof-ai/
-├── contracts/                   Typed Pydantic v2 schemas shared across backend, distil and evals
-├── distil/                      Distil Labs dataset bundles (v1/v2), run log, M4 merge/quantize & serve scripts
+├── contracts/                   Typed Pydantic v2 schemas shared by backend, distil and evals
+├── backend/                     FastAPI server (18+ routes), dynamic Reonic engine, deterministic CV, Gemini, Gradium, Tavily & chdb
+├── frontend/                    Vite + React + TS + Tailwind offline PWA + Capacitor shell + Playwright mobile QA
+├── distil/                      Distil Labs datasets (v1/v2), 9-model run-log, M4 merge/quantize & serve scripts
 ├── data/
-│   ├── sample-reonic-challenge/ Mock Reonic schema and 10 diagnostic JPEGs for automated tests
+│   ├── sample-reonic-challenge/ Synthetic schema and 10 diagnostic JPEGs for automated tests
 │   └── reonic-challenge/        Official unpacked Reonic challenge pack (schema, 48 photos, 3 transcripts)
-├── backend/                     FastAPI server, dynamic Reonic engine, Gemini 4-stage pipeline, local SLM & tests
-├── evals/                       5 synthetic ground-truth site visits and ClickHouse benchmark runner
-├── frontend/                    Vite + React + TypeScript + Tailwind + Offline PWA + Capacitor app
-├── scripts/                     Reonic pack verifier (`verify_reonic_pack.py`) & stage reset (`demo_reset.sh`)
-└── docs/                        Designer Issue #1 brief, design guide, and live demo runbook
+├── evals/                       5 synthetic ground-truth visits and ClickHouse benchmark runner
+├── scripts/                     Reonic pack verifier (verify_reonic_pack.py) & 1-command stage reset (demo_reset.sh)
+└── docs/                        Pitch & submission pack, PowerPoint deck, live demo runbook, build plan and UI spec
 ```
+
+---
 
 ## Quick start
 
-### 1. Configure environment
+### 1. Environment setup
 ```bash
 cp .env.example .env
-# Optional: set GEMINI_API_KEY (gemini-4-neon), TAVILY_API_KEY, GRADIUM_API_KEY, REONIC_DATA_DIR.
-# Every service runs cleanly in deterministic local fallback mode when keys are blank.
+# Optional keys: GEMINI_API_KEY, TAVILY_API_KEY, GRADIUM_API_KEY, REONIC_DATA_DIR
+# Services run cleanly in deterministic local fallback mode when keys are blank.
 ```
 
 ### 2. Start Python backend (Python 3.12 via `uv`)
@@ -71,30 +172,51 @@ uv sync --python 3.12
 uv run uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-### 3. Start Vite + React + TypeScript PWA frontend
+### 3. Start frontend PWA (`http://localhost:5173`)
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-Open:
-- `http://localhost:5173/` or `/worker` (On-Site Consultant Checklist Copilot + Pre-Departure Gate)
-- `http://localhost:5173/planner` (Office Planner Cockpit + Real Reonic Switcher + ClickHouse Eval Lab)
-- `http://localhost:5173/stage` (1-Click Split Stage)
-- `http://localhost:5173/verify/demo` (Optional Customer Check Pass + Signature Pad)
-- `http://localhost:5173/design-preview` (Isolated Design System Sandbox — zero backend required)
+Routes:
+- `/` or `/worker`: On-Site Consultant Copilot (advisory progress, live mic, deterministic QA, local SLM audit, non-blocking HQ submit)
+- `/planner`: Office Planner Cockpit + Real Reonic `#1..#3` Switcher + ClickHouse Eval Lab
+- `/stage`: 1-click split view (Worker Phone + Office Planner)
+- `/checklist-preview`: Full Reonic `h360Offer` populated checklist view
+- `/verify/:token`: Optional post-visit homeowner photo and human signature pass
+- `/design-preview`: Isolated design system sandbox
 
-### 4. Run checks, tests and eval harness
+### 4. Run linters, tests and evals
 ```bash
 uv run ruff check contracts backend evals scripts/verify_reonic_pack.py
 uv run python distil/scripts/validate_dataset.py
 uv run python scripts/verify_reonic_pack.py data/reonic-challenge
 uv run pytest -v
 uv run python evals/run_evals.py
+cd frontend && npm run typecheck && npm run build
 ```
 
-### 5. Optional: Start local offline Apple M4 SLM (`llama-server`)
+### 5. Optional: Local Apple Silicon SLM (`llama-server`)
+On 16 GB Apple Silicon Macs, `0.8B Q8_0` (`774 MiB`) serves as the safe default (`SLM_CTX_SIZE=2048`, `SLM_PARALLEL=1`, single instance guard):
 ```bash
-./distil/scripts/serve_local_slm.sh            # Safe default: 0.8B Q8_0 (774 MiB, ~2.5s)
-SLM_TIER=4b ./distil/scripts/serve_local_slm.sh # Champion 4B Q4_K_M (-ngl 20 capped for 16 GB Macs)
+./distil/scripts/serve_local_slm.sh            # Safe default: 0.8B Q8_0 (~2.5s)
+SLM_TIER=4b ./distil/scripts/serve_local_slm.sh # Champion 4B Q4_K_M (-ngl 20 GPU layer cap)
 ```
+
+---
+
+## Synthetic and public image note
+
+- `data/reonic-challenge/` holds the official Big Berlin Hack Reonic challenge dataset (`schema.json`, `48` site photos, `3` call transcripts).
+- `data/sample-reonic-challenge/`, `evals/` and `distil/dataset-uploads/` contain synthetic diagnostic JPEGs, synthetic transcripts and synthetic JSON traces built for verification.
+- This repository stores zero real homeowner personal data.
+
+---
+
+## Known limitations
+
+1. **Structured edge input locally:** Local `Qwen3.5` models inspect extracted visual tags (`CLIP` or fast pixel heuristics) plus voice notes under `3s` on device. Full image reconciliation runs online once via `gemini-4-neon`.
+2. **Closed panels and sealed boxes:** Vision cannot see behind shut metal doors or sealed utility boxes (`HAK`). FieldProof asks `OPEN_COVER_AND_RETAKE` or `ASK_MAIN_FUSE_RATING` instead of guessing fuse amps.
+3. **Conservative pixel thresholds:** Heavy glare on curved metal plates can trigger false blur alerts on the 24x24 acutance metric. Non-blocking export lets the consultant override and submit immediately.
+4. **Apple Silicon 16 GB RAM limit:** `Qwen3.5-4B` (`2.58 GB`) requires `-ngl 20` capping and takes `~11-12s` per shot. Keep `SLM_TIER=0.8b` (`774 MiB`, `~2.5s`) active on site.
+5. **Human-only signatures:** AI never fills `Signature` fields. They remain `needs_human` until signed by a person on site or via `/verify/:token`.

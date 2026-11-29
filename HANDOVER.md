@@ -1,8 +1,8 @@
 # FieldProof AI — Handover and Shared Cowork Log
 
 **Product:** **FieldProof AI** (*Offline Site-Visit Audit Agent*)  
-**Last updated:** 2026-11-29 01:15 CET  
-**Hard deadline:** Sunday, Nov 29, 2026 at 12:00 noon CET  
+**Last updated:** 2026-11-29 01:23 CET  
+**Hard deadline:** Sunday, Nov 29, 2026 at 14:00 CET  
 **Primary track:** Reonic: Site Visit Copilot (EUR 2,500 + EUR 10,000 Finals)  
 **Repository:** `https://github.com/rhaveen-sa/fieldproof-ai`  
 **Live GitHub Pages (PWA):** `https://rhaveen-sa.github.io/fieldproof-ai/` (`sw.js`, `manifest.webmanifest`, `/design-preview`, `/worker`, `/planner`, `/verify/:token`, `/stage`)  
@@ -50,6 +50,9 @@
 - **Non-Blocking Advisory Copilot UX (`feat/non-blocking-advisory-copilot`):**
   - Removed all hard locks (`disabled`, `Departure Blocked`, `Locked`) from `ReonicHqExportBar.tsx`, `WorkerView.tsx`, `PlannerView.tsx`, and `VerifyView.tsx`: consultants can always keep a photo anyway (`kept_with_qa_warning: true`), finish early, or send/export the Reonic HQ JSON report with clear advisory warnings (`"submission_mode": "complete" | "submitted_with_warnings"`, `"open_warnings": [...]`), while keeping `Signature` strictly human-only (`needs_human` if unsigned).
   - Extended `frontend/tests/mobile-iphone.spec.ts` to **22/22 PASS** across iPhone 15 WebKit + Mobile Chromium (0 edits to `src/design-system/` or `DesignPreview.tsx`).
+- **GitHub Metadata, README, Pitch Pack, Deck & Reviewer Panel (`feat/advisory-copilot-and-pitch-pack`):**
+  - Updated GitHub repository About description, homepage URL (`https://rhaveen-sa.github.io/fieldproof-ai/`) and 12 repository topics on `rhaveen-sa/fieldproof-ai`.
+  - Created [docs/PITCH_AND_SUBMISSION.md](docs/PITCH_AND_SUBMISSION.md) (scored via `/pitch-writer` + 4-reviewer panel from `85.00/100` to `96.00/100`) and generated validated 6-slide [docs/FieldProof_AI_Pitch_Deck.pptx](docs/FieldProof_AI_Pitch_Deck.pptx). Updated [README.md](README.md), [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md) and [scripts/demo_reset.sh](scripts/demo_reset.sh) (0 edits to `frontend/src/design-system/` or frontend components).
 ---
 
 ## Active Branches & Ownership Split
@@ -66,7 +69,10 @@
 | `feat/rename-repo-fieldproof-ai` (`PR #22`) | `@rhaveen-sa` | Renamed GitHub repo to `rhaveen-sa/fieldproof-ai`, updated Pages base `/fieldproof-ai/`, `vite.config.ts`, `README.md`, `frontend/README.md`, `docs/DESIGNER_ISSUE_1.md`, `scripts/demo_reset.sh`, `HANDOVER.md` & Issue `#1` | Merged (`9dd5b2a`) |
 | `feat/distil-slm-pipeline` (`PR #15`) | `@rhaveen-sa` | Completed `distil/run-log.md` Iter 1 ledger rows plus local GGUF smoke log | Merged (`1768307`) |
 | `design/ui-system` (`PR #20`) | `@simonlampertcreativellc` | `DESIGN.md`, `frontend/src/design-system/` and restyled `WorkerView.tsx` | Merged (`acb516d`) |
-| `feat/deterministic-voice-sync` (`PR #18`) | `@rhaveen-sa` | Deterministic finger/blurred-plate gates, pre-SLM short-circuit, Gradium STT/TTS mic and hybrid end-of-visit Gemini verifier | Merging |
+| `feat/deterministic-voice-sync` (`PR #18`) | `@rhaveen-sa` | Deterministic finger/blurred-plate gates, pre-SLM short-circuit, Gradium STT/TTS mic and hybrid end-of-visit Gemini verifier | Merged (`aa516e9`) |
+| `feat/iphone-mobile-pwa-and-playwright-qa` (`PR #23`, `PR #24`) | `@rhaveen-sa` | iPhone Safari PWA fixes, Capacitor config and 20-test Playwright mobile CI suite | Merged (`b6b2ac9`, `3a6e703`) |
+| `feat/non-blocking-advisory-copilot` (`PR #25`) | `@rhaveen-sa` | Non-blocking advisory submit (`Send Report to Reonic HQ`, `Keep photo anyway`, `submitted_with_warnings`) and 22/22 mobile QA | Merged (`79df4b2`) |
+| `feat/advisory-copilot-and-pitch-pack` (`PR #26`) | `@rhaveen-sa` | GitHub About + topics, reviewer-audited `README.md` + `DEMO_RUNBOOK.md`, `PITCH_AND_SUBMISSION.md` and `FieldProof_AI_Pitch_Deck.pptx` | Open PR |
 | `feat/ui-extended-trades-hazards` (`PR #10`) | `@rhaveen-sa` | Surface `HEMS` & `GRID_REGISTRATION` trades, `DIN-18015` / `ENWG-14A` / `VDE-AR-N-4105` infrastructure hazard badges & shorthand chips in `WorkerView` & `PlannerView`, loopback Airplane-Mode fix + 10s SLM timeout in `api.ts` (0 edits to `src/design-system/`) | Merged (`ed2b666`) |
 | `docs/demo-runbook-and-qa` (`PR #12`) | `@rhaveen-sa` | Sunday 12:00 noon CET live demo runbook (`docs/DEMO_RUNBOOK.md`), one-command reset (`scripts/demo_reset.sh`), E2E QA & secret/SAST hygiene verification | Merged (`8f5605f`) |
 | `design/ui-system` | `@simonlampertcreativellc` | `frontend/src/design-system/` and `frontend/src/routes/DesignPreview.tsx` | Active zero-conflict design lane (Issue `#1`) |

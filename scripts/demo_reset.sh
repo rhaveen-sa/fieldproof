@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# FieldProof AI — One-command idempotent demo reset & pre-flight verifier
-# Targets Sunday, Nov 29, 2026 12:00 noon CET stage demo (127.0.0.1 loopback safe).
+# FieldProof AI: One-command idempotent demo reset and pre-flight verifier
+# Targets Sunday, Nov 29, 2026 (13:00 CET Pre-Flight / 14:30 CET Stage).
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -19,8 +19,8 @@ else
 fi
 
 echo "============================================================"
-echo " FieldProof AI — Demo Reset & Pre-Flight Check"
-echo " Target: Sunday, Nov 29, 2026 — 12:00 noon CET"
+echo " FieldProof AI: Demo Reset and Pre-Flight Check"
+echo " Target: Sunday, Nov 29, 2026 (13:00 CET Pre-Flight / 14:30 CET Stage)"
 echo "============================================================"
 
 echo "[1/4] Verifying Reonic real data pack..."
