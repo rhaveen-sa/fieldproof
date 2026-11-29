@@ -19,9 +19,41 @@ import type {
   VoiceTranscribeResponse,
 } from "./types";
 
-export const API_BASE =
-  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "") ??
-  "http://localhost:8000";
+/**
+ * Runtime override for field phone tests: open the app with `?api=https://my-laptop.example:8000`.
+ * The value is kept in localStorage. Use `?api=reset` to clear it. Only http(s) URLs are accepted.
+ */
+function resolveApiBase(): string {
+  const fallback =
+    (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "") ??
+    "http://localhost:8000";
+  if (typeof window === "undefined") return fallback;
+  try {
+    const param = new URLSearchParams(window.location.search).get("api");
+    if (param === "reset") window.localStorage.removeItem("fp_api_base");
+    else if (param && /^https?:\/\//i.test(param)) {
+      window.localStorage.setItem("fp_api_base", new URL(param).origin);
+    }
+    const saved = window.localStorage.getItem("fp_api_base");
+    if (saved && /^https?:\/\//i.test(saved)) return saved.replace(/\/$/, "");
+  } catch {
+    /* storage blocked: use build default */
+  }
+  return fallback;
+}
+
+export const API_BASE = resolveApiBase();
+
+/** Real Reonic schema exported into the PWA precache, so standalone mode shows real data offline. */
+async function fetchDemoPack<T>(file: string): Promise<T | null> {
+  try {
+    const res = await fetch(`${import.meta.env.BASE_URL}demo-pack/${file}`);
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
 
 export function isLoopbackApiBase(base = API_BASE): boolean {
   try {
@@ -83,7 +115,8 @@ export async function fetchSchema(): Promise<ApiResult<ChecklistSchema>> {
   try {
     return { data: await fetchJson<ChecklistSchema>("/api/schema"), source: "live" };
   } catch {
-    return { data: MOCK_SCHEMA, source: "mock_fallback" };
+    const pack = await fetchDemoPack<ChecklistSchema>("schema.json");
+    return { data: pack ?? MOCK_SCHEMA, source: "mock_fallback" };
   }
 }
 
@@ -454,7 +487,8 @@ export async function fetchRealReonicSchema(): Promise<ApiResult<ChecklistSchema
       source: "live",
     };
   } catch {
-    return { data: MOCK_SCHEMA, source: "mock_fallback" };
+    const pack = await fetchDemoPack<ChecklistSchema>("real-pack-schema.json");
+    return { data: pack ?? MOCK_SCHEMA, source: "mock_fallback" };
   }
 }
 
