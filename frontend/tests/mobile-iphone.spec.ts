@@ -267,7 +267,56 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
     // Verify Speak alert button responds synchronously in standalone mobile mode with 0 errors
     await resultSection.getByRole("button", { name: /Speak alert/i }).click();
 
+    // Non-blocking copilot: consultant can keep a blurry photo with QA warning instead of being locked
+    const keepAnywayBtn = resultSection.getByRole("button", { name: /Keep photo anyway/i });
+    await expect(keepAnywayBtn).toBeEnabled();
+    await keepAnywayBtn.click();
+    await expect(resultSection).toContainText(/Kept w\/ QA warning/i);
+
     await saveIphoneScreenshot(page, testInfo.project.name, "iphone15_upload_blurry_cabinet.png");
+
+    expect(telemetry.pageErrors).toEqual([]);
+    expect(telemetry.consoleErrors).toEqual([]);
+    expect(telemetry.failedStaticRequests).toEqual([]);
+    expect(telemetry.badStaticResponses).toEqual([]);
+  });
+
+  test("non-blocking copilot allows sending report to Reonic HQ and finishing early with open warnings", async ({
+    page,
+  }, testInfo) => {
+    const telemetry = attachTelemetry(page);
+
+    // 1. Worker view: Send Report & Finish Visit are never disabled despite missing items / unsigned
+    await page.goto("./", { waitUntil: "networkidle" });
+    await expect(page.locator("#root")).not.toContainText(/Departure Blocked/i);
+
+    const workerSendBtn = page.getByRole("button", { name: /Send Report to Reonic HQ/i });
+    await expect(workerSendBtn).toBeEnabled();
+    await workerSendBtn.click();
+    await expect(page.locator("#root")).toContainText(/Sent w\/ Warnings/i);
+    await expect(page.locator("pre")).toContainText(/"submission_mode":\s*"submitted_with_warnings"/);
+    await expect(page.locator("pre")).toContainText(/"open_warnings":\s*\[/);
+
+    const finishVisitBtn = page.getByRole("button", { name: /Finish visit/i });
+    await expect(finishVisitBtn).toBeEnabled();
+
+    await saveIphoneScreenshot(page, testInfo.project.name, "iphone15_nonblocking_reonic_send.png");
+
+    // 2. Planner view: Send Report to Reonic HQ is never locked when conflicts/missing items exist
+    await page.goto("./planner", { waitUntil: "networkidle" });
+    await expect(page.locator("#root")).not.toContainText(/Departure Blocked/i);
+    const plannerSendBtn = page.getByRole("button", { name: /Send Report to Reonic HQ/i });
+    await expect(plannerSendBtn).toBeEnabled();
+    await plannerSendBtn.click();
+    await expect(page.locator("#root")).toContainText(/Sent w\/ Warnings/i);
+    await expect(page.locator("pre")).toContainText(/"submission_mode":\s*"submitted_with_warnings"/);
+
+    // 3. Customer check pass (/verify/demo): submit is never locked even if questions/signature are skipped
+    await page.goto("./verify/demo", { waitUntil: "networkidle" });
+    const submitPassBtn = page.getByRole("button", { name: /Submit Answers Now|Confirm & Submit/i });
+    await expect(submitPassBtn).toBeEnabled();
+    await submitPassBtn.click();
+    await expect(page.locator("#root")).toContainText(/Submitted|Thank you|Confirmation|Check Pass/i);
 
     expect(telemetry.pageErrors).toEqual([]);
     expect(telemetry.consoleErrors).toEqual([]);

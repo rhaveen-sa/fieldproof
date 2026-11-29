@@ -132,6 +132,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   const [verifiedResult, setVerifiedResult] = useState<VisitAuditResult | null>(null);
   const [verifiedSource, setVerifiedSource] = useState<"live" | "mock_fallback" | null>(null);
   const [resolvedConflicts, setResolvedConflicts] = useState<string[]>([]);
+  const [keptAnywayIds, setKeptAnywayIds] = useState<string[]>([]);
   const [onSiteSigned, setOnSiteSigned] = useState(false);
 
   useEffect(() => {
@@ -180,17 +181,35 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   const buildOnSiteReonicPayload = useCallback(() => {
     const entryBySlot = new Map<string, AuditLogEntry>();
     history.forEach((h) => {
-      if (h.envelope.audit.photo_action === "ACCEPT" && !entryBySlot.has(h.envelope.audit.assigned_slot)) {
+      if (
+        (h.envelope.audit.photo_action === "ACCEPT" || keptAnywayIds.includes(h.id)) &&
+        !entryBySlot.has(h.envelope.audit.assigned_slot)
+      ) {
         entryBySlot.set(h.envelope.audit.assigned_slot, h);
       }
     });
+    const openWarnings: string[] = [];
+    if (missingSlots.length > 0) {
+      openWarnings.push(`${missingSlots.length} missing item${missingSlots.length === 1 ? "" : "s"}`);
+    }
+    if (activeConflicts.length > 0) {
+      openWarnings.push(
+        `${activeConflicts.length} unresolved conflict${activeConflicts.length === 1 ? "" : "s"}`
+      );
+    }
+    if (!onSiteSigned) {
+      openWarnings.push("1 signature pending");
+    }
+    const isComplete = openWarnings.length === 0;
     return {
       format: "reonic-h360-site-visit-report-v1",
       source: "on_site_consultant_copilot",
       exported_at: new Date().toISOString(),
+      submission_mode: isComplete ? "complete" : "submitted_with_warnings",
+      open_warnings: openWarnings,
       trades_in_scope: trades,
-      pre_departure_gate: {
-        passed: missingSlots.length === 0 && activeConflicts.length === 0 && onSiteSigned,
+      advisory_readiness: {
+        complete: isComplete,
         missing_items: missingSlots,
         unresolved_conflicts: activeConflicts.length,
         signatures_pending: onSiteSigned ? 0 : 1,
@@ -208,6 +227,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
                 {
                   type: "photo",
                   file: entry.filename,
+                  kept_with_qa_warning: keptAnywayIds.includes(entry.id),
                   quality: {
                     blur_score: entry.quality.blur_score,
                     glare_ratio: entry.quality.glare_ratio,
@@ -228,7 +248,18 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         mode: onSiteSigned ? "on_site_tablet_confirmation" : "pending_human_signature",
       },
     };
-  }, [trades, missingSlots, activeConflicts.length, onSiteSigned, requiredSlots, capturedSlots, history, fieldNote, collectedHazards]);
+  }, [
+    trades,
+    missingSlots,
+    activeConflicts.length,
+    onSiteSigned,
+    requiredSlots,
+    capturedSlots,
+    history,
+    keptAnywayIds,
+    fieldNote,
+    collectedHazards,
+  ]);
 
   const toggleTrade = (trade: TradeType) => {
     setTrades((prev) => {
@@ -562,16 +593,16 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           </p>
         )}
       </div>
-      {/* 01 — Exit gate */}
+      {/* 01 — Site readiness advisory */}
       <section aria-labelledby="fp-exit-gate">
         <SectionHeader
           index={1}
           id="fp-exit-gate"
-          label="Basement exit gate"
+          label="Site readiness advisory"
           aside={
             <StatusBadge
               status={exitReady ? "ok" : "missing"}
-              label={exitReady ? "Cleared" : `${missingSlots.length} missing`}
+              label={exitReady ? "Complete" : `${missingSlots.length} open`}
             />
           }
         />
@@ -810,10 +841,38 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
               <h2 className="text-[1.75rem] font-bold leading-[1.05] tracking-[-0.03em] text-ink">
                 {ACTION_COPY[latestAudit.photo_action]}
               </h2>
-              <StatusBadge
-                status={latestAudit.photo_action === "ACCEPT" ? "ok" : "conflict"}
-                label={latestAudit.photo_action.replace(/_/g, " ")}
-              />
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusBadge
+                  status={
+                    latestAudit.photo_action === "ACCEPT" || keptAnywayIds.includes(latest.id)
+                      ? "ok"
+                      : "conflict"
+                  }
+                  label={
+                    keptAnywayIds.includes(latest.id)
+                      ? "Kept w/ QA warning"
+                      : latestAudit.photo_action.replace(/_/g, " ")
+                  }
+                />
+                {latestAudit.photo_action !== "ACCEPT" && !keptAnywayIds.includes(latest.id) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setKeptAnywayIds((prev) => [...prev, latest.id]);
+                      if (latestAudit.assigned_slot && latestAudit.assigned_slot !== "unknown") {
+                        setCapturedSlots((prev) =>
+                          prev.includes(latestAudit.assigned_slot)
+                            ? prev
+                            : [...prev, latestAudit.assigned_slot]
+                        );
+                      }
+                    }}
+                    className="fp-label min-h-[32px] border border-border px-2.5 py-1 text-ink transition-colors hover:border-ink active:bg-ink active:text-surface"
+                  >
+                    Keep photo anyway
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
@@ -948,7 +1007,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           aside={
             <StatusBadge
               status={onSiteSigned ? "filled" : "needs_human"}
-              label={onSiteSigned ? "Signed" : "Pending"}
+              label={onSiteSigned ? "Signed" : "Pending · human only"}
             />
           }
         />
@@ -959,7 +1018,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
             onChange={(e) => setOnSiteSigned(e.target.checked)}
             className="h-5 w-5 accent-[var(--fp-accent)]"
           />
-          <span>Homeowner verified findings and signed before departure</span>
+          <span>Homeowner verified findings and signed (optional to send report now)</span>
         </label>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <CaptureButton
@@ -970,7 +1029,6 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
                 : "Finish visit & run Gemini verifier"
             }
             busy={verifyingVisit}
-            disabled={!standaloneMobile && !isOnline && !isLoopbackApiBase()}
             onClick={() => void handleFinishVisitGemini()}
             className="min-h-[48px] text-xs"
           />
