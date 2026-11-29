@@ -1,11 +1,12 @@
-"""Local edge photo quality check (blur, glare, brightness) and 12-label equipment vision tagger."""
+"""Local edge photo quality check (blur, glare, brightness, obstruction, text) and offline CLIP/heuristic vision tagger."""
 
 from __future__ import annotations
 
 import io
+import logging
 import re
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 import numpy as np
 from PIL import Image
@@ -13,23 +14,120 @@ from PIL import Image
 from backend.app.config import settings
 from contracts.schemas import PhotoCheckInput
 
+logger = logging.getLogger(__name__)
+
+UNRELATED_VISUAL_TAG = "unrelated_non_site_photo"
+CLIP_MODEL_ID = "openai/clip-vit-base-patch32"
+CLIP_MIN_DOMAIN_CONFIDENCE = 0.22
+
 DOMAIN_VISUAL_LABELS: list[tuple[str, str]] = [
-    ("meter_cabinet_old_diazed_wood_backing", "old electrical meter cabinet with round screw fuses or wooden board"),
-    ("meter_cabinet_modern_sls", "modern electrical meter cabinet with neat circuit breakers and SLS switch"),
-    ("meter_cabinet_closed_cover", "closed electrical meter cabinet door hiding fuses"),
-    ("house_connection_box_closed_cover", "closed house connection box HAK cover on basement wall"),
-    ("house_connection_box_open", "open house connection box showing main fuses"),
-    ("equipotential_bonding_bar", "metal equipotential bonding earthing rail PAS with yellow green cables"),
-    ("corrugated_fibre_cement_roof", "old grey corrugated fibre cement Eternit roof panels"),
-    ("roof_tiles_frankfurt_pan", "pitched residential roof covered with concrete Frankfurt pan tiles"),
-    ("gas_boiler_with_tank", "basement gas heating boiler next to a standing hot water storage tank"),
-    ("instantaneous_water_heater", "small wall-mounted electric instantaneous water heater under sink"),
-    ("heat_pump_outdoor_location", "exterior house wall next to yard or neighbor boundary for heat pump"),
-    ("wallbox_garage_wall", "garage interior wall suitable for an electric vehicle wallbox charger"),
+    (
+        "meter_cabinet_old_diazed_wood_backing",
+        "an old electrical meter cabinet or fuse box with round ceramic screw fuses, wooden backing board, or outdated wiring",
+    ),
+    (
+        "meter_cabinet_modern_sls",
+        "a modern white electrical meter cabinet, breaker panel, or distribution board with neat DIN rail circuit breakers and switches",
+    ),
+    (
+        "meter_cabinet_closed_cover",
+        "a closed electrical meter cabinet metal door or plastic fuse box cover mounted on a basement wall",
+    ),
+    (
+        "house_connection_box_closed_cover",
+        "a closed grey house electrical service connection box HAK cover with utility seal on a basement wall",
+    ),
+    (
+        "house_connection_box_open",
+        "an open grey house electrical service connection box HAK showing heavy main fuses and thick power cables",
+    ),
+    (
+        "utility_meter_counter",
+        "a close-up photograph of a digital or mechanical utility electricity meter counter display with digits and barcode",
+    ),
+    (
+        "equipotential_bonding_bar",
+        "a metal equipotential bonding earthing rail PAS with yellow green grounding cables on a basement wall",
+    ),
+    (
+        "corrugated_fibre_cement_roof",
+        "old grey wavy corrugated fibre cement Eternit roof sheets on a pitched building roof",
+    ),
+    (
+        "roof_tiles_frankfurt_pan",
+        "a pitched residential house roof covered with red, brown, or dark concrete or clay roof tiles seen outdoors",
+    ),
+    (
+        "gas_boiler_with_tank",
+        "a basement heating room with a gas or oil heating boiler, copper pipes, and a standing hot water storage tank cylinder",
+    ),
+    (
+        "instantaneous_water_heater",
+        "a compact wall-mounted electric instantaneous water heater box mounted under a sink or in a bathroom",
+    ),
+    (
+        "heat_pump_outdoor_location",
+        "an outdoor exterior house wall, garden lawn, driveway, or air-source heat pump outdoor unit next to a fence or building",
+    ),
+    (
+        "wallbox_garage_wall",
+        "a residential garage interior wall, carport, or electric vehicle wallbox charger with charging cable",
+    ),
+    (
+        UNRELATED_VISUAL_TAG,
+        "a person selfie, indoor office desk, keyboard, car dashboard, pet, food, or unrelated non-building object",
+    ),
 ]
 
-_CLIP_MODEL = None
-_CLIP_PROCESSOR = None
+_EXTRA_UNRELATED_PROMPTS: tuple[str, ...] = (
+    "a selfie photo or portrait of a person's face",
+    "an indoor office desk with a laptop computer, monitor, or keyboard",
+    "a pet dog, cat, food plate, coffee cup, or meal on a table",
+    "a car interior dashboard, steering wheel, or random personal item",
+)
+
+_EXPLICIT_DOMAIN_NOTE_KEYWORDS: tuple[str, ...] = (
+    "hak",
+    "sls",
+    "apz",
+    "zsk",
+    "pas",
+    "diazed",
+    "neozed",
+    "eternit",
+    "wellplatten",
+    "meter",
+    "zaehlerschrank",
+    "sicherung",
+    "fuse",
+    "roof",
+    "dach",
+    "tile",
+    "ziegel",
+    "boiler",
+    "heating",
+    "heizung",
+    "speicher",
+    "tank",
+    "durchlauferhitzer",
+    "instantaneous",
+    "heat pump",
+    "waermepumpe",
+    "wallbox",
+    "garage",
+    "charger",
+    "bonding",
+    "potentialausgleich",
+    "equipotential",
+    "hausanschluss",
+)
+
+_CLIP_MODEL: Any = None
+_CLIP_PROCESSOR: Any = None
+_CLIP_DEVICE: str = "cpu"
+_CLIP_TEXT_FEATURES: Any = None
+_CLIP_PROMPT_TAGS: list[str] = []
+_CLIP_UNAVAILABLE: bool = False
 
 
 @dataclass
@@ -44,6 +142,16 @@ class ImageQualityMetrics:
     brightness_ok: bool
     obstruction_ok: bool
     text_legible_ok: bool
+    vision_confidence: float | None = None
+    is_unrelated: bool = False
+
+
+def has_explicit_domain_note(field_note: str) -> bool:
+    """Return True when consultant/homeowner note explicitly names residential site equipment."""
+    text = field_note.lower().strip()
+    if not text:
+        return False
+    return any(re.search(rf"\b{re.escape(kw)}\b", text) or (len(kw) >= 5 and kw in text) for kw in _EXPLICIT_DOMAIN_NOTE_KEYWORDS)
 
 
 def analyze_image_quality(image_bytes: bytes) -> ImageQualityMetrics:
@@ -165,6 +273,7 @@ def _heuristic_visual_tag(filename: str, field_note: str = "") -> tuple[str, boo
         ("house_connection_box_open", ("hak_open", "house_connection_box", "hausanschluss")),
         ("meter_cabinet_closed_cover", ("meter_cabinet_closed", "cabinet_closed", "zsk_closed", "closed_cover")),
         ("meter_cabinet_old_diazed_wood_backing", ("old_diazed", "meter_cabinet_old", "diazed", "neozed", "screw_fuse", "holzplatte", "wooden")),
+        ("utility_meter_counter", ("meter_1_8_0", "meter_2_8_0", "meter_counter", "utility_meter", "stromzaehler")),
         ("meter_cabinet_modern_sls", ("meter_cabinet_modern", "modern_sls", "meter_cabinet_blurry", "meter_cabinet", "zaehlerschrank")),
         ("equipotential_bonding_bar", ("equipotential", "bonding", "potentialausgleich", "pas_")),
         ("corrugated_fibre_cement_roof", ("eternit", "corrugated", "fibre_cement", "fiber_cement", "asbest", "wellplatten")),
@@ -173,6 +282,7 @@ def _heuristic_visual_tag(filename: str, field_note: str = "") -> tuple[str, boo
         ("instantaneous_water_heater", ("instantaneous", "durchlauferhitzer", "under_sink")),
         ("heat_pump_outdoor_location", ("heat_pump", "outdoor", "waermepumpe", "clearance")),
         ("wallbox_garage_wall", ("wallbox", "garage", "charger")),
+        (UNRELATED_VISUAL_TAG, ("selfie", "portrait", "office_desk", "keyboard", "laptop", "cat", "dog", "pet", "food", "coffee", "dashboard", "unrelated")),
     ]
     for tag, keywords in rules:
         if any(re.search(re.escape(kw), text) for kw in keywords):
@@ -180,30 +290,98 @@ def _heuristic_visual_tag(filename: str, field_note: str = "") -> tuple[str, boo
     return "unknown", is_sealed
 
 
-def _clip_visual_tag(image_bytes: bytes) -> str | None:
-    """Optional local CLIP zero-shot classifier when VISION_BACKEND=clip and transformers is installed."""
-    global _CLIP_MODEL, _CLIP_PROCESSOR
+def _ensure_clip_loaded() -> bool:
+    """Load local CLIP model and cache normalized text embeddings (offline-first)."""
+    global _CLIP_MODEL, _CLIP_PROCESSOR, _CLIP_DEVICE, _CLIP_TEXT_FEATURES, _CLIP_PROMPT_TAGS, _CLIP_UNAVAILABLE
+    if _CLIP_UNAVAILABLE:
+        return False
+    if _CLIP_MODEL is not None and _CLIP_PROCESSOR is not None and _CLIP_TEXT_FEATURES is not None:
+        return True
+
     try:
         import torch
         from transformers import CLIPModel, CLIPProcessor
     except ImportError:
+        _CLIP_UNAVAILABLE = True
+        return False
+
+    try:
+        try:
+            processor = CLIPProcessor.from_pretrained(CLIP_MODEL_ID, local_files_only=True)
+            model = CLIPModel.from_pretrained(
+                CLIP_MODEL_ID,
+                local_files_only=True,
+                use_safetensors=True,
+            )
+        except OSError:
+            processor = CLIPProcessor.from_pretrained(CLIP_MODEL_ID)
+            model = CLIPModel.from_pretrained(CLIP_MODEL_ID)
+
+        device = "mps" if torch.backends.mps.is_available() else "cpu"
+        model = model.to(device).eval()
+
+        prompts = [desc for _, desc in DOMAIN_VISUAL_LABELS] + list(_EXTRA_UNRELATED_PROMPTS)
+        prompt_tags = [tag for tag, _ in DOMAIN_VISUAL_LABELS] + [
+            UNRELATED_VISUAL_TAG for _ in _EXTRA_UNRELATED_PROMPTS
+        ]
+        text_inputs = processor(text=prompts, return_tensors="pt", padding=True)
+        text_inputs = {k: v.to(device) for k, v in text_inputs.items()}
+        with torch.no_grad():
+            text_out = model.get_text_features(**text_inputs)
+            if not isinstance(text_out, torch.Tensor):
+                text_out = text_out.pooler_output
+            text_features = text_out / text_out.norm(dim=-1, keepdim=True)
+
+        _CLIP_PROCESSOR = processor
+        _CLIP_MODEL = model
+        _CLIP_DEVICE = device
+        _CLIP_TEXT_FEATURES = text_features
+        _CLIP_PROMPT_TAGS = prompt_tags
+        return True
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Local CLIP unavailable; falling back to heuristic vision tagger: %s", exc)
+        _CLIP_UNAVAILABLE = True
+        return False
+
+
+def _clip_visual_tag(image_bytes: bytes) -> tuple[str, float, bool] | None:
+    """Run local offline CLIP zero-shot classification returning (visual_tag, confidence, is_unrelated)."""
+    if not _ensure_clip_loaded():
         return None
 
-    if _CLIP_MODEL is None or _CLIP_PROCESSOR is None:
-        model_id = "openai/clip-vit-base-patch32"
-        _CLIP_PROCESSOR = CLIPProcessor.from_pretrained(model_id)
-        _CLIP_MODEL = CLIPModel.from_pretrained(model_id)
-        _CLIP_MODEL.eval()
+    import torch
 
     with Image.open(io.BytesIO(image_bytes)) as img:
         rgb = img.convert("RGB")
-    prompts = [desc for _, desc in DOMAIN_VISUAL_LABELS]
-    inputs = _CLIP_PROCESSOR(text=prompts, images=rgb, return_tensors="pt", padding=True)
+
+    image_inputs = _CLIP_PROCESSOR(images=rgb, return_tensors="pt")
+    image_inputs = {k: v.to(_CLIP_DEVICE) for k, v in image_inputs.items()}
     with torch.no_grad():
-        outputs = _CLIP_MODEL(**inputs)
-        probs = outputs.logits_per_image.softmax(dim=1)[0]
-    best_idx = int(probs.argmax().item())
-    return DOMAIN_VISUAL_LABELS[best_idx][0]
+        img_out = _CLIP_MODEL.get_image_features(**image_inputs)
+        if not isinstance(img_out, torch.Tensor):
+            img_out = img_out.pooler_output
+        image_features = img_out / img_out.norm(dim=-1, keepdim=True)
+        logit_scale = _CLIP_MODEL.logit_scale.exp()
+        logits = (image_features @ _CLIP_TEXT_FEATURES.T) * logit_scale
+        probs = logits.softmax(dim=-1)[0].detach().cpu().tolist()
+
+    # Aggregate probabilities by canonical tag (summing the negative unrelated prompts cleanly).
+    tag_probs: dict[str, float] = {}
+    for tag, prob in zip(_CLIP_PROMPT_TAGS, probs, strict=True):
+        if tag == UNRELATED_VISUAL_TAG:
+            tag_probs[tag] = tag_probs.get(tag, 0.0) + float(prob)
+        else:
+            tag_probs[tag] = max(tag_probs.get(tag, 0.0), float(prob))
+
+    unrelated_prob = tag_probs.get(UNRELATED_VISUAL_TAG, 0.0)
+    domain_items = [(t, p) for t, p in tag_probs.items() if t != UNRELATED_VISUAL_TAG]
+    best_domain_tag, best_domain_prob = max(domain_items, key=lambda kv: kv[1])
+
+    if unrelated_prob >= best_domain_prob or best_domain_prob < CLIP_MIN_DOMAIN_CONFIDENCE:
+        conf = round(max(unrelated_prob, 1.0 - best_domain_prob), 4)
+        return UNRELATED_VISUAL_TAG, conf, True
+
+    return best_domain_tag, round(best_domain_prob, 4), False
 
 
 def inspect_photo_bytes(
@@ -214,9 +392,11 @@ def inspect_photo_bytes(
 ) -> tuple[PhotoCheckInput, ImageQualityMetrics, Literal["clip", "heuristic", "caller_supplied"]]:
     """Run local quality metrics and visual tagging on raw photo bytes."""
     metrics = analyze_image_quality(image_bytes)
-    _, is_sealed = _heuristic_visual_tag(filename, field_note)
+    heuristic_tag, is_sealed = _heuristic_visual_tag(filename, field_note)
 
     if visual_tag_override:
+        metrics.vision_confidence = 1.0
+        metrics.is_unrelated = visual_tag_override == UNRELATED_VISUAL_TAG
         return (
             PhotoCheckInput(
                 blur_ok=metrics.blur_ok,
@@ -232,8 +412,14 @@ def inspect_photo_bytes(
         )
 
     if settings.vision_backend.lower() == "clip":
-        clip_tag = _clip_visual_tag(image_bytes)
-        if clip_tag:
+        clip_result = _clip_visual_tag(image_bytes)
+        if clip_result is not None:
+            clip_tag, confidence, is_unrelated = clip_result
+            if is_unrelated and has_explicit_domain_note(field_note) and heuristic_tag not in {"unknown", UNRELATED_VISUAL_TAG}:
+                clip_tag = heuristic_tag
+                is_unrelated = False
+            metrics.vision_confidence = confidence
+            metrics.is_unrelated = is_unrelated
             return (
                 PhotoCheckInput(
                     blur_ok=metrics.blur_ok,
@@ -248,7 +434,9 @@ def inspect_photo_bytes(
                 "clip",
             )
 
-    tag, is_sealed = _heuristic_visual_tag(filename, field_note)
+    is_unrelated = heuristic_tag == UNRELATED_VISUAL_TAG and not has_explicit_domain_note(field_note)
+    metrics.vision_confidence = 0.75 if heuristic_tag != "unknown" else 0.0
+    metrics.is_unrelated = is_unrelated
     return (
         PhotoCheckInput(
             blur_ok=metrics.blur_ok,
@@ -256,7 +444,7 @@ def inspect_photo_bytes(
             brightness_ok=metrics.brightness_ok,
             obstruction_ok=metrics.obstruction_ok,
             text_legible_ok=metrics.text_legible_ok,
-            visual_tag=tag,
+            visual_tag=heuristic_tag,
             is_sealed=is_sealed,
         ),
         metrics,

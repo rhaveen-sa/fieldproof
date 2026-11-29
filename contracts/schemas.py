@@ -79,13 +79,19 @@ class OfflineAuditOutput(BaseModel):
 
 
 class OfflineAuditEnvelope(BaseModel):
-    """HTTP response wrapper adding latency and backend provenance to the 6-key output."""
+    """HTTP response wrapper adding latency, vision confidence and non-blocking auto-refile metadata."""
 
     audit: OfflineAuditOutput
     engine_mode: Literal["distil_slm", "rule_fallback"]
     vision_mode: Literal["clip", "heuristic", "caller_supplied"] = "caller_supplied"
     latency_ms: float = 0.0
     model_name: str = "deterministic-fallback"
+    expected_slot: str | None = None
+    slot_mismatch: bool = False
+    auto_refiled_to: str | None = None
+    unrelated_subject: bool = False
+    vision_confidence: float | None = None
+    advisory_warning: str | None = None
 
 
 # ---------------------------------------------------------------------------

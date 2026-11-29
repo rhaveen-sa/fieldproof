@@ -20,6 +20,12 @@ dependencies = [
     "websockets>=13",
 ]
 
+[project.optional-dependencies]
+vision = [
+    "torch>=2.4.0",
+    "transformers>=4.46.0",
+]
+
 [dependency-groups]
 dev = [
     "pytest>=8.3.0",

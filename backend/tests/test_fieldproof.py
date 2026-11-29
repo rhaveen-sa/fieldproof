@@ -215,7 +215,10 @@ def test_analyze_image_quality_on_real_synthetic_jpegs() -> None:
     assert boiler.brightness_ok is True
 
 
-def test_inspect_photo_bytes_heuristic_tagging_and_sealed_flag() -> None:
+def test_inspect_photo_bytes_heuristic_tagging_and_sealed_flag(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "vision_backend", "heuristic")
     raw = (SAMPLE_IMAGES_DIR / "04_hak_closed_cover_glare.jpg").read_bytes()
     photo_check, metrics, mode = inspect_photo_bytes(
         raw,
@@ -469,6 +472,7 @@ def isolated_api(
     monkeypatch.setattr(settings, "chdb_data_dir", str(chdb_dir))
     monkeypatch.setattr(settings, "reonic_data_dir", str(SAMPLE_DATA_DIR))
     monkeypatch.setattr(settings, "local_slm_url", "http://127.0.0.1:1/offline-test-disabled")
+    monkeypatch.setattr(settings, "vision_backend", "heuristic")
     monkeypatch.setattr(settings, "gemini_api_key", "")
     monkeypatch.setattr(settings, "tavily_api_key", "")
     monkeypatch.setattr(settings, "gradium_api_key", "")
@@ -1213,6 +1217,140 @@ def test_hybrid_worker_photo_sync_and_end_of_visit_reconcile(isolated_api) -> No
     assert "METER_CABINET_REPLACEMENT" in codes
     assert "EXISTING_SYSTEM_CONFLICT" in codes
     assert "INTERNET_CONTROL_BOX" in codes
+
+
+# ---------------------------------------------------------------------------
+# 6. Local Offline CLIP Pixel Vision, Smart Auto-File & Unrelated Photo Warning
+# ---------------------------------------------------------------------------
+
+
+def test_offline_audit_photo_smart_auto_refile_on_slot_mismatch(isolated_api) -> None:
+    client, _ = isolated_api
+    meter_bytes = (SAMPLE_IMAGES_DIR / "01_meter_cabinet_old_diazed.jpg").read_bytes()
+
+    # Uploading a meter cabinet photo when consultant selected photos_roof_surfaces auto-refiles non-blockingly.
+    mismatch_resp = client.post(
+        "/api/offline/audit-photo",
+        files={"file": ("01_meter_cabinet_old_diazed.jpg", meter_bytes, "image/jpeg")},
+        data={
+            "expected_slot": "photos_roof_surfaces",
+            "trades_in_scope": "PV,HEAT_PUMP",
+        },
+    )
+    assert mismatch_resp.status_code == 200
+    env = OfflineAuditEnvelope.model_validate(mismatch_resp.json())
+    assert env.expected_slot == "photos_roof_surfaces"
+    assert env.slot_mismatch is True
+    assert env.auto_refiled_to == "photos_meter_cabinet"
+    assert env.audit.assigned_slot == "photos_meter_cabinet"
+    assert env.unrelated_subject is False
+    assert env.advisory_warning is not None
+    assert "photos_meter_cabinet" in env.advisory_warning
+    assert "photos_roof_surfaces" in env.advisory_warning
+
+    # Uploading to the matching slot emits zero mismatch warning.
+    match_resp = client.post(
+        "/api/offline/audit-photo",
+        files={"file": ("01_meter_cabinet_old_diazed.jpg", meter_bytes, "image/jpeg")},
+        data={
+            "expected_slot": "photos_meter_cabinet",
+            "trades_in_scope": "PV,HEAT_PUMP",
+        },
+    )
+    assert match_resp.status_code == 200
+    matched_env = OfflineAuditEnvelope.model_validate(match_resp.json())
+    assert matched_env.slot_mismatch is False
+    assert matched_env.auto_refiled_to is None
+    assert matched_env.advisory_warning is None
+
+
+def test_offline_audit_photo_unrelated_subject_non_blocking_warning_and_note_override(
+    isolated_api,
+) -> None:
+    client, _ = isolated_api
+    img_bytes = (SAMPLE_IMAGES_DIR / "02_meter_cabinet_modern_sls.jpg").read_bytes()
+
+    # Unrelated subject emits non-blocking advisory warning and resets assigned_slot to unknown.
+    unrel_resp = client.post(
+        "/api/offline/audit-photo",
+        files={"file": ("office_desk_selfie.jpg", img_bytes, "image/jpeg")},
+        data={
+            "expected_slot": "photos_meter_cabinet",
+            "trades_in_scope": "PV",
+        },
+    )
+    assert unrel_resp.status_code == 200
+    unrel = OfflineAuditEnvelope.model_validate(unrel_resp.json())
+    assert unrel.unrelated_subject is True
+    assert unrel.audit.assigned_slot == "unknown"
+    assert unrel.slot_mismatch is False
+    assert unrel.advisory_warning is not None
+    assert "keep anyway" in unrel.advisory_warning.lower()
+
+    # Explicit consultant domain note overrides unrelated subject flag.
+    override_resp = client.post(
+        "/api/offline/audit-photo",
+        files={"file": ("office_desk_selfie.jpg", img_bytes, "image/jpeg")},
+        data={
+            "visual_tag": "unrelated_non_site_photo",
+            "field_note": "ZSK Diazed meter cabinet check",
+            "trades_in_scope": "PV",
+        },
+    )
+    assert override_resp.status_code == 200
+    overridden = OfflineAuditEnvelope.model_validate(override_resp.json())
+    assert overridden.unrelated_subject is False
+
+
+def test_local_clip_pixel_vision_on_real_reonic_images(
+    isolated_api,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = isolated_api
+    monkeypatch.setattr(settings, "vision_backend", "clip")
+
+    meter_path = REAL_REONIC_DIR / "images" / "Gemini_Generated_Image_dick59dick59dick.jpeg"
+    resp = client.post(
+        "/api/offline/audit-photo",
+        files={"file": ("IMG_opaque_meter.jpg", meter_path.read_bytes(), "image/jpeg")},
+        data={
+            "expected_slot": "photos_roof_surfaces",
+            "trades_in_scope": "PV,HEAT_PUMP",
+        },
+    )
+    assert resp.status_code == 200
+    env = OfflineAuditEnvelope.model_validate(resp.json())
+
+    if env.vision_mode == "clip":
+        # Running locally with optional [vision] extra: verify real pixel CLIP + Smart Auto-File!
+        assert env.vision_confidence is not None and env.vision_confidence >= 0.4
+        assert env.slot_mismatch is True
+        assert env.auto_refiled_to == "photos_meter_cabinet"
+        assert env.unrelated_subject is False
+
+        # Verify CLIP rejects unrelated non-site smiley image with non-blocking warning
+        img = Image.new("RGB", (400, 400), (245, 220, 180))
+        draw = ImageDraw.Draw(img)
+        draw.ellipse((110, 90, 290, 270), fill=(255, 210, 80), outline=(40, 30, 20), width=5)
+        draw.ellipse((155, 145, 180, 170), fill=(30, 30, 30))
+        draw.ellipse((220, 145, 245, 170), fill=(30, 30, 30))
+        draw.arc((155, 180, 245, 240), 0, 180, fill=(30, 30, 30), width=5)
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG")
+        unrel_resp = client.post(
+            "/api/offline/audit-photo",
+            files={"file": ("IMG_random.jpg", buf.getvalue(), "image/jpeg")},
+            data={"expected_slot": "photos_meter_cabinet", "trades_in_scope": "PV"},
+        )
+        assert unrel_resp.status_code == 200
+        unrel_env = OfflineAuditEnvelope.model_validate(unrel_resp.json())
+        assert unrel_env.vision_mode == "clip"
+        assert unrel_env.unrelated_subject is True
+        assert unrel_env.audit.assigned_slot == "unknown"
+        assert unrel_env.advisory_warning is not None
+    else:
+        # CI without torch/transformers: verify graceful fallback to heuristic with zero errors.
+        assert env.vision_mode == "heuristic"
 
 
 
