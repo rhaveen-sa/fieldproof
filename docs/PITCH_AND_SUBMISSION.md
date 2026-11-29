@@ -80,7 +80,7 @@ Aligned to Reonic judging sequence:
 - **Say:** "Wasted truck rolls start in damp basements without reception. FieldProof runs right on the consultant's device. Before spending one AI token, pixel math catches blur, glare, dark shots, corner fingertips and blurry nameplates in 18 milliseconds. Clean photos produce structured visual tags using fast image taggers in milliseconds. Our fine-tuned Distil Labs Qwen3.5 edge model pairs those tags with Gradium voice shorthand across all 6 trades. Right away it flags old Diazed screw fuses (`EUR 2,500`, `VDE-AR-N-4100`) or pre-1993 Eternit roof sheets (`TRGS-519`)."
 
 ### Beat 2: The checklist fills itself (`1:10-2:25`)
-- **Action:** Turn Wi-Fi ON (or note loopback deterministic fallback if offline). Click **Finish visit & run Gemini review**, click **Open /planner** and pick **Reonic #1**.
+- **Action:** Turn Wi-Fi ON (or note loopback deterministic fallback if offline). Click **Finish visit & run online review**, click **Open /planner** and pick **Reonic #1**.
 - **Say:** "By checking photos offline, we need only one Gemini review at the end. Back online, the Gemini review inspects all photos, voice notes and transcripts in one pass. It fills Reonic's live `h360Offer` `schema.json` across 78 items and 18 image slots. Every answer links to its source photo and Tavily rule citation (`VDE-AR-N-4100`, `VDE-AR-N-4105`, `TRGS-519`, `TA-LAERM`, `ENWG-14A`, `DIN-18015`). `Signature` fields stay locked as `needs_human` because AI never signs for a customer."
 
 ### Beat 3: Gaps and conflicts (`2:25-3:45`)

@@ -64,7 +64,7 @@ Rigid forms that lock the submit button force reps onto paper workarounds.
    |
 [Visit Complete -> Office Planner] (/planner)
    |
-   +--> Tier 2: End-of-Visit 4-Stage Gemini Verifier (1 call per visit via POST /api/visits/{visit_id}/reconcile)
+   +--> Tier 2: End-of-visit online review, 4 stages, once per visit (POST /api/visits/{visit_id}/reconcile)
    |      gemini-4-neon (google-genai >= 3.5.0 Interactions API) reconciles all photos, transcripts & voice notes
    |      Detects "Said != Shows" conflicts · Tavily attaches VDE citations · ClickHouse chdb logs evals
    |      Signature items remain needs_human
@@ -90,9 +90,9 @@ If any check fails, [local_slm.py](backend/app/services/local_slm.py) stops in `
 - **Offline IndexedDB queue ([offlineQueue.ts](frontend/src/lib/offlineQueue.ts)):** Basement captures queue locally in Airplane Mode and sync automatically when online.
 - **Advisory site progress:** Section `01` tracks required slots without locking controls. Reps can click **Keep photo anyway** on QA alerts or **Send Report to Reonic HQ** anytime to leave early.
 
-### 3. End-of-visit Gemini verifier and Office Planner (`/planner`)
-- Instead of calling cloud vision per shot, **Finish visit & run Gemini verifier** runs `POST /api/visits/{visit_id}/reconcile` **once** after the visit.
-- **Google Gemini (`gemini-4-neon`):** Concurrent Stage 1 and Stage 2 tasks extract evidence from all photos, transcripts and voice notes. Stage 3 surfaces `"Said != Shows"` conflicts. Stage 4 fills Reonic's dynamic `h360Offer` schema (`78` items, `18` `Image` slots, `48` photos, `3` transcripts).
+### 3. End-of-visit online review and Office Planner (`/planner`)
+- Instead of calling cloud vision per shot, **Finish visit & run online review** runs `POST /api/visits/{visit_id}/reconcile` **once** after the visit.
+- **Model (Google Gemini `gemini-4-neon` today, see the partner table):** Concurrent Stage 1 and Stage 2 tasks extract evidence from all photos, transcripts and voice notes. Stage 3 surfaces `"Said != Shows"` conflicts. Stage 4 fills Reonic's dynamic `h360Offer` schema (`78` items, `18` `Image` slots, `48` photos, `3` transcripts).
 - **Human-only signatures:** `Signature` items always stay `needs_human`.
 - **Tavily & ClickHouse:** **Tavily** adds live compliance citations to hazards. Embedded **ClickHouse (`chdb`)** logs 5-visit evals, planner overrides and the 9-model Distil curve.
 

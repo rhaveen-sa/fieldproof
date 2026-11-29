@@ -13,7 +13,7 @@ Older history is in `git log`. This file shows only the current state.
 
 FieldProof AI helps a solar or heat-pump consultant during a site visit.
 1. **On site, offline:** a quick photo check, then a small trained AI on the device. It warns about costly problems (for example an old fuse box, EUR 2,500) and says which photo is still missing.
-2. **After the visit, online:** one Gemini review drafts the Reonic checklist and finds where the owner said something different from the photos.
+2. **After the visit, online:** one online review (Google Gemini today) drafts the Reonic checklist and finds where the owner said something different from the photos.
 3. **Office and customer:** the planner sees proof per answer. The report can always be sent. The customer signs later by link.
 
 ## Merged on 2026-11-29 (morning)

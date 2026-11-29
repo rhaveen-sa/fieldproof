@@ -33,6 +33,11 @@ BANNED = [
     (r"fills the checklist itself|fills Reonic's 78-item", "the Gemini review fills about 1 in 10 items"),
 ]
 
+# Product surfaces stay vendor-neutral: "online review", not "Gemini review" (AGENTS.md, two audiences).
+PRODUCT_FILES = ["README.md"]
+PRODUCT_DIRS = ["frontend/src"]
+PRODUCT_BANNED = re.compile(r"Gemini review|Gemini verifier", re.I)
+
 # The 4B may appear in the README as a research build only.
 README_ALLOW = re.compile(r"research build|research result", re.I)
 
@@ -51,6 +56,16 @@ def check_files() -> list[str]:
                     if rel == "README.md" and "4B" in pattern and README_ALLOW.search(line):
                         continue
                     errors.append(f"{rel}:{lineno}: {why}: {line.strip()[:120]}")
+    product = [ROOT / f for f in PRODUCT_FILES]
+    for d in PRODUCT_DIRS:
+        product += [p for p in (ROOT / d).rglob("*") if p.suffix in {".ts", ".tsx"}]
+    for path in product:
+        if not path.is_file():
+            continue
+        for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if PRODUCT_BANNED.search(line):
+                rel = path.relative_to(ROOT)
+                errors.append(f"{rel}:{lineno}: product surface must say 'online review': {line.strip()[:120]}")
     a, b = ROOT / "docs/pitch.html", ROOT / "frontend/public/pitch.html"
     if a.is_file() and b.is_file() and a.read_bytes() != b.read_bytes():
         errors.append("docs/pitch.html and frontend/public/pitch.html differ; copy one to the other")
