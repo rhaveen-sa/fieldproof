@@ -77,6 +77,12 @@ const ROUTES: RouteCheck[] = [
     expectedText: /Homeowner Check Pass|Markus Weber/i,
     enforceStrictOverflow: true,
   },
+  {
+    slug: "pitch-deck",
+    route: "./pitch.html",
+    expectedText: /FIELDPROOF AI|REONIC/i,
+    enforceStrictOverflow: true,
+  },
 ];
 
 interface PageTelemetry {
@@ -215,7 +221,8 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
       await page.waitForTimeout(400);
 
       const layout = await page.evaluate(() => {
-        const root = document.getElementById("root");
+        const root =
+          document.getElementById("root") ?? document.getElementById("app") ?? document.body;
         const html = document.documentElement;
         return {
           rootText: (root?.innerText || "").trim(),

@@ -5,6 +5,8 @@ Offline site-visit copilot for Reonic checklists, electrical hazard detection an
 - **Event:** Big Berlin Hack 2026 (Reonic: Site Visit Copilot track)
 - **Submission Deadline:** Sunday, Nov 29, 2026 at 12:00 CET
 - **Live PWA:** https://rhaveen-sa.github.io/fieldproof-ai/
+- **Live Web Pitch Deck (HTML):** https://rhaveen-sa.github.io/fieldproof-ai/pitch.html (press `F` fullscreen, `N` notes, `G` grid, `Cmd+P` PDF; local [docs/pitch.html](docs/pitch.html) plus `/pitch` route)
+- **PowerPoint Deck:** [docs/FieldProof_AI_Pitch_Deck.pptx](docs/FieldProof_AI_Pitch_Deck.pptx)
 - **Repository:** https://github.com/rhaveen-sa/fieldproof-ai
 
 ---
@@ -60,7 +62,7 @@ Note: In `/stage`, the advisory export bar renders inside the **right pane (`Pla
 | `0:00-0:20` | Hook & Problem | Slide 1 -> `/stage` | "A solar consultant drives 40 kilometers to inspect a basement. Cell bars drop to zero. One blurry fuse photo or missed Diazed board adds EUR 2,500 on install day. FieldProof AI prevents second truck rolls without trapping reps inside a strict form." |
 | `0:20-0:55` | Deterministic + Edge SLM | `/stage` left pane (`Worker`), click `Finger on Lens`, then `+ZSK` + `Old Diazed (Sharp)` | "First we use zero AI where math works faster. A finger on the lens fails in 18 milliseconds at zero SLM cost. Yet the rep can even tap Keep photo anyway if rushed. Next I tap meter-cabinet shorthand (`+ZSK`) plus sharp Diazed in Airplane Mode. Pixel tags plus voice notes run locally on Distil Labs Qwen3.5. It flags VDE-AR-N-4100 for EUR 2,500 and speaks the alert via Gradium." |
 | `0:55-1:35` | Gemini Reconcile & Non-Blocking Submit | Turn Wi-Fi ON -> click `Finish visit & run Gemini verifier` -> `/stage` right pane (`Planner`: `Reonic #1` + `visit_01` + `Send Report to Reonic HQ`) | "When back online, one end-of-visit Gemini call reconciles photos, transcripts and voice notes into Reonic's 78-item schema. Here it catches the homeowner claiming electric hot water while photos show a gas tank. Notice the planner still lets consultants click Send Report to Reonic HQ anytime (`Sent w/ Warnings`). Open gaps show cleanly in HQ instead of blocking the rep." |
-| `1:35-1:55` | Eval Proof & Close | Click `ClickHouse Eval Lab` tab | "We proved this across 32 backend tests, 22 Playwright iPhone WebKit tests plus 5 of 5 ClickHouse visits. Champion Qwen3.5-4B reaches 89.63% on our 135-row held-out exam. Faster visits with zero wasted drives." |
+| `1:35-1:55` | Eval Proof & Close | Click `ClickHouse Eval Lab` tab | "We proved this across 46 backend tests, 28 Playwright iPhone WebKit tests plus 5 of 5 ClickHouse visits. Champion Qwen3.5-4B reaches 89.63% on our 135-row held-out exam. Faster visits with zero wasted drives." |
 
 ---
 
@@ -86,16 +88,18 @@ Aligned to Reonic judging sequence:
 
 ### Beat 4: How we know it works + where it still fails (`3:45-5:00`)
 - **Action:** Open **ClickHouse Eval Lab** tab in `/planner` and show Deck Slide 6.
-- **Say:** "Four automated checks verify reliability. We run 32 backend pytest tests, 22 Playwright iPhone WebKit offline tests, 5 ClickHouse visits and our 135-row Distil Labs exam. Fine-tuned Qwen3.5-0.8B jumps from 0.74% to 77.78%. Champion Qwen3.5-4B hits 89.63%, beating the 79.63% teacher by 10 points with 100% hazard recall. Three limits remain open. On-device 0.8B evaluates tags and notes rather than dense blueprints. Closed steel panels require opening (`OPEN_COVER_AND_RETAKE`). Heavy glare on metal nameplates can still trigger blur warnings. Non-blocking submit protects the crew whenever edge heuristics play it safe."
+- **Say:** "Four automated checks verify reliability. We run 46 backend pytest tests, 28 Playwright iPhone WebKit offline tests, 5 ClickHouse visits and our 135-row Distil Labs exam. Fine-tuned Qwen3.5-0.8B jumps from 0.74% to 77.78%. Champion Qwen3.5-4B hits 89.63%, beating the 79.63% teacher by 10 points with 100% hazard recall. Three limits remain open. On-device 0.8B evaluates tags and notes rather than dense blueprints. Closed steel panels require opening (`OPEN_COVER_AND_RETAKE`). Heavy glare on metal nameplates can still trigger blur warnings. Non-blocking submit protects the crew whenever edge heuristics play it safe."
 
 ---
 
-## 4. Six-Slide Deck Outline (`docs/FieldProof_AI_Pitch_Deck.pptx`)
+## 4. Six-Slide Deck Outline ([docs/pitch.html](docs/pitch.html) & [docs/FieldProof_AI_Pitch_Deck.pptx](docs/FieldProof_AI_Pitch_Deck.pptx))
+
+Open the live web deck at https://rhaveen-sa.github.io/fieldproof-ai/pitch.html (or `/pitch`). Press `F` for fullscreen, `N` for speaker notes, `G` for grid view and `Cmd+P` for PDF export.
 
 1. **Slide 1: Title:** FieldProof AI: Non-blocking Site-Visit Copilot for Reonic
 2. **Slide 2: Problem and UX Principle:** Why basements break cloud forms and rigid gates slow crews
 3. **Slide 3: Architecture:** Deterministic CV (`<18 ms`) -> Local Distil SLM + Gradium -> Single Gemini Pass -> Reonic HQ
-4. **Slide 4: Verification:** Distil Labs 135-row chart (`0.74% -> 77.78%` vs `42.96% -> 89.63%` vs `79.63%` teacher) plus `32/32` pytest and `22/22` WebKit checks
+4. **Slide 4: Verification:** Distil Labs 135-row chart (`0.74% -> 77.78%` vs `42.96% -> 89.63%` vs `79.63%` teacher) plus `46/46` pytest, `28/28` WebKit checks and `-47%` Q6_K M4 latency
 5. **Slide 5: Installer Impact:** Fewer return drives, automatic 78-item schema population, traceable conflicts and zero form lockouts
 6. **Slide 6: Limits and Live Demo:** Closed cabinets, schematic limits, 16 GB laptop GPU memory cap, human signatures and live `/stage` links
 
@@ -128,7 +132,7 @@ Two blind scoring passes ran on `docs/PITCH_AND_SUBMISSION.md` against `PITCH_RE
 | 4 | Reader-Focused | `4.75` | `6.00` | Shifted from team claims ("We proved") to consultant outcomes. |
 | 5 | Clear Tone | `5.50` | `6.25` | Split dense clauses into plainspoken active-voice lines. |
 | 6 | Simple Language | `5.00` | `5.75` | Explained Diazed, TRGS-519; Round 3 cut `-ngl 20` and `CLIP` jargon. |
-| 7 | Evidence | `6.25` | `6.25` | Grounded all copy in `89.63%`, `32/32`, `22/22`, `5/5` and `18 ms`. |
+| 7 | Evidence | `6.25` | `6.25` | Grounded all copy in `89.63%`, `46/46`, `28/28`, `5/5` and `18 ms`. |
 | 8 | Emotion / Story | `5.75` | `6.00` | Sharpened the 40 km drive plus dark basement signal drop. |
 | 9 | Structure | `6.00` | `6.25` | Added `/stage` right-pane instruction plus Wi-Fi toggle step. |
 | 10 | Call-to-Action | `4.50` | `5.25` | Added PWA links; Round 3 added prototype status plus reply ask. |
@@ -137,7 +141,7 @@ Two blind scoring passes ran on `docs/PITCH_AND_SUBMISSION.md` against `PITCH_RE
 | 13 | Length | `5.25` | `6.25` | Kept blurbs inside limits (114 chars, 76 words, 115s cut). |
 | 14 | Attention-Grabbing | `5.00` | `6.25` | Opened social and pitch copy with basement failure pain immediately. |
 | 15 | No Repetition | `5.25` | `6.25` | Varied phrasing across beats instead of repeating stock phrases. |
-| 16 | Sounds Human | `4.75` | `5.75` | Cut em dashes, `, and`, AI words; Round 3 split remaining >22w lines. |
+| 16 | Sounds Human | `4.75` | `5.75` | Cut em dashes, Oxford commas and AI words; Round 3 split remaining >22w lines. |
 | | **Total (/100)** | **`85.00`** | **`97.25`** | **Blind criterion sum (`97.25/100`) + Round-3 final polish** |
 
 Final Round-3 polish applied after Blind Round 2:

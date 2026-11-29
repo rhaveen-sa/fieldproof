@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>FieldProof AI | Pitch Deck</title>
+<style>
+:root{
+  --fp-surface:#FFFFFF;--fp-surface-muted:#F2F1EE;--fp-ink:#0A0A0A;--fp-ink-muted:#5C5C5C;
+  --fp-border:#0A0A0A;--fp-border-subtle:#D9D7D2;--fp-accent:#FF4F00;--fp-accent-fg:#0A0A0A;
+  --fp-accent-text:#C73E00;--fp-ok:#0F7B3F;--fp-conflict:#D7141A;--fp-live:#0050D8;
+  --font-sans:"Helvetica Neue",Helvetica,"Inter Tight",Arial,sans-serif;
+  --font-mono:"JetBrains Mono","IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+[data-surface="dark"]{
+  --fp-surface:#0A0A0A;--fp-surface-muted:#161616;--fp-ink:#F5F4F0;--fp-ink-muted:#9A9A9A;
+  --fp-border:#F5F4F0;--fp-border-subtle:#2E2E2E;
+}
+*{box-sizing:border-box;border-radius:0}
+html,body{margin:0;padding:0;background:var(--fp-surface);color:var(--fp-ink);font-family:var(--font-sans);line-height:1.45;overflow-x:hidden}
+.mono{font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-variant-numeric:tabular-nums}
+.micro{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--fp-ink-muted)}
+.app{min-height:100svh;display:flex;flex-direction:column;background:var(--fp-surface);color:var(--fp-ink)}
+.topbar,.footbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 20px;border-bottom:1px solid var(--fp-border)}
+.footbar{border-bottom:none;border-top:1px solid var(--fp-border);margin-top:auto}
+.btn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border:1px solid var(--fp-border);background:transparent;color:var(--fp-ink);font:500 11px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;text-decoration:none;cursor:pointer}
+.btn:hover{background:var(--fp-ink);color:var(--fp-surface)}
+.btn-cta{min-height:52px;padding:0 20px;background:var(--fp-accent);border-color:var(--fp-border);color:var(--fp-accent-fg);font-weight:700}
+.btn-cta:hover{background:var(--fp-ink);color:var(--fp-accent)}
+.btn:focus-visible,.btn-cta:focus-visible{outline:2px solid var(--fp-accent);outline-offset:2px}
+.deck{flex:1;display:flex;align-items:stretch}
+.slide{display:none;width:100%;max-width:1240px;margin:0 auto;padding:28px 20px;flex-direction:column;justify-content:space-between;gap:24px}
+.slide.active{display:flex}
+.grid-12{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:20px;align-items:start}
+.col-4{grid-column:span 4}.col-6{grid-column:span 6}.col-8{grid-column:span 8}.col-12{grid-column:span 12}
+@media(max-width:760px){.col-4,.col-6,.col-8{grid-column:span 12}}
+h1{margin:0;font-size:clamp(2.4rem,6vw,5.4rem);font-weight:700;line-height:.95;letter-spacing:-.04em}
+h2{margin:0;font-size:clamp(1.65rem,3.6vw,3rem);font-weight:700;line-height:1.03;letter-spacing:-.03em}
+.h3{margin:0 0 8px;font-size:18px;font-weight:600;letter-spacing:-.01em}
+.lead{margin:0;font-size:clamp(1rem,1.6vw,1.25rem);color:var(--fp-ink-muted);max-width:60ch}
+.panel{border:1px solid var(--fp-border);padding:16px;background:var(--fp-surface)}
+.panel-muted{border:1px solid var(--fp-border-subtle);padding:16px;background:var(--fp-surface-muted)}
+.rule-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--fp-border);border-left:1px solid var(--fp-border)}
+.rule-cell{border-right:1px solid var(--fp-border);border-bottom:1px solid var(--fp-border);padding:14px}
+@media(max-width:760px){.rule-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{font-size:clamp(1.75rem,3.5vw,2.75rem);font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.badge{display:inline-flex;align-items:center;gap:6px;min-height:24px;padding:2px 8px;border:1px solid var(--fp-border);font:600 10px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase}
+.b-ok{border-color:var(--fp-ok);color:var(--fp-ok)}
+.b-hz{background:var(--fp-accent);border-color:var(--fp-accent);color:var(--fp-accent-fg)}
+.b-cf{background:var(--fp-conflict);border-color:var(--fp-conflict);color:#FFFFFF}
+.b-inv{background:var(--fp-ink);color:var(--fp-surface)}
+.crop{position:relative;border:2px solid var(--fp-accent);padding:14px;background:var(--fp-surface-muted)}
+.crop::before,.crop::after{content:"";position:absolute;width:12px;height:12px;border:3px solid var(--fp-accent)}
+.crop::before{top:-4px;left:-4px;border-right:0;border-bottom:0}
+.crop::after{bottom:-4px;right:-4px;border-left:0;border-top:0}
+.segbar{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin:10px 0}
+.seg{height:12px;background:var(--fp-ink)}.seg.next{background:var(--fp-accent)}
+.bar-row{display:grid;grid-template-columns:130px 1fr 62px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--fp-border-subtle)}
+.bar-track{height:14px;border:1px solid var(--fp-border-subtle);background:var(--fp-surface-muted)}
+.bar-fill{height:100%;background:var(--fp-ink)}.bar-fill.champ{background:var(--fp-accent)}
+.conflict{display:grid;grid-template-columns:1fr 2px 1fr;border:2px solid var(--fp-border)}
+.conflict-div{background:var(--fp-ink);position:relative}
+.conflict-neq{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:28px;height:28px;background:var(--fp-conflict);color:#FFFFFF;display:grid;place-items:center;font:700 16px/1 var(--font-mono)}
+@media(max-width:760px){.conflict{grid-template-columns:1fr}.conflict-div{height:2px;width:100%}}
+table{width:100%;border-collapse:collapse}
+th{background:var(--fp-ink);color:var(--fp-surface);text-align:left;padding:8px 10px;font:500 11px/1.2 var(--font-mono);letter-spacing:.08em;text-transform:uppercase}
+td{padding:9px 10px;border-bottom:1px solid var(--fp-border-subtle);font-size:14px;vertical-align:top}
+.notes{display:none;border-top:1px solid var(--fp-border);background:var(--fp-surface-muted);padding:10px 20px;font-size:13px;color:var(--fp-ink)}
+.notes.open{display:block}
+.grid-ov{display:none;position:fixed;inset:0;background:rgba(10,10,10,.92);color:#F5F4F0;z-index:40;padding:24px;overflow:auto}
+.grid-ov.open{display:block}
+.ov-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:16px}
+.ov-card{border:1px solid #F5F4F0;padding:14px;background:#161616;text-align:left;color:#F5F4F0;cursor:pointer}
+.ov-card.curr{border-color:#FF4F00;border-width:2px}
+@media print{
+  .topbar,.footbar,.notes,.grid-ov{display:none!important}
+  .slide{display:flex!important;page-break-after:always;min-height:100vh}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app" data-surface="dark">
+  <header class="topbar">
+    <div class="mono"><strong>FIELDPROOF [AI]</strong> · REONIC SITE VISIT COPILOT</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+      <span class="mono" id="counter">[SLIDE 01/06]</span>
+      <button class="btn" type="button" id="btn-grid">Grid [G]</button>
+      <button class="btn" type="button" id="btn-notes">Notes [N]</button>
+      <button class="btn" type="button" id="btn-fs">Full [F]</button>
+      <a class="btn js-demo" href="./stage">Live Stage ↗</a>
+    </div>
+  </header>
+
+  <main class="deck" id="deck">
+    <!-- SLIDE 01 -->
+    <section class="slide active" data-dark="1" data-note="Zero bars in basements cause blurry photos, EUR 2,500 meter surprises and wasted second truck rolls. FieldProof AI prevents return drives without blocking the consultant.">
+      <div class="grid-12">
+        <div class="col-12">
+          <p class="mono" style="color:var(--fp-accent)">[BIG BERLIN HACK 2026] · [REONIC TRACK FINALS]</p>
+          <h1 style="margin-top:10px">FIELDPROOF AI</h1>
+          <p class="lead" style="margin-top:16px">Non-blocking offline site-visit copilot that fills 78-item Reonic checklists, catches hidden VDE hazards and keeps crews moving.</p>
+          <div style="margin-top:24px;display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+            <a class="btn btn-cta js-demo" href="./stage">Open Live Split Stage -></a>
+            <span class="badge b-ok">✓ Zero hard blocks on submit</span>
+          </div>
+        </div>
+      </div>
+      <div class="rule-row">
+        <div class="rule-cell"><div class="kpi" style="color:var(--fp-accent)">&lt; 18 ms</div><div class="micro">Deterministic pixel QA</div></div>
+        <div class="rule-cell"><div class="kpi">89.63%</div><div class="micro">Champion 4B offline</div></div>
+        <div class="rule-cell"><div class="kpi">78 items</div><div class="micro">Native Reonic schema</div></div>
+        <div class="rule-cell"><div class="kpi">0 locks</div><div class="micro">Advisory HQ export</div></div>
+      </div>
+    </section>
+
+    <!-- SLIDE 02 -->
+    <section class="slide" data-dark="0" data-note="Rigid forms force field reps onto paper when rooms are locked or shots glare. Our copilot automates manual checks and leaves Send Report unlocked anytime.">
+      <div>
+        <p class="mono" style="color:var(--fp-accent-text)">[02 · PROBLEM &amp; ADVISORY UX]</p>
+        <h2>Basements kill signal. Locked forms stall crews.</h2>
+      </div>
+      <div class="grid-12">
+        <div class="col-4 panel-muted">
+          <div class="micro">WHY VISITS FAIL ON SITE</div>
+          <p style="margin:8px 0">Zero cellular bars block cloud forms inside concrete basements.</p>
+          <p style="margin:8px 0">One blurry meter photo or missed Diazed panel adds EUR 2,500 on install day.</p>
+          <p style="margin:8px 0">Locking submit behind incomplete items forces paper workarounds.</p>
+        </div>
+        <div class="col-8" style="display:flex;flex-direction:column;gap:12px">
+          <div class="crop">
+            <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+              <span class="mono">SLOT: METER_CABINET</span>
+              <span class="badge b-hz">▲ BLUR 24.1 · FINGER · RETAKE</span>
+            </div>
+            <p style="margin:8px 0 10px;font-size:14px">Deterministic pixel math flags the bad shot in 18 ms. Rep stays in control: tap Retake or <strong>Keep photo anyway</strong>.</p>
+            <div style="display:flex;flex-wrap:wrap;gap:8px">
+              <span class="badge b-inv">Retake recommended</span>
+              <span class="badge">Keep photo anyway -> logged</span>
+            </div>
+          </div>
+          <div class="panel" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center">
+            <div><strong class="mono">REONIC HQ EXPORT</strong><br><span style="font-size:13px;color:var(--fp-ink-muted)">Open items saved in open_warnings. Follow-up via /verify link.</span></div>
+            <span class="btn btn-cta" style="min-height:40px;cursor:default">Send Report to Reonic HQ</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 03 -->
+    <section class="slide" data-dark="0" data-note="Do not waste LLM tokens on blurry photos. Run pixel math at Tier 0, run local Distil SLM per clean shot at Tier 1 and invoke Gemini once at visit end.">
+      <div>
+        <p class="mono" style="color:var(--fp-accent-text)">[03 · HYBRID 3-TIER PIPELINE]</p>
+        <h2>Deterministic math first. Local SLM per shot. Gemini once.</h2>
+      </div>
+      <table>
+        <thead><tr><th>Stage</th><th>Runs Where</th><th>Core Action</th><th>Token Cost</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><strong>TIER 00 · &lt; 18 MS</strong><br><span class="micro">Pixel QA</span></td>
+            <td>Browser Canvas + NumPy</td>
+            <td>Laplacian blur, highlight glare, luminance, 4-corner YCbCr finger check &amp; 24x24 nameplate sharpness. Returns RETAKE_PHOTO in 0 ms on fail.</td>
+            <td><strong>0 AI tokens</strong></td>
+          </tr>
+          <tr>
+            <td><strong>TIER 01 · OFFLINE</strong><br><span class="micro">Edge Copilot</span></td>
+            <td>Apple Metal GGUF (`Q6_K`/`Q8_0`) + IndexedDB</td>
+            <td>Pairs image tags with Gradium voice notes. Flags VDE-AR-N-4100 (`EUR 2,500`), TRGS-519 asbestos, TA-LAERM, DIN-18015 &amp; ENWG-14A offline.</td>
+            <td><strong>0 cloud tokens / shot</strong></td>
+          </tr>
+          <tr>
+            <td><strong>TIER 02 · VISIT END</strong><br><span class="micro">Cloud Verifier</span></td>
+            <td>`gemini-4-neon` + Tavily + ClickHouse</td>
+            <td>One `POST /reconcile` call populates 78-item Reonic `schema.json`, catches customer conflicts &amp; keeps `Signature` strictly `needs_human`.</td>
+            <td><strong>1 Gemini call / visit</strong></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- SLIDE 04 -->
+    <section class="slide" data-dark="0" data-note="Champion Qwen3.5-4B reaches 89.63% on a 135-row exam (+10 points above teacher) with 100% hazard recall. 32 pytest and 24 Playwright mobile checks pass.">
+      <div>
+        <p class="mono" style="color:var(--fp-accent-text)">[04 · HOW WE TESTED IT]</p>
+        <h2>Champion 4B beats the cloud teacher by 10 points.</h2>
+      </div>
+      <div class="grid-12">
+        <div class="col-4 panel">
+          <div class="micro">HELD-OUT 135-ROW CHAMPION</div>
+          <div class="kpi" style="font-size:clamp(3rem,6vw,4.5rem);margin-top:6px">89.6%</div>
+          <div class="segbar" aria-hidden="true">
+            <span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span>
+            <span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg next"></span>
+          </div>
+          <p class="mono" style="margin:6px 0 0;color:var(--fp-ok)">✓ 100% Hazard &amp; Conflict Recall</p>
+        </div>
+        <div class="col-8 panel">
+          <div class="bar-row"><span class="mono">Base 0.8B</span><div class="bar-track"><div class="bar-fill" style="width:1%"></div></div><span class="mono">0.74%</span></div>
+          <div class="bar-row"><span class="mono">Iter2 0.8B (Safe)</span><div class="bar-track"><div class="bar-fill" style="width:78%"></div></div><span class="mono">77.78%</span></div>
+          <div class="bar-row"><span class="mono">Iter2 2B</span><div class="bar-track"><div class="bar-fill" style="width:69%"></div></div><span class="mono">68.89%</span></div>
+          <div class="bar-row"><span class="mono">Teacher GLM-5.3</span><div class="bar-track"><div class="bar-fill" style="width:80%"></div></div><span class="mono">79.63%</span></div>
+          <div class="bar-row" style="border-bottom:none"><span class="mono"><strong>Iter2 4B Champion</strong></span><div class="bar-track"><div class="bar-fill champ" style="width:90%"></div></div><span class="mono" style="color:var(--fp-accent-text)"><strong>89.63%</strong></span></div>
+        </div>
+      </div>
+      <div class="rule-row">
+        <div class="rule-cell"><div class="kpi">32 / 32</div><div class="micro">Backend pytest passing</div></div>
+        <div class="rule-cell"><div class="kpi">24 / 24</div><div class="micro">iPhone WebKit &amp; Chromium</div></div>
+        <div class="rule-cell"><div class="kpi">5 / 5</div><div class="micro">ClickHouse ground-truth</div></div>
+        <div class="rule-cell"><div class="kpi">-47%</div><div class="micro">M4 audit latency (Q6_K)</div></div>
+      </div>
+    </section>
+
+    <!-- SLIDE 05 -->
+    <section class="slide" data-dark="0" data-note="Show Said vs Shows conflict resolution in PlannerView plus optional post-visit /verify link so HQ receives clean data without extra site drives.">
+      <div>
+        <p class="mono" style="color:var(--fp-accent-text)">[05 · VALUE FOR INSTALLERS &amp; REONIC]</p>
+        <h2>Clear gaps before installation day. Zero wasted truck rolls.</h2>
+      </div>
+      <div class="conflict">
+        <div style="padding:16px">
+          <div class="micro">HOMEOWNER SAID</div>
+          <p class="h3" style="margin-top:6px">"Electric under-sink heaters only."</p>
+          <p style="margin:0;font-size:13px;color:var(--fp-ink-muted)">Captured from homeowner call transcript</p>
+        </div>
+        <div class="conflict-div"><div class="conflict-neq" aria-hidden="true">≠</div></div>
+        <div style="padding:16px">
+          <div class="micro">BASEMENT PHOTO SHOWS</div>
+          <p class="h3" style="margin-top:6px">Central gas boiler tank + Diazed ZSK</p>
+          <p style="margin:0;font-size:13px;color:var(--fp-conflict)">1-click planner override logged to ClickHouse · EUR 2,500 risk</p>
+        </div>
+      </div>
+      <div class="rule-row" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+        <div class="rule-cell"><span class="badge b-inv">CONSULTANT</span><p style="margin:8px 0 0;font-size:14px">Gradium mic notes pre-fill slots offline. Send Report stays open even when rushing.</p></div>
+        <div class="rule-cell"><span class="badge b-inv">OFFICE PLANNER</span><p style="margin:8px 0 0;font-size:14px">Real 78-item `h360Offer` schema fills with evidence cards and Tavily VDE citations.</p></div>
+        <div class="rule-cell"><span class="badge b-inv">HOMEOWNER / HQ</span><p style="margin:8px 0 0;font-size:14px">`reonic-h360-site-visit-report-v1` JSON records `open_warnings`. `/verify` gathers signatures later.</p></div>
+      </div>
+    </section>
+
+    <!-- SLIDE 06 -->
+    <section class="slide" data-dark="1" data-note="Be direct on failure boundaries: closed panels require opening, small edge models evaluate tags + notes and glare on metal plates triggers safe retakes.">
+      <div>
+        <p class="mono" style="color:var(--fp-accent)">[06 · WHERE IT STILL FAILS &amp; LIVE DEMO]</p>
+        <h2>Honest failure boundaries.</h2>
+      </div>
+      <div class="grid-12">
+        <div class="col-6 panel"><div class="mono" style="color:var(--fp-accent)">01 · CLOSED STEEL DOORS</div><p style="margin:8px 0 0;font-size:14px">Cameras cannot read sealed panels. Copilot triggers `OPEN_COVER_AND_RETAKE` instead of guessing fuse ratings.</p></div>
+        <div class="col-6 panel"><div class="mono" style="color:var(--fp-accent)">02 · LOCAL TAG VS FULL SCENE</div><p style="margin:8px 0 0;font-size:14px">On-device `Qwen3.5` evaluates visual tags + notes (`~1.4s` on Q6_K); full-scene verification runs online once via Gemini.</p></div>
+        <div class="col-6 panel"><div class="mono" style="color:var(--fp-accent)">03 · CONSERVATIVE GLARE CHECKS</div><p style="margin:8px 0 0;font-size:14px">Curved shiny type plates can false-trigger blur checks. Non-blocking submit prevents workflow dead ends.</p></div>
+        <div class="col-6 panel"><div class="mono" style="color:var(--fp-accent)">04 · HUMAN-ONLY SIGNATURES</div><p style="margin:8px 0 0;font-size:14px">AI never signs customer checklists. `Signature` rows stay `needs_human` until signed on site or via `/verify`.</p></div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center;border-top:1px solid var(--fp-border);padding-top:14px">
+        <span class="mono">github.com/rhaveen-sa/fieldproof-ai · rhaveen-sa.github.io/fieldproof-ai/pitch.html</span>
+        <a class="btn btn-cta js-demo" href="./stage">Launch Split Stage Demo -></a>
+      </div>
+    </section>
+  </main>
+
+  <div class="notes" id="notes-bar"></div>
+  <footer class="footbar">
+    <span class="micro">ARROWS TO NAVIGATE · N NOTES · G GRID · F FULLSCREEN · CMD+P PDF</span>
+    <div style="display:flex;gap:8px">
+      <button class="btn" type="button" id="btn-prev">← Prev</button>
+      <button class="btn" type="button" id="btn-next">Next -></button>
+    </div>
+  </footer>
+</div>
+
+<div class="grid-ov" id="grid-ov" aria-label="Slide overview">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <span class="mono">FIELDPROOF AI · 6-SLIDE OVERVIEW</span>
+    <button class="btn" style="color:#F5F4F0;border-color:#F5F4F0" type="button" id="btn-close-ov">Close [ESC]</button>
+  </div>
+  <div class="ov-cards" id="ov-cards"></div>
+</div>
+
+<script>
+(function(){
+  const slides=Array.from(document.querySelectorAll(".slide"));
+  const app=document.getElementById("app"),counter=document.getElementById("counter"),notes=document.getElementById("notes-bar"),ov=document.getElementById("grid-ov"),ovCards=document.getElementById("ov-cards");
+  let idx=Math.max(0,Math.min(slides.length-1,(parseInt((location.hash||"").replace(/\D+/g,""),10)||1)-1));
+  if(location.protocol==="file:"){document.querySelectorAll(".js-demo").forEach(a=>a.href="https://rhaveen-sa.github.io/fieldproof-ai/stage");}
+  function render(){
+    slides.forEach((s,i)=>s.classList.toggle("active",i===idx));
+    app.setAttribute("data-surface",slides[idx].dataset.dark==="1"?"dark":"light");
+    counter.textContent=`[SLIDE 0${idx+1}/0${slides.length}]`;
+    notes.innerHTML=`<strong>SPEAKER NOTE:</strong> ${slides[idx].dataset.note||""}`;
+    history.replaceState(null,"",`#slide-${idx+1}`);
+    ovCards.innerHTML=slides.map((s,i)=>{
+      const h=s.querySelector("h1,h2")?.textContent||`Slide ${i+1}`;
+      return `<button type="button" class="ov-card ${i===idx?"curr":""}" data-i="${i}"><div class="mono">[0${i+1}]</div><div style="margin-top:6px;font-weight:700">${h}</div></button>`;
+    }).join("");
+    ovCards.querySelectorAll(".ov-card").forEach(b=>b.onclick=()=>{idx=+b.dataset.i;ov.classList.remove("open");render();});
+  }
+  const go=d=>{idx=(idx+d+slides.length)%slides.length;render();};
+  document.getElementById("btn-prev").onclick=()=>go(-1);
+  document.getElementById("btn-next").onclick=()=>go(1);
+  document.getElementById("btn-notes").onclick=()=>notes.classList.toggle("open");
+  document.getElementById("btn-grid").onclick=()=>ov.classList.toggle("open");
+  document.getElementById("btn-close-ov").onclick=()=>ov.classList.remove("open");
+  document.getElementById("btn-fs").onclick=()=>{if(!document.fullscreenElement){document.documentElement.requestFullscreen?.();}else{document.exitFullscreen?.();}};
+  document.addEventListener("keydown",e=>{
+    if(e.key==="ArrowRight"||e.key==="ArrowDown"||e.key===" "){e.preventDefault();go(1);}
+    else if(e.key==="ArrowLeft"||e.key==="ArrowUp"){e.preventDefault();go(-1);}
+    else if(e.key>="1"&&e.key<=String(slides.length)){idx=+e.key-1;render();}
+    else if(e.key.toLowerCase()==="n"){notes.classList.toggle("open");}
+    else if(e.key.toLowerCase()==="g"){ov.classList.toggle("open");}
+    else if(e.key.toLowerCase()==="f"){document.getElementById("btn-fs").click();}
+    else if(e.key==="Escape"){ov.classList.remove("open");}
+  });
+  let tx=0;
+  document.addEventListener("touchstart",e=>{tx=e.changedTouches[0].clientX;},{passive:true});
+  document.addEventListener("touchend",e=>{const dx=e.changedTouches[0].clientX-tx;if(Math.abs(dx)>45)go(dx<0?1:-1);},{passive:true});
+  render();
+})();
+</script>
+</body>
+</html>

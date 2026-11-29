@@ -1,4 +1,4 @@
-import { Component, type ErrorInfo, type ReactNode } from "react";
+import { Component, useEffect, type ErrorInfo, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { ChecklistPreview } from "@/features/checklist/ChecklistPreview";
 import { PlannerView } from "@/features/planner/PlannerView";
@@ -6,6 +6,16 @@ import { SplitStageView } from "@/features/stage/SplitStageView";
 import { VerifyView } from "@/features/verify/VerifyView";
 import { WorkerView } from "@/features/worker/WorkerView";
 import { DesignPreview } from "@/routes/DesignPreview";
+
+function PitchRedirect() {
+  useEffect(() => {
+    const base = import.meta.env.BASE_URL.endsWith("/")
+      ? import.meta.env.BASE_URL
+      : `${import.meta.env.BASE_URL}/`;
+    window.location.replace(`${base}pitch.html${window.location.hash}`);
+  }, []);
+  return null;
+}
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -82,6 +92,7 @@ export function App() {
           <Route path="/verify/:token" element={<VerifyView />} />
           <Route path="/stage" element={<SplitStageView />} />
           <Route path="/checklist-preview" element={<ChecklistPreview />} />
+          <Route path="/pitch" element={<PitchRedirect />} />
           <Route path="/design-preview" element={<DesignPreview />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
