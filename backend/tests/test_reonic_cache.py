@@ -42,7 +42,11 @@ def test_second_load_hits_memory_cache(tmp_path: Path, monkeypatch: pytest.Monke
 def test_disk_cache_survives_restart_and_refresh_reruns(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store, _ = _store(tmp_path, monkeypatch)
     first = store.load_and_reconcile_real_reonic_visit(1, max_photos=0)
+    # Fallback runs stay in memory only; simulate a live run on disk.
+    live = first.model_copy(update={"pipeline_mode": "gemini_live"})
+    store._write_reonic_cache((1, 0), live)
     assert (tmp_path / "visit-1-photos-0.json").is_file()
+    first = live
 
     fresh, fresh_calls = _store(tmp_path, monkeypatch)
     again = fresh.load_and_reconcile_real_reonic_visit(1, max_photos=0)
@@ -51,3 +55,10 @@ def test_disk_cache_survives_restart_and_refresh_reruns(tmp_path: Path, monkeypa
 
     fresh.load_and_reconcile_real_reonic_visit(1, max_photos=0, refresh=True)
     assert len(fresh_calls) == 1
+
+
+def test_fallback_result_is_not_written_to_disk(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    store, _ = _store(tmp_path, monkeypatch)
+    result = store.load_and_reconcile_real_reonic_visit(1, max_photos=0)
+    assert result.pipeline_mode == "deterministic_fallback"
+    assert not (tmp_path / "visit-1-photos-0.json").exists()
