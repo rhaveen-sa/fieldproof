@@ -65,14 +65,14 @@ export function computeLiveChecklistValues(params: {
     const keptWarning = params.keptAnywayIds.includes(entry.id);
     if (entry.envelope?.vision_mode === "clip" && typeof entry.envelope.vision_confidence === "number") {
       return {
-        value: `Verified via CLIP · ${Math.round(entry.envelope.vision_confidence * 100)}%`,
-        note: keptWarning ? "Kept w/ QA warning" : undefined,
+        value: `Photo matches this item (${Math.round(entry.envelope.vision_confidence * 100)}% sure)`,
+        note: keptWarning ? "Kept, but the photo may be unclear" : undefined,
       };
     }
     if (entry.envelope?.vision_mode === "clip") {
       return {
-        value: "Verified via CLIP",
-        note: keptWarning ? "Kept w/ QA warning" : undefined,
+        value: "Photo matches this item",
+        note: keptWarning ? "Kept, but the photo may be unclear" : undefined,
       };
     }
     return {

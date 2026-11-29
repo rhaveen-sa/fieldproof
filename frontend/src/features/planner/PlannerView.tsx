@@ -588,17 +588,14 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
                       return (
                         <span
                           key={`chip-${flag.code}`}
-                          title={`${meta.shortTitle} (${flag.code})`}
+                          title={`${meta.ruleBadge} · ${flag.code}`}
                           className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${
                             meta.isInfrastructure
                               ? "border-status-hazard/50 bg-surface text-status-hazard"
                               : "border-border bg-surface-muted text-ink"
                           }`}
                         >
-                          <span>{meta.ruleBadge}</span>
-                          <span className="font-sans font-normal text-ink-muted">
-                            {meta.category}
-                          </span>
+                          <span className="font-sans">{meta.shortTitle}</span>
                         </span>
                       );
                     })}
@@ -613,9 +610,6 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 space-y-1">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="rounded border border-status-hazard/40 bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-status-hazard">
-                                {meta.ruleBadge}
-                              </span>
                               <span className="rounded bg-surface-muted px-1.5 py-0.5 text-[10px] font-medium text-ink-muted">
                                 {meta.category}
                               </span>
@@ -623,16 +617,16 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
                             <div className="text-xs font-semibold text-ink">
                               {meta.shortTitle}
                             </div>
-                            <div className="font-mono text-[10px] text-ink-muted">{flag.code}</div>
+                            <div className="text-xs text-ink">{meta.meaning}</div>
                           </div>
-                          <StatusBadge status="hazard" label={`EUR ${flag.risk_eur.toLocaleString()}`} />
+                          <StatusBadge status="hazard" label={`Extra cost about €${flag.risk_eur.toLocaleString("en-US")}`} />
                         </div>
                         <p className="text-xs text-ink-muted">{flag.text}</p>
                         {flag.citations.map((cit, i) => (
                           <EvidenceCard
                             key={`${flag.code}-${i}`}
                             sourceType="rule"
-                            title={`${cit.rule_code} (${cit.source_mode === "tavily_live" ? "Tavily Live" : "Offline Ref"})`}
+                            title={`Official rule ${cit.rule_code} (${cit.source_mode === "tavily_live" ? "found by live search" : "saved copy"})`}
                             detail={cit.summary}
                             citationUrl={cit.url ?? undefined}
                           />

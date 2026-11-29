@@ -72,7 +72,7 @@ export function SplitStageView() {
                     Worker Mobile
                   </span>
                 </div>
-                <StatusBadge status="offline" label="Edge SLM" />
+                <StatusBadge status="offline" label="Works offline" />
               </div>
               <WorkerView embedded />
             </div>

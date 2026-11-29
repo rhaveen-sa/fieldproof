@@ -282,7 +282,7 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
 
     // Add shorthand note for legacy Diazed cabinet before uploading real meter cabinet photo
     await openMoreOptions(page);
-    await page.getByRole("button", { name: /^\+ZSK$/ }).click();
+    await page.getByRole("button", { name: /^\+ Old fuse box$/ }).click();
     await expect(page.locator("#fp-note")).toContainText(/Diazed/i);
 
     // 1. Upload real sharp meter cabinet photo (01_meter_cabinet_old_diazed.jpg)
@@ -291,7 +291,7 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
     const resultSection = page.getByRole("region", { name: /Latest photo result/i });
     await expect(resultSection).toBeVisible();
     await expect(resultSection).toContainText(/Photo accepted/i);
-    await expect(resultSection).toContainText(/VDE-AR-N-4100/i);
+    await expect(resultSection).toContainText(/Old fuse box must be replaced|Fuse box needs an upgrade/i);
     await expect(resultSection).toContainText(/€2,500/);
 
     // Verify required slots progressed from 1/7 to 2/7
@@ -377,7 +377,7 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
     await slotSelect.selectOption("photos_roof_surfaces");
 
     await openMoreOptions(page);
-    await page.getByRole("button", { name: /^\+ZSK$/ }).click();
+    await page.getByRole("button", { name: /^\+ Old fuse box$/ }).click();
     await page.locator('input[type="file"][capture="environment"]').setInputFiles(SHARP_DIAZED_IMAGE);
 
     const resultSection = page.getByRole("region", { name: /Latest photo result/i });
@@ -497,7 +497,7 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
     await expect(checklistRegion).toBeVisible();
     await expect(checklistRegion).toContainText(/Live Reonic checklist/i);
     await expect(checklistRegion).toContainText(/\d+\/\d+ filled/i);
-    await expect(checklistRegion).toContainText(/Captured photo|Verified via CLIP/i);
+    await expect(checklistRegion).toContainText(/Captured photo|Photo matches this item/i);
     await expect(checklistRegion).not.toContainText(/Gemini_Generated_Image_|\.jpe?g/i);
     // Customer Signature stays strictly human-only (never auto-signed)
     await expect(checklistRegion).toContainText(/Customer Signature/i);
@@ -543,7 +543,7 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
 
     // 1. Shorthand chips + textarea remain interactive offline
     await openMoreOptions(page);
-    await page.getByRole("button", { name: /^\+HAK$/ }).click();
+    await page.getByRole("button", { name: /^\+ Main box sealed$/ }).click();
     await expect(page.locator("#fp-note")).toContainText(/HAK verplombt/i);
 
     // 2. Real photo upload + Canvas QA + on-device audit work completely offline
@@ -553,8 +553,8 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
     await expect(resultSection).toContainText(/Photo accepted|Retake photo|Ask main fuse rating|Open cover/i);
 
     // 3. Synthetic demo audit (Old Diazed) works offline
-    await page.getByRole("button", { name: /Old Diazed/i }).click();
-    await expect(resultSection).toContainText(/VDE-AR-N-4100/i);
+    await page.getByRole("button", { name: /Photo: old fuse box/i }).click();
+    await expect(resultSection).toContainText(/Old fuse box must be replaced|Fuse box needs an upgrade/i);
 
     await saveIphoneScreenshot(page, testInfo.project.name, "iphone15_offline_airplane_worker.png");
 

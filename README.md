@@ -121,8 +121,8 @@ We tested every model on a held-out **135-row exam** scored by `zai.glm-5.3-low-
 | Iter 1 `Qwen3.5-0.8B` | `d29d43b7` (`1,503` rows) | `0.5556` (`75/135`) | `69.5%` | `100%` / `98.5%` | `96.5%` / `99.1%` | `97.0%` | `92.0%` |
 | Iter 1 `Qwen3.5-2B` | `f29c00d2` (`1,503` rows) | `0.6667` (`90/135`) | `83.1%` | - | - | - | - |
 | Iter 2 `Qwen3.5-2B` | `f609dded` (`2,085` rows) | `0.6889` (`93/135`) | `85.9%` | `100%` / `98.5%` | `97.4%` / `98.2%` | `97.0%` | `92.0%` |
-| **Iter 2 `Qwen3.5-0.8B` (Safe Default)** | `e4a6aafa` (`774 MiB` `Q8_0`) | **`0.7778` (`105/135`)** | **`97.7%`** | `100%` / `100%` | **`100.0%`** / `98.3%` | `97.8%` | `92.0%` |
-| **Iter 2 `Qwen3.5-4B` (Champion)** | `0f07dac5` (`2,583 MiB` `Q4_K_M`) | **`0.8963` (`121/135`)** | **`127.3%`** (`+10.0` vs teacher) | **`100%` / `100%`** | **`100.0%` (`115/115`) / `100.0%`** | **`99.3%`** | **`100.0%` (`25/25`)** |
+| **Iter 2 `Qwen3.5-0.8B` (shipped, runs on the laptop)** | `e4a6aafa` (`774 MiB` `Q8_0`) | **`0.7778` (`105/135`)** | **`97.7%`** | `100%` / `100%` | **`100.0%`** / `98.3%` | `97.8%` | `92.0%` |
+| Iter 2 `Qwen3.5-4B` (research result, too big for a 16 GB laptop by default) | `0f07dac5` (`2,583 MiB` `Q4_K_M`) | **`0.8963` (`121/135`)** | **`127.3%`** (`+10.0` vs teacher) | **`100%` / `100%`** | **`100.0%` (`115/115`) / `100.0%`** | **`99.3%`** | **`100.0%` (`25/25`)** |
 
 Additional verification suites:
 - **End-to-end evals (`evals/run_evals.py`):** `10/10` synthetic ground-truth visits pass `100.00%` across `32` offline checks (`1,252 ms` avg live `Q6_K` M4 latency).
@@ -137,7 +137,7 @@ Additional verification suites:
 | Partner | Role in FieldProof AI |
 | :--- | :--- |
 | **Reonic** | Native `schema.json` parser (`78` items, `18` slots, `48` photos, `3` transcripts), evidence links, conflict review and HQ JSON export |
-| **Distil Labs** | Fine-tuned offline `Qwen3.5-0.8B` (`0.7778`) and `Qwen3.5-4B` (`0.8963` Champion) GGUFs served on Apple M4 Metal |
+| **Distil Labs** | Fine-tuned offline `Qwen3.5-0.8B` (`0.7778`, close to the `0.7963` teacher) served on Apple M4 Metal. A `Qwen3.5-4B` (`0.8963`) exists as an opt-in research build. |
 | **Google DeepMind (Gemini)** | End-of-visit 4-stage reconciliation using `gemini-4-neon` via official `google-genai >= 3.5.0` Interactions API |
 | **Gradium** | Live mic transcription (`STT`) across Chrome/iOS audio formats and spoken hazard alerts (`TTS`) |
 | **ClickHouse** | Embedded `chdb` analytics storing eval benchmarks, override diffs and the 9-model Distil curve |
@@ -207,7 +207,7 @@ cd frontend && npm run typecheck && npm run build
 On 16 GB Apple Silicon Macs, `0.8B Q8_0` (`774 MiB`) serves as the safe default (`SLM_CTX_SIZE=2048`, `SLM_PARALLEL=1`, single instance guard):
 ```bash
 ./distil/scripts/serve_local_slm.sh            # Safe default: 0.8B Q8_0 (~2.5s)
-SLM_TIER=4b ./distil/scripts/serve_local_slm.sh # Champion 4B Q4_K_M (-ngl 20 GPU layer cap)
+SLM_TIER=4b ./distil/scripts/serve_local_slm.sh # Opt-in 4B research build, Q4_K_M (-ngl 20 GPU layer cap)
 ```
 
 ---
