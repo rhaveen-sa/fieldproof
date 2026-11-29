@@ -68,6 +68,7 @@ function fetchDemoPack<T>(file: string): Promise<T | null> {
 if (typeof window !== "undefined" && typeof navigator !== "undefined" && navigator.onLine !== false) {
   void fetchDemoPack("schema.json");
   void fetchDemoPack("real-pack-schema.json");
+  void fetchDemoPack("sample-visit.json");
   for (const idx of [1, 2, 3]) void fetchDemoPack(`reonic-${idx}.json`);
 }
 
@@ -114,8 +115,31 @@ const DEMO_PACK_IMAGES = new Set([
   "Gemini_Generated_Image_3pcwxa3pcwxa3pcw.jpeg",
 ]);
 
+/** Site photos bundled with the app (frontend/public/demo-pack/gallery). */
+export const SITE_PHOTO_FILES = [
+  "Gemini_Generated_Image_z587n9z587n9z587.jpeg",
+  "Gemini_Generated_Image_y6e1xey6e1xey6e1.jpeg",
+  "Gemini_Generated_Image_xue694xue694xue6.jpeg",
+  "Gemini_Generated_Image_x5hsetx5hsetx5hs.jpeg",
+  "Gemini_Generated_Image_vytndzvytndzvytn.jpeg",
+  "Gemini_Generated_Image_ud0zlwud0zlwud0z.jpeg",
+  "Gemini_Generated_Image_ts3bdcts3bdcts3b.jpeg",
+  "Gemini_Generated_Image_sevd9xsevd9xsevd.jpeg",
+  "Gemini_Generated_Image_rmd9u5rmd9u5rmd9.jpeg",
+  "Gemini_Generated_Image_r6syotr6syotr6sy.jpeg",
+];
+const SITE_PHOTO_SET = new Set(SITE_PHOTO_FILES);
+
 export function resolveImageUrl(filename: string, isRealReonic = false): string {
   if (filename.startsWith("http") || filename.startsWith("data:")) return filename;
+  if (SITE_PHOTO_SET.has(filename)) {
+    // Offline without a service worker the request can only fail: show a drawn placeholder instead.
+    const swActive = typeof navigator !== "undefined" && !!navigator.serviceWorker?.controller;
+    if (typeof navigator !== "undefined" && navigator.onLine === false && !swActive) {
+      return buildInlineDemoThumb("SITE PHOTO");
+    }
+    return `${import.meta.env.BASE_URL}demo-pack/gallery/${encodeURIComponent(filename)}`;
+  }
   if (isStandaloneMobileMode(API_BASE)) {
     if (DEMO_PACK_IMAGES.has(filename)) {
       return `${import.meta.env.BASE_URL}demo-pack/images/${encodeURIComponent(filename)}`;
@@ -548,6 +572,13 @@ export async function loadRealReonicVisit(
     fallback.address = "Reonic site visit";
     return { data: fallback, source: "mock_fallback" };
   }
+}
+
+/** Sample visit: the real Reonic checklist filled by hand with the bundled site photos. Sample data only. */
+export async function loadSampleVisit(): Promise<ApiResult<VisitAuditResult>> {
+  const snapshot = await fetchDemoPack<VisitAuditResult>("sample-visit.json");
+  if (snapshot) return { data: structuredClone(snapshot), source: "mock_fallback" };
+  return { data: getMockVisit("visit_01"), source: "mock_fallback" };
 }
 
 export async function loadDemoVisit(visitId: string): Promise<ApiResult<VisitAuditResult>> {

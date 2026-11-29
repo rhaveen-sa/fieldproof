@@ -291,7 +291,7 @@ npm run dev
 ```
 Routes:
 - `/` or `/worker`: On-Site Consultant Copilot (advisory progress, live mic, deterministic QA, local SLM audit, non-blocking HQ submit)
-- `/planner`: Office planner. Pick a visit with `?visit=reonic_1` (to `reonic_3`) or `?visit=visit_01` (to `visit_05`)
+- `/planner`: Office planner. Opens a sample visit (hand-filled sample data with site photos). Pick a visit with `?visit=reonic_1` (to `reonic_3`) or `?visit=visit_01` (to `visit_05`)
 - `/analytics`: ClickHouse Eval Lab
 - `/stage`: 1-click split view (Worker Phone + Office Planner)
 - `/checklist-preview`: Full Reonic `h360Offer` populated checklist view

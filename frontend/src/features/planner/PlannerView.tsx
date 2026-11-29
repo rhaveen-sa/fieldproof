@@ -9,8 +9,10 @@ import {
   fetchSchema,
   loadDemoVisit,
   loadRealReonicVisit,
+  loadSampleVisit,
   patchVisitItem,
   resolveImageUrl,
+  SITE_PHOTO_FILES,
   uploadVisitPhoto,
 } from "@/lib/api";
 import { MOCK_SCHEMA } from "@/lib/mockSchema";
@@ -23,6 +25,7 @@ import type {
   VisitAuditResult,
 } from "@/lib/types";
 import { ChecklistRenderer, getVisibleBlocks } from "./ChecklistRenderer";
+import { PhotoGallery, type GalleryPhoto } from "./PhotoGallery";
 import { StatusMark } from "./StatusMark";
 
 /** Show a clean visit label: saved visits from older runs carry an internal label. */
@@ -38,7 +41,7 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
   const [searchParams] = useSearchParams();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [schema, setSchema] = useState<ChecklistSchema>(MOCK_SCHEMA);
-  const [visitId, setVisitId] = useState(() => searchParams.get("visit") || "visit_01");
+  const [visitId, setVisitId] = useState(() => searchParams.get("visit") || "sample");
 
   useEffect(() => {
     const requested = searchParams.get("visit");
@@ -64,7 +67,9 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
     setCustomerLink(null);
     const isReonic = visitId.startsWith("reonic_");
     const run = async () => {
-      const [schemaRes, visitRes] = isReonic
+      const [schemaRes, visitRes] = visitId === "sample"
+        ? await Promise.all([fetchRealReonicSchema(), loadSampleVisit()])
+        : isReonic
         ? await Promise.all([
             fetchRealReonicSchema(),
             loadRealReonicVisit(Number(visitId.replace("reonic_", "")) || 1),
@@ -91,6 +96,22 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
     () => (visit ? getVisibleBlocks(schema, visit) : []),
     [schema, visit]
   );
+
+  /* Visit photos first, then the uploaded site photo set. One entry per file name, 10 at most. */
+  const galleryPhotos = useMemo<GalleryPhoto[]>(() => {
+    const site = SITE_PHOTO_FILES.map((name) => ({ name, src: resolveImageUrl(name) }));
+    if (!visit) return site;
+    const names = new Set<string>();
+    const own: GalleryPhoto[] = [];
+    const add = (name?: string | null) => {
+      if (!name || names.has(name)) return;
+      names.add(name);
+      own.push({ name, src: resolveImageUrl(name, isRealReonic) });
+    };
+    visit.photo_analyses.forEach((p) => add(p.filename));
+    Object.values(visit.items).forEach((it) => it.evidence.forEach((e) => e.type === "photo" && add(e.file)));
+    return [...own, ...site.filter((p) => !names.has(p.name))].slice(0, 10);
+  }, [visit, isRealReonic]);
 
   const checklistTotals = useMemo(
     () =>
@@ -453,6 +474,8 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
             <div
               className={`min-w-0 space-y-10 ${COL_B}`}
             >
+              <PhotoGallery photos={galleryPhotos} headClassName={HEAD} />
+
               {conflictItems.length > 0 && (
                 <div>
                   <div className={HEAD}>
