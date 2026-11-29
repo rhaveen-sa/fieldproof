@@ -1,13 +1,13 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  AlertTriangle,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Copy,
   Download,
-  Lock,
   Send,
   ShieldCheck,
 } from "lucide-react";
@@ -35,10 +35,11 @@ export function ReonicHqExportBar({
   optionalFollowUpAction,
 }: ReonicHqExportBarProps) {
   const [sentAt, setSentAt] = useState<string | null>(null);
+  const [sentWithWarnings, setSentWithWarnings] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const blockers = useMemo(() => {
+  const openWarnings = useMemo(() => {
     const list: string[] = [];
     if (missingCount > 0) {
       list.push(`${missingCount} missing item${missingCount === 1 ? "" : "s"}`);
@@ -54,29 +55,47 @@ export function ReonicHqExportBar({
     return list;
   }, [missingCount, conflictCount, signaturePendingCount]);
 
-  const isCleared = blockers.length === 0;
-  const blockerSummary = blockers.join(" · ");
+  const warningTotal = missingCount + conflictCount + signaturePendingCount;
+  const isComplete = openWarnings.length === 0;
+  const warningSummary = openWarnings.join(" · ");
+
+  const buildEnrichedPayload = () => {
+    const base = buildReportPayload();
+    return {
+      ...base,
+      submission_mode: isComplete ? "complete" : "submitted_with_warnings",
+      open_warnings: openWarnings,
+    };
+  };
 
   const jsonText = useMemo(() => {
     if (!showPreview && !sentAt) return "";
-    return JSON.stringify(buildReportPayload(), null, 2);
-  }, [showPreview, sentAt, buildReportPayload]);
+    return JSON.stringify(
+      {
+        ...buildReportPayload(),
+        submission_mode: isComplete ? "complete" : "submitted_with_warnings",
+        open_warnings: openWarnings,
+      },
+      null,
+      2
+    );
+  }, [showPreview, sentAt, buildReportPayload, isComplete, openWarnings]);
 
   const handleSendToHq = () => {
-    if (!isCleared) return;
     setSentAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+    setSentWithWarnings(!isComplete);
     setShowPreview(true);
   };
 
   const handleCopy = () => {
-    const text = jsonText || JSON.stringify(buildReportPayload(), null, 2);
+    const text = jsonText || JSON.stringify(buildEnrichedPayload(), null, 2);
     void navigator.clipboard?.writeText(text);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1800);
   };
 
   const handleDownload = () => {
-    const text = jsonText || JSON.stringify(buildReportPayload(), null, 2);
+    const text = jsonText || JSON.stringify(buildEnrichedPayload(), null, 2);
     const blob = new Blob([text], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -85,6 +104,14 @@ export function ReonicHqExportBar({
     a.click();
     URL.revokeObjectURL(url);
   };
+
+  const sendButtonLabel = sentAt
+    ? isComplete
+      ? "Re-Send Report to Reonic HQ"
+      : `Re-Send to Reonic HQ (${warningTotal} warning${warningTotal === 1 ? "" : "s"})`
+    : isComplete
+    ? "Send Report to Reonic HQ"
+    : `Send Report to Reonic HQ (${warningTotal} warning${warningTotal === 1 ? "" : "s"})`;
 
   return (
     <section className="rounded-fp-lg border border-border bg-surface-elevated p-3.5 space-y-3">
@@ -98,7 +125,7 @@ export function ReonicHqExportBar({
               : "border-border bg-surface text-ink-muted hover:text-ink"
           }`}
         >
-          <span>1. On-Site Capture & Exit Gate</span>
+          <span>1. On-Site Capture &amp; Advisory</span>
         </Link>
         <span className="text-ink-muted" aria-hidden="true">
           →
@@ -111,7 +138,7 @@ export function ReonicHqExportBar({
               : "border-border bg-surface text-ink-muted hover:text-ink"
           }`}
         >
-          <span>2. Checklist Review & Send to Reonic HQ</span>
+          <span>2. Checklist Review &amp; Send to Reonic HQ</span>
         </Link>
         <span className="text-ink-muted" aria-hidden="true">
           →
@@ -125,7 +152,7 @@ export function ReonicHqExportBar({
         </Link>
       </div>
 
-      {/* Pre-Departure Gate -> Send Complete Report to Reonic HQ */}
+      {/* Non-Blocking Advisory Bar -> Send Report to Reonic HQ */}
       <div
         className={`flex ${
           compact ? "flex-col" : "flex-wrap items-center justify-between"
@@ -133,58 +160,53 @@ export function ReonicHqExportBar({
       >
         <div className="space-y-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <ShieldCheck
-              className={`h-4 w-4 shrink-0 ${
-                isCleared ? "text-status-ok" : "text-status-missing"
-              }`}
-            />
+            {isComplete ? (
+              <ShieldCheck className="h-4 w-4 shrink-0 text-status-ok" />
+            ) : (
+              <AlertTriangle className="h-4 w-4 shrink-0 text-status-missing" />
+            )}
             <span className="text-xs font-semibold text-ink">
-              Pre-Departure Gate → Reonic HQ Planning
+              Reonic HQ Report Readiness
             </span>
             <StatusBadge
-              status={sentAt ? "filled" : isCleared ? "ok" : "missing"}
+              status={sentAt ? (sentWithWarnings ? "missing" : "filled") : isComplete ? "ok" : "missing"}
               label={
                 sentAt
-                  ? `Sent to Reonic HQ (${sentAt})`
-                  : isCleared
-                  ? "Cleared to Leave Site"
-                  : "Departure Blocked"
+                  ? sentWithWarnings
+                    ? `Sent w/ Warnings (${sentAt})`
+                    : `Sent to Reonic HQ (${sentAt})`
+                  : isComplete
+                  ? "Ready · Complete"
+                  : `${warningTotal} Advisory Warning${warningTotal === 1 ? "" : "s"}`
               }
             />
           </div>
           <p className="text-xs text-ink-muted">
-            {isCleared
-              ? "Zero missing items, zero conflicts, and signature verified. Ready to export complete Reonic report."
-              : `Resolve before leaving site: ${blockerSummary}.`}
+            {isComplete
+              ? "Zero missing items, zero conflicts, and signature captured. Ready to send complete Reonic report."
+              : `Advisory: ${warningSummary} — you can still send now and follow up later.`}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            disabled={!isCleared}
             onClick={handleSendToHq}
             title={
-              isCleared
+              isComplete
                 ? "Export verified Reonic checklist JSON to Reonic HQ"
-                : `Locked until resolved: ${blockerSummary}`
+                : `Send report now with open advisories (${warningSummary})`
             }
-            className="inline-flex items-center gap-1.5 rounded-fp border border-transparent bg-accent px-3.5 py-2 text-xs font-semibold text-accent-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-fp border border-transparent bg-accent px-3.5 py-2 text-xs font-semibold text-accent-foreground transition-opacity hover:opacity-90"
           >
-            {isCleared ? (
-              <Send className="h-3.5 w-3.5" />
-            ) : (
-              <Lock className="h-3.5 w-3.5" />
-            )}
-            <span>
-              {sentAt ? "Re-Send Complete Report to Reonic HQ" : "Send Complete Report to Reonic HQ"}
-            </span>
+            <Send className="h-3.5 w-3.5 shrink-0" />
+            <span>{sendButtonLabel}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowPreview((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-fp border border-border bg-surface-elevated px-2.5 py-2 text-xs font-medium text-ink hover:bg-surface-muted"
+            className="inline-flex min-h-[40px] items-center gap-1 rounded-fp border border-border bg-surface-elevated px-2.5 py-2 text-xs font-medium text-ink hover:bg-surface-muted"
           >
             <span>{showPreview ? "Hide Reonic JSON" : "Preview Reonic JSON"}</span>
             {showPreview ? (
@@ -211,9 +233,14 @@ export function ReonicHqExportBar({
         <div className="rounded-fp border border-border bg-surface p-3 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
-              {isCleared && <CheckCircle2 className="h-3.5 w-3.5 text-status-ok" />}
+              {isComplete ? (
+                <CheckCircle2 className="h-3.5 w-3.5 text-status-ok" />
+              ) : (
+                <AlertTriangle className="h-3.5 w-3.5 text-status-missing" />
+              )}
               <span>
-                Reonic HQ Payload ({isCleared ? "Complete & Verified" : `Draft — ${blockerSummary}`})
+                Reonic HQ Payload (
+                {isComplete ? "complete" : `submitted_with_warnings — ${warningSummary}`})
               </span>
             </div>
             <div className="flex items-center gap-1.5">

@@ -4,7 +4,7 @@
 **Owner:** `@simonlampertcreativellc`  
 **Branch:** `design/ui-system`  
 **Stack:** Vite + React + TypeScript + Tailwind CSS + shadcn/ui (`components.json`, `clsx`, `tailwind-merge`, `class-variance-authority`, `src/lib/utils.ts`) + Lucide icons (`lucide-react`) + `react-signature-canvas`  
-**Live Preview (GitHub Pages):** https://rhaveen-sa.github.io/fieldproof/design-preview  
+**Live Preview (GitHub Pages):** https://rhaveen-sa.github.io/fieldproof-ai/design-preview  
 **Zero Python / backend / API-key setup required:** Runs locally with Node + npm only (`cd frontend && npm install && npm run dev`) at `http://localhost:5173/design-preview`.
 
 ---
@@ -12,8 +12,8 @@
 ## Quick Start (2 minutes, zero Python, backend, or API keys)
 
 ```bash
-git clone https://github.com/rhaveen-sa/fieldproof.git
-cd fieldproof
+git clone https://github.com/rhaveen-sa/fieldproof-ai.git
+cd fieldproof-ai
 git checkout -b design/ui-system
 cd frontend
 npm install
@@ -22,7 +22,7 @@ npm run dev
 
 Open **`http://localhost:5173/design-preview`** to edit tokens, Tailwind styles, shadcn/ui primitives, and design-system components live with built-in German/English solar PV & heat-pump mock data.
 
-You can also inspect the current deployed sandbox online at **https://rhaveen-sa.github.io/fieldproof/design-preview**, or click through all product modes locally in the top bar (every view falls back cleanly to realistic local mock data when the FastAPI backend is not running):
+You can also inspect the current deployed sandbox online at **https://rhaveen-sa.github.io/fieldproof-ai/design-preview**, or click through all product modes locally in the top bar (every view falls back cleanly to realistic local mock data when the FastAPI backend is not running):
 
 - `http://localhost:5173/design-preview` — Isolated Design System Sandbox (your primary workbench)
 - `http://localhost:5173/worker` — Worker Mobile Field Action Queue (dark basement surface)
@@ -137,7 +137,7 @@ Barrel exports in `frontend/src/design-system/index.ts`:
 
 ## Acceptance Criteria
 
-- `http://localhost:5173/design-preview` (and the GitHub Pages build at `https://rhaveen-sa.github.io/fieldproof/design-preview`) renders cleanly with zero Python backend or API keys and showcases:
+- `http://localhost:5173/design-preview` (and the GitHub Pages build at `https://rhaveen-sa.github.io/fieldproof-ai/design-preview`) renders cleanly with zero Python backend or API keys and showcases:
   - All 8 `StatusBadge` states: `filled`, `missing`, `conflict`, `needs_human`, `hazard`, `ok`, `offline`, `live`
   - All 3 `EvidenceCard` variants: `photo`, `transcript`, `rule` (with confidence, thumbnail, and citation link)
   - All `CaptureButton` variants & states: `primary`, `secondary`, `danger`, `busy`, `disabled`

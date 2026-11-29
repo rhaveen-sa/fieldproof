@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import io
 import json
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image, ImageDraw, ImageFilter
 
 from backend.app.config import REPO_ROOT, settings
 from backend.app.services import clickhouse_store, visit_store
@@ -19,10 +21,17 @@ from backend.app.services.checklist_engine import (
     load_schema_from_dir,
 )
 from backend.app.services.clickhouse_store import ClickHouseEvalStore
-from backend.app.services.local_slm import _serialize_slm_payload, deterministic_offline_audit
+from backend.app.services.gemini_pipeline import _deterministic_stage1_photo
+from backend.app.services.gradium_voice import resolve_audio_mime_type
+from backend.app.services.local_slm import (
+    _serialize_slm_payload,
+    deterministic_offline_audit,
+    run_offline_audit,
+)
 from backend.app.services.vision_tagger import analyze_image_quality, inspect_photo_bytes
 from backend.app.services.visit_store import VisitStore
 from contracts.schemas import (
+    ChecklistItem,
     ChecklistSchema,
     CustomerCheckLinkResponse,
     EvalRunRecord,
@@ -33,6 +42,7 @@ from contracts.schemas import (
     OfflineAuditOutput,
     PhotoAction,
     PhotoCheckInput,
+    SiteVisitPhotoInput,
     TradeType,
     VisitAuditResult,
 )
@@ -1064,6 +1074,145 @@ def test_reconcile_emits_cable_internet_and_existing_system_flags(isolated_api) 
     for flag in audit.flags:
         if flag.code in {"CABLE_ROUTING_PENETRATION", "INTERNET_CONTROL_BOX", "EXISTING_SYSTEM_CONFLICT"}:
             assert len(flag.citations) >= 1
+
+
+def _make_finger_lens_jpeg() -> bytes:
+    im = Image.new("RGB", (480, 360), (43, 45, 52))
+    d = ImageDraw.Draw(im)
+    d.rectangle([60, 30, 420, 330], fill=(71, 85, 105), outline=(226, 232, 240), width=4)
+    for x in range(100, 380, 28):
+        d.line([(x, 80), (x, 280)], fill=(241, 245, 249), width=3)
+    finger = Image.new("RGBA", (480, 360), (0, 0, 0, 0))
+    df = ImageDraw.Draw(finger)
+    df.ellipse([-40, -35, 165, 145], fill=(214, 152, 124, 255))
+    finger = finger.filter(ImageFilter.GaussianBlur(radius=8))
+    out = Image.alpha_composite(im.convert("RGBA"), finger).convert("RGB")
+    buf = io.BytesIO()
+    out.save(buf, format="JPEG", quality=92)
+    return buf.getvalue()
+
+
+def _make_plate_jpeg(blurred: bool) -> bytes:
+    im = Image.new("RGB", (480, 360), (30, 41, 59))
+    d = ImageDraw.Draw(im)
+    d.rectangle([30, 24, 450, 336], fill=(51, 65, 85), outline=(248, 250, 252), width=5)
+    plate = Image.new("RGB", (300, 160), (241, 245, 249))
+    dp = ImageDraw.Draw(plate)
+    for row_y in [14, 48, 82, 116]:
+        for cx in range(18, 280, 14):
+            dp.rectangle([cx, row_y, cx + 8, row_y + 22], fill=(15, 23, 42))
+    if blurred:
+        plate = plate.filter(ImageFilter.GaussianBlur(radius=3.5))
+    im.paste(plate, (90, 95))
+    buf = io.BytesIO()
+    im.save(buf, format="JPEG", quality=92)
+    return buf.getvalue()
+
+
+def test_deterministic_finger_obstruction_and_blurred_plate_gates() -> None:
+    finger_metrics = analyze_image_quality(_make_finger_lens_jpeg())
+    assert finger_metrics.blur_ok is True
+    assert finger_metrics.obstruction_ok is False
+    assert finger_metrics.obstruction_score >= 0.72
+
+    blurred_metrics = analyze_image_quality(_make_plate_jpeg(blurred=True))
+    assert blurred_metrics.blur_ok is True
+    assert blurred_metrics.text_legible_ok is False
+
+    crisp_metrics = analyze_image_quality(_make_plate_jpeg(blurred=False))
+    assert crisp_metrics.obstruction_ok is True
+    assert crisp_metrics.text_legible_ok is True
+
+    slot = ChecklistItem(id="photos_meter_cabinet", label="Meter Cabinet", type=ItemType.IMAGE)
+    stage1_finger = _deterministic_stage1_photo(
+        SiteVisitPhotoInput(
+            filename="10_finger_on_lens.jpg",
+            obstruction_ok=finger_metrics.obstruction_ok,
+            text_legible_ok=finger_metrics.text_legible_ok,
+        ),
+        [slot],
+    )
+    assert stage1_finger.quality.usable is False
+    assert "lens_obstruction" in stage1_finger.quality.issues
+
+    stage1_blur = _deterministic_stage1_photo(
+        SiteVisitPhotoInput(
+            filename="11_blurred_serial_plate.jpg",
+            obstruction_ok=blurred_metrics.obstruction_ok,
+            text_legible_ok=blurred_metrics.text_legible_ok,
+        ),
+        [slot],
+    )
+    assert stage1_blur.quality.usable is False
+    assert "blurry_text" in stage1_blur.quality.issues
+
+
+async def test_local_slm_short_circuits_failed_quality_without_llm_call(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    async def fail_if_called(*args, **kwargs):
+        raise AssertionError("llama-server HTTP call should not execute on failed photo quality")
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", fail_if_called)
+
+    payload_finger = OfflineAuditInput(
+        trades_in_scope=[TradeType.PV],
+        available_slots=ALL_TEST_SLOTS,
+        photo_check=PhotoCheckInput(
+            blur_ok=True,
+            glare_ok=True,
+            brightness_ok=True,
+            obstruction_ok=False,
+            text_legible_ok=True,
+            visual_tag="meter_cabinet_modern_sls",
+        ),
+        field_note="Meter cabinet shot",
+    )
+    serialized = json.loads(_serialize_slm_payload(payload_finger))
+    assert set(serialized["photo_check"].keys()) == {"blur_ok", "glare_ok", "brightness_ok", "visual_tag"}
+
+    env = await run_offline_audit(payload_finger)
+    assert env.engine_mode == "rule_fallback"
+    assert env.model_name == "fieldproof-deterministic-gate"
+    assert env.audit.photo_action == PhotoAction.RETAKE_PHOTO
+    assert "finger" in env.audit.spoken_prompt.lower()
+
+
+def test_gradium_audio_mime_derivation_for_chrome_and_ios() -> None:
+    assert resolve_audio_mime_type("field-note.webm") == "audio/webm"
+    assert resolve_audio_mime_type("ios-safari.mp4") == "audio/mp4"
+    assert resolve_audio_mime_type("capacitor.m4a") == "audio/mp4"
+    assert resolve_audio_mime_type("voice.ogg") == "audio/ogg"
+    assert resolve_audio_mime_type("clip.wav") == "audio/wav"
+
+
+def test_hybrid_worker_photo_sync_and_end_of_visit_reconcile(isolated_api) -> None:
+    client, _ = isolated_api
+    raw = (SAMPLE_IMAGES_DIR / "01_meter_cabinet_old_diazed.jpg").read_bytes()
+
+    sync_resp = client.post(
+        "/api/visits/visit_01/photos?run_gemini=false",
+        files={"file": ("01_meter_cabinet_old_diazed.jpg", raw, "image/jpeg")},
+        data={"field_note": "ZSK alt, Diazed, kein SLS"},
+    )
+    assert sync_resp.status_code == 200
+    synced = VisitAuditResult.model_validate(sync_resp.json())
+    assert synced.visit_id == "visit_01"
+
+    rec_resp = client.post(
+        "/api/visits/visit_01/reconcile",
+        json={
+            "voice_notes": ["Bestands-PV vorhanden, kein LAN im Keller fuer Steuerbox."],
+            "email_notes": ["Homeowner email: roof tiles may be pre-1990"],
+        },
+    )
+    assert rec_resp.status_code == 200
+    reconciled = VisitAuditResult.model_validate(rec_resp.json())
+    assert reconciled.visit_id == "visit_01"
+    codes = {f.code for f in reconciled.flags}
+    assert "METER_CABINET_REPLACEMENT" in codes
+    assert "EXISTING_SYSTEM_CONFLICT" in codes
+    assert "INTERNET_CONTROL_BOX" in codes
 
 
 

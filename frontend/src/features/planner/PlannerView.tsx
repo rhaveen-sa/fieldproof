@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
   BarChart3,
@@ -41,10 +41,18 @@ export interface PlannerViewProps {
 }
 
 export function PlannerView({ embedded = false }: PlannerViewProps) {
+  const [searchParams] = useSearchParams();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [tab, setTab] = useState<"cockpit" | "evals">("cockpit");
   const [schema, setSchema] = useState<ChecklistSchema>(MOCK_SCHEMA);
-  const [visitId, setVisitId] = useState("visit_01");
+  const [visitId, setVisitId] = useState(() => searchParams.get("visit") || "visit_01");
+
+  useEffect(() => {
+    const requested = searchParams.get("visit");
+    if (requested) {
+      setVisitId(requested);
+    }
+  }, [searchParams]);
   const [visit, setVisit] = useState<VisitAuditResult | null>(null);
   const [source, setSource] = useState<"live" | "mock_fallback">("live");
   const [loading, setLoading] = useState(true);
@@ -131,10 +139,27 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
         note: i.note ?? null,
         evidence: i.evidence,
       }));
+    const openWarnings: string[] = [];
+    if (visit.missing_count > 0) {
+      openWarnings.push(`${visit.missing_count} missing item${visit.missing_count === 1 ? "" : "s"}`);
+    }
+    if (visit.conflict_count > 0) {
+      openWarnings.push(
+        `${visit.conflict_count} unresolved conflict${visit.conflict_count === 1 ? "" : "s"}`
+      );
+    }
+    if (signaturePendingCount > 0) {
+      openWarnings.push(
+        `${signaturePendingCount} signature${signaturePendingCount === 1 ? "" : "s"} pending`
+      );
+    }
+    const isComplete = openWarnings.length === 0;
     return {
       format: "reonic-h360-site-visit-report-v1",
       destination: "reonic_hq_planning",
       exported_at: new Date().toISOString(),
+      submission_mode: isComplete ? "complete" : "submitted_with_warnings",
+      open_warnings: openWarnings,
       visit_id: visit.visit_id,
       schema_id: visit.schema_id,
       customer_name: visit.customer_name,
@@ -142,11 +167,8 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
       trades_in_scope: visit.trades_in_scope,
       readiness_score: visit.readiness_score,
       pipeline_mode: visit.pipeline_mode,
-      pre_departure_gate: {
-        passed:
-          visit.missing_count === 0 &&
-          visit.conflict_count === 0 &&
-          signaturePendingCount === 0,
+      advisory_readiness: {
+        complete: isComplete,
         missing_items: visit.missing_count,
         unresolved_conflicts: visit.conflict_count,
         signatures_pending: signaturePendingCount,
@@ -227,9 +249,9 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
   };
 
   const body = (
-    <div className="space-y-4">
+    <div className="min-w-0 max-w-full overflow-x-hidden space-y-4">
       {/* Top Toolbar: Tabs + Demo Visit Switcher + Customer Link */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-fp-lg border border-border bg-surface-elevated p-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-fp-lg border border-border bg-surface-elevated p-3">
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-fp border border-border bg-surface-muted p-0.5">
             <button
@@ -304,7 +326,7 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
         )}
       </div>
 
-      {/* Pre-Departure Gate -> Send Complete Report to Reonic HQ */}
+      {/* Non-Blocking Advisory Bar -> Send Report to Reonic HQ */}
       {tab === "cockpit" && visit && (
         <ReonicHqExportBar
           activeStep={2}
@@ -367,9 +389,9 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
           Reconciling {visitId}...
         </div>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-12">
+        <div className="grid min-w-0 gap-4 lg:grid-cols-12">
           {/* Pane 1: Needs Attention Queue + Photo Uploader */}
-          <aside className="space-y-4 lg:col-span-3">
+          <aside className="min-w-0 space-y-4 lg:col-span-3">
             <section className="rounded-fp-lg border border-border bg-surface-elevated p-3.5 space-y-2.5">
               <div>
                 <h2 className="text-sm font-semibold text-ink">{visit.customer_name}</h2>
@@ -444,7 +466,7 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
                 value={uploadNote}
                 onChange={(e) => setUploadNote(e.target.value)}
                 placeholder="Optional note (e.g. HAK close-up)"
-                className="w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs text-ink"
+                className="w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-base sm:text-xs text-ink"
               />
               <input
                 ref={fileRef}
@@ -469,7 +491,7 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
           </aside>
 
           {/* Pane 2: Conflict Resolution + Dynamic Reonic Checklist */}
-          <div className="space-y-4 lg:col-span-5">
+          <div className="min-w-0 space-y-4 lg:col-span-5">
             {conflictItems.map((conflict) => {
               const transcriptEv = conflict.evidence.find((e) => e.type === "transcript");
               const photoEv = conflict.evidence.find((e) => e.type === "photo");
@@ -488,7 +510,7 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
                     <StatusBadge status="conflict" />
                   </div>
 
-                  <div className="grid gap-2.5 sm:grid-cols-2">
+                  <div className="grid min-w-0 gap-2.5 sm:grid-cols-2">
                     <EvidenceCard
                       sourceType="transcript"
                       title={`Homeowner Said${transcriptEv?.segment ? ` (Seg #${transcriptEv.segment})` : ""}`}
@@ -542,7 +564,7 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
           </div>
 
           {/* Pane 3: Selected Evidence + Tavily Compliance Citations */}
-          <aside className="space-y-4 lg:col-span-4">
+          <aside className="min-w-0 space-y-4 lg:col-span-4">
             <section className="rounded-fp-lg border border-border bg-surface-elevated p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
@@ -661,9 +683,9 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
     <SurfaceShell
       mode="planner"
       title="Checklist Review & Send to Reonic HQ"
-      subtitle="Verify auto-filled Reonic checklist answers with per-item photo/transcript evidence, clear pre-departure blockers, and export directly to Reonic HQ."
+      subtitle="Verify auto-filled Reonic checklist answers with per-item photo/transcript evidence, review open advisories, and export to Reonic HQ anytime."
       status={source === "live" ? "live" : "offline"}
-      statusLabel={source === "live" ? `${visit?.pipeline_mode ?? "API Live"}` : "Offline Demo Mode"}
+      statusLabel={source === "live" ? "Live" : "Offline"}
     >
       {body}
     </SurfaceShell>

@@ -6,9 +6,11 @@ import base64
 import io
 import json
 import logging
+import mimetypes
 import time
 import wave
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -16,6 +18,28 @@ import httpx
 from backend.app.config import REPO_ROOT, settings
 
 logger = logging.getLogger(__name__)
+
+AUDIO_MIME_BY_EXT: dict[str, str] = {
+    ".webm": "audio/webm",
+    ".mp4": "audio/mp4",
+    ".m4a": "audio/mp4",
+    ".aac": "audio/aac",
+    ".ogg": "audio/ogg",
+    ".opus": "audio/ogg",
+    ".wav": "audio/wav",
+    ".mp3": "audio/mpeg",
+}
+
+
+def resolve_audio_mime_type(filename: str) -> str:
+    """Deterministically derive audio MIME type from filename for Chrome, iOS Safari and Capacitor."""
+    ext = Path(filename or "").suffix.lower()
+    if ext in AUDIO_MIME_BY_EXT:
+        return AUDIO_MIME_BY_EXT[ext]
+    guessed, _ = mimetypes.guess_type(filename or "")
+    if guessed and guessed.startswith("audio/"):
+        return guessed
+    return "audio/webm"
 
 # Gradium STT sessions are capped at 300 s; stay well below with some headroom.
 STT_CHUNK_SECONDS = 240

@@ -32,13 +32,42 @@ export function isLoopbackApiBase(base = API_BASE): boolean {
   }
 }
 
+/**
+ * True when running on HTTPS GitHub Pages or a remote mobile browser whose default
+ * API_BASE points to unreachable http://localhost:8000 (prevents Mixed Content & 10s hangs on iOS Safari).
+ */
+export function isStandaloneMobileMode(base = API_BASE): boolean {
+  if (typeof window === "undefined") return false;
+  if (!isLoopbackApiBase(base)) return false;
+  const host = window.location.hostname;
+  const pageIsLocal =
+    host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]";
+  return window.location.protocol === "https:" || !pageIsLocal;
+}
+
+function buildInlineDemoThumb(label: string, accent = "#ff5500"): string {
+  const safe = label.replace(/[<>&"']/g, "").slice(0, 26);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="120" viewBox="0 0 160 120"><rect width="160" height="120" fill="#141414"/><rect x="10" y="10" width="140" height="100" fill="none" stroke="#e5e5e5" stroke-width="2"/><rect x="10" y="10" width="140" height="14" fill="${accent}"/><text x="80" y="66" fill="#ffffff" font-size="11" font-family="monospace" text-anchor="middle">${safe}</text><text x="80" y="88" fill="#a3a3a3" font-size="9" font-family="monospace" text-anchor="middle">OFFLINE EVIDENCE</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
 export function resolveImageUrl(filename: string, isRealReonic = false): string {
   if (filename.startsWith("http") || filename.startsWith("data:")) return filename;
+  if (isStandaloneMobileMode(API_BASE)) {
+    const low = filename.toLowerCase();
+    if (low.includes("diazed") || low.includes("meter")) return buildInlineDemoThumb("ZSK DIAZED 1978");
+    if (low.includes("boiler") || low.includes("tank")) return buildInlineDemoThumb("GAS BOILER + 160L", "#0f766e");
+    if (low.includes("eternit") || low.includes("roof")) return buildInlineDemoThumb("ETERNIT ROOF 1984", "#b45309");
+    return buildInlineDemoThumb(filename.replace(/\.[^.]+$/, ""));
+  }
   const prefix = isRealReonic ? "/reonic-images" : "/images";
   return `${API_BASE}${prefix}/${encodeURIComponent(filename)}`;
 }
 
 async function fetchJson<T>(path: string, init?: RequestInit, timeoutMs = 4500): Promise<T> {
+  if (isStandaloneMobileMode(API_BASE)) {
+    throw new Error("standalone_mobile_mode");
+  }
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -67,28 +96,50 @@ function buildOfflineFallbackAudit(
 ): OfflineAuditEnvelope {
   const lower = `${note} ${visualTag ?? ""}`.toLowerCase();
   const hazards: HazardFlag[] = [];
-  if (lower.includes("diazed") || lower.includes("zsk") || lower.includes("kein sls")) {
+  const dependentMissing = new Set<string>();
+
+  if (
+    lower.includes("diazed") ||
+    lower.includes("zsk") ||
+    lower.includes("kein sls") ||
+    lower.includes("wood_backing") ||
+    lower.includes("holzplatte")
+  ) {
     hazards.push({
       code: "METER_CABINET_REPLACEMENT",
       rule: "VDE-AR-N-4100",
       risk_eur: 2500,
-      reason: "Legacy meter cabinet without SLS/APZ requires VDE-AR-N 4100 upgrade.",
+      reason: "Legacy meter cabinet without SLS/APZ requires full VDE-AR-N-4100 replacement.",
     });
+    dependentMissing.add("photo_house_connection_box");
+    dependentMissing.add("photo_equipotential_bonding");
   }
-  if (lower.includes("eternit") || lower.includes("asbest")) {
+  if (
+    lower.includes("eternit") ||
+    lower.includes("asbest") ||
+    lower.includes("corrugated_fibre_cement") ||
+    lower.includes("wellplatten")
+  ) {
     hazards.push({
-      code: "ASBESTOS_ROOF_RISK",
-      rule: "TRGS 519",
-      risk_eur: 4500,
-      reason: "Corrugated fibre cement roof may contain asbestos under TRGS 519.",
+      code: "ASBESTOS_SUSPICION",
+      rule: "TRGS-519",
+      risk_eur: 3500,
+      reason: "Pre-1993 corrugated fibre cement roof triggers TRGS-519 asbestos check.",
     });
+    dependentMissing.add("photo_roof_tile_closeup");
+    dependentMissing.add("roof_build_year");
   }
-  if (lower.includes("wp") && lower.includes("<5")) {
+  if (
+    (lower.includes("wp") && (lower.includes("<5") || lower.includes("nachbar"))) ||
+    lower.includes("2.2m") ||
+    lower.includes("keinen platz") ||
+    lower.includes("no tank space")
+  ) {
     hazards.push({
-      code: "HEAT_PUMP_NOISE_CLEARANCE",
+      code: "HEAT_PUMP_CLEARANCE_OR_TANK",
       rule: "TA-LAERM",
       risk_eur: 1800,
-      reason: "Outdoor heat pump unit under 5m to neighbor boundary risks TA Laerm breach.",
+      reason: "Heat pump boundary clearance or tank space constraint risks TA-LAERM issue.",
     });
   }
   if (
@@ -107,7 +158,7 @@ function buildOfflineFallbackAudit(
       code: "CABLE_ROUTING_PENETRATION",
       rule: "DIN-18015",
       risk_eur: 1200,
-      reason: "Missing empty conduit or waterproof basement wall requires core-drilled sealed penetration.",
+      reason: "Missing empty conduit or waterproof basement wall requires sealed core drill.",
     });
   }
   if (
@@ -129,7 +180,7 @@ function buildOfflineFallbackAudit(
       code: "INTERNET_CONTROL_BOX",
       rule: "ENWG-14A",
       risk_eur: 450,
-      reason: "Missing basement LAN or signal blocks inverter, HEMS and § 14a EnWG control box setup.",
+      reason: "Missing basement LAN blocks inverter, HEMS and § 14a EnWG control box.",
     });
   }
   if (
@@ -145,40 +196,60 @@ function buildOfflineFallbackAudit(
       code: "EXISTING_SYSTEM_CONFLICT",
       rule: "VDE-AR-N-4105",
       risk_eur: 900,
-      reason: "Existing PV, balcony solar or solar thermal system requires grid registration and roof check.",
+      reason: "Existing PV, balcony solar or solar thermal requires grid registration check.",
     });
   }
 
+  const hasConflict =
+    (lower.includes("durchlauferhitzer") || lower.includes("under-sink") || lower.includes("no tank")) &&
+    (lower.includes("tank") || lower.includes("speicher") || lower.includes("160l"));
+
   let photo_action: PhotoAction = "ACCEPT";
-  let spoken_prompt = "Photo accepted. Move to the next missing slot before leaving site.";
-  if (!quality.usable) {
+  let spoken_prompt = "Photo accepted. Capture remaining required slots before leaving site.";
+  if (!quality.obstruction_ok) {
     photo_action = "RETAKE_PHOTO";
-    spoken_prompt = `Photo failed ${quality.issues.join(" and ")} check. Hold steady, add light, and retake now.`;
-  } else if (lower.includes("verplombt") || lower.includes("sealed")) {
+    spoken_prompt = "Finger or cover blocks lens corner; clear lens and retake now.";
+  } else if (!quality.text_legible_ok) {
+    photo_action = "RETAKE_PHOTO";
+    spoken_prompt = "Numbers or label look blurry; move closer and retake crisp photo.";
+  } else if (!quality.usable) {
+    photo_action = "RETAKE_PHOTO";
+    spoken_prompt = `Photo failed ${quality.issues.join(" and ")} check; hold steady, add light, retake.`;
+  } else if (lower.includes("verplombt") || lower.includes("sealed") || lower.includes("plombe")) {
     photo_action = "ASK_MAIN_FUSE_RATING";
-    spoken_prompt = "HAK box is sealed. Do not open; ask homeowner for main fuse rating.";
+    spoken_prompt = "HAK cover is sealed; do not open, ask homeowner for fuse rating.";
   } else if (lower.includes("deckel zu") || lower.includes("closed_cover")) {
     photo_action = "OPEN_COVER_AND_RETAKE";
-    spoken_prompt = "Cover is closed. Open cabinet cover safely and retake photo.";
+    spoken_prompt = "Cover is closed; open cabinet safely and retake clear interior photo.";
+  } else if (hasConflict) {
+    spoken_prompt = "Conflict flagged: photo shows 160L tank; verify hot water supply with homeowner.";
+  } else if (hazards.some((h) => h.code === "METER_CABINET_REPLACEMENT")) {
+    spoken_prompt = "Cabinet needs VDE-4100 replacement; photograph HAK box and equipotential bonding.";
+  } else if (hazards.some((h) => h.code === "ASBESTOS_SUSPICION")) {
+    spoken_prompt = "Possible Eternit asbestos roof; capture tile close-up and confirm build year.";
   }
 
-  const assigned_slot = lower.includes("wall_penetration_outside") || lower.includes("penetration_outside")
-    ? "wall_penetration_outside"
-    : lower.includes("wall_penetration") || lower.includes("kernbohrung") || lower.includes("leerrohr")
-    ? "wall_penetration_inside"
-    : lower.includes("hak")
-    ? "photo_house_connection_box"
-    : lower.includes("pas")
-    ? "photo_equipotential_bonding"
-    : lower.includes("eternit") || lower.includes("roof")
-    ? "photo_roof_tile_closeup"
-    : lower.includes("boiler") || lower.includes("tank") || lower.includes("wp")
-    ? "photo_heating_system"
-    : "photos_meter_cabinet";
+  const assigned_slot =
+    lower.includes("wall_penetration_outside") || lower.includes("penetration_outside")
+      ? "wall_penetration_outside"
+      : lower.includes("wall_penetration") || lower.includes("kernbohrung") || lower.includes("leerrohr")
+      ? "wall_penetration_inside"
+      : lower.includes("hak") || lower.includes("house_connection")
+      ? "photo_house_connection_box"
+      : lower.includes("pas") || lower.includes("bonding")
+      ? "photo_equipotential_bonding"
+      : lower.includes("eternit") || lower.includes("roof")
+      ? "photos_roof_surfaces"
+      : lower.includes("boiler") || lower.includes("tank") || lower.includes("wp")
+      ? "photo_heating_system"
+      : "photos_meter_cabinet";
 
-  const hasConflict = lower.includes("durchlauferhitzer") && lower.includes("tank");
-  const nextCaptured = photo_action === "ACCEPT" ? new Set([...captured, assigned_slot]) : new Set(captured);
-  const missing_slots = available.filter((s) => !nextCaptured.has(s));
+  const nextCaptured =
+    photo_action === "ACCEPT" ? new Set([...captured, assigned_slot]) : new Set(captured);
+  const availSet = new Set(available);
+  const missing_slots = Array.from(dependentMissing).filter(
+    (s) => !nextCaptured.has(s) && (availSet.size === 0 || availSet.has(s) || s === "roof_build_year")
+  );
 
   return {
     audit: {
@@ -187,15 +258,17 @@ function buildOfflineFallbackAudit(
       hazards,
       source_conflict: {
         has_conflict: hasConflict,
-        detail: hasConflict ? "Homeowner mentioned instantaneous heater, photo shows 160L hot water tank." : null,
+        detail: hasConflict
+          ? "Homeowner claimed under-sink instantaneous heater, photo shows 160L hot water tank."
+          : null,
       },
       missing_slots,
       spoken_prompt,
     },
     engine_mode: "rule_fallback",
     vision_mode: "heuristic",
-    latency_ms: Math.max(8, Math.round(quality.duration_ms)),
-    model_name: "browser-edge-fallback",
+    latency_ms: Math.max(4, Math.round(quality.duration_ms)),
+    model_name: "on-device-edge-engine",
   };
 }
 
@@ -207,9 +280,10 @@ export async function postOfflineAuditPhoto(params: {
   availableSlots: string[];
   fieldNote: string;
   visualTag?: string;
+  visitId?: string;
 }): Promise<ApiResult<OfflineAuditEnvelope>> {
   const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
-  if (isOffline && !isLoopbackApiBase(API_BASE)) {
+  if (isStandaloneMobileMode(API_BASE) || (isOffline && !isLoopbackApiBase(API_BASE))) {
     return {
       data: buildOfflineFallbackAudit(
         params.quality,
@@ -239,6 +313,22 @@ export async function postOfflineAuditPhoto(params: {
       },
       10000
     );
+
+    // Hybrid sync bridge: store photo + note on active visit (default visit_01) without burning Gemini tokens.
+    const activeVisitId = params.visitId ?? "visit_01";
+    const syncForm = new FormData();
+    syncForm.append("file", params.file);
+    syncForm.append("field_note", params.fieldNote);
+    if (params.visualTag) syncForm.append("visual_tag", params.visualTag);
+    if (data.audit.assigned_slot && data.audit.assigned_slot !== "unknown") {
+      syncForm.append("slot_id", data.audit.assigned_slot);
+    }
+    void fetchJson<VisitAuditResult>(
+      `/api/visits/${encodeURIComponent(activeVisitId)}/photos?run_gemini=false`,
+      { method: "POST", body: syncForm },
+      8000
+    ).catch(() => undefined);
+
     return { data, source: "live" };
   } catch {
     return {
@@ -261,6 +351,7 @@ export async function syncQueuedPhotoToBackend(params: {
   availableSlots: string[];
   fieldNote: string;
   visualTag?: string;
+  visitId?: string;
 }): Promise<boolean> {
   if (typeof navigator !== "undefined" && !navigator.onLine && !isLoopbackApiBase(API_BASE)) {
     return false;
@@ -273,7 +364,7 @@ export async function syncQueuedPhotoToBackend(params: {
   form.append("field_note", params.fieldNote);
   if (params.visualTag) form.append("visual_tag", params.visualTag);
   try {
-    await fetchJson<OfflineAuditEnvelope>(
+    const env = await fetchJson<OfflineAuditEnvelope>(
       "/api/offline/audit-photo",
       {
         method: "POST",
@@ -281,6 +372,19 @@ export async function syncQueuedPhotoToBackend(params: {
       },
       10000
     );
+    const activeVisitId = params.visitId ?? "visit_01";
+    const syncForm = new FormData();
+    syncForm.append("file", params.file);
+    syncForm.append("field_note", params.fieldNote);
+    if (params.visualTag) syncForm.append("visual_tag", params.visualTag);
+    if (env.audit.assigned_slot && env.audit.assigned_slot !== "unknown") {
+      syncForm.append("slot_id", env.audit.assigned_slot);
+    }
+    await fetchJson<VisitAuditResult>(
+      `/api/visits/${encodeURIComponent(activeVisitId)}/photos?run_gemini=false`,
+      { method: "POST", body: syncForm },
+      8000
+    ).catch(() => undefined);
     return true;
   } catch {
     return false;
@@ -506,7 +610,55 @@ export async function transcribeVoiceNote(
   }
 }
 
+export async function finishVisitAndReconcile(
+  visitId: string,
+  params?: { voiceNotes?: string[]; emailNotes?: string[] }
+): Promise<ApiResult<VisitAuditResult>> {
+  try {
+    const data = await fetchJson<VisitAuditResult>(
+      `/api/visits/${encodeURIComponent(visitId)}/reconcile`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          voice_notes: params?.voiceNotes ?? [],
+          email_notes: params?.emailNotes ?? [],
+        }),
+      },
+      30000
+    );
+    return { data, source: "live" };
+  } catch {
+    return { data: getMockVisit(visitId), source: "mock_fallback" };
+  }
+}
+
+function speakWithBrowserSynthesis(text: string): VoiceSpeakResponse {
+  try {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = "en-US";
+      window.speechSynthesis.speak(utter);
+    }
+  } catch {
+    // Ignore restricted speech synthesis contexts
+  }
+  return {
+    text,
+    audio_base64: null,
+    mime_type: null,
+    mode: "browser_speech_fallback",
+    provider: "window.speechSynthesis",
+  };
+}
+
 export async function speakAlert(text: string): Promise<VoiceSpeakResponse> {
+  // On iOS Safari standalone HTTPS, invoke SpeechSynthesis synchronously inside the tap gesture!
+  const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+  if (isStandaloneMobileMode(API_BASE) || (isOffline && !isLoopbackApiBase(API_BASE))) {
+    return speakWithBrowserSynthesis(text);
+  }
   try {
     const res = await fetchJson<VoiceSpeakResponse>("/api/voice/speak", {
       method: "POST",
@@ -521,19 +673,7 @@ export async function speakAlert(text: string): Promise<VoiceSpeakResponse> {
   } catch {
     // Fallback to browser SpeechSynthesis below
   }
-  if (typeof window !== "undefined" && "speechSynthesis" in window) {
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = "en-US";
-    window.speechSynthesis.speak(utter);
-  }
-  return {
-    text,
-    audio_base64: null,
-    mime_type: null,
-    mode: "browser_speech_fallback",
-    provider: "window.speechSynthesis",
-  };
+  return speakWithBrowserSynthesis(text);
 }
 
 export async function fetchEvalSummary(): Promise<ApiResult<EvalSummaryResponse>> {

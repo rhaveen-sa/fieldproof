@@ -18,6 +18,7 @@ from contracts.schemas import (
     OfflineAuditInput,
     OfflineAuditOutput,
     PhotoAction,
+    PhotoCheckInput,
     SourceConflict,
     TradeType,
 )
@@ -82,9 +83,15 @@ def deterministic_offline_audit(payload: OfflineAuditInput) -> OfflineAuditOutpu
     combined = f"{tag} {note}"
     captured = set(payload.captured_slots)
 
-    # 1. Photo quality & cover action rules
+    # 1. Photo quality & cover action rules (100% deterministic edge gate)
     photo_action = PhotoAction.ACCEPT
-    if not pc.blur_ok or not pc.glare_ok or not pc.brightness_ok:
+    if (
+        not pc.blur_ok
+        or not pc.glare_ok
+        or not pc.brightness_ok
+        or not pc.obstruction_ok
+        or not pc.text_legible_ok
+    ):
         photo_action = PhotoAction.RETAKE_PHOTO
     elif ("closed_cover" in tag or "closed cover" in combined) and any(
         k in combined for k in ("house_connection", "hak", "meter_cabinet", "zsk")
@@ -302,7 +309,7 @@ def deterministic_offline_audit(payload: OfflineAuditInput) -> OfflineAuditOutpu
         )
 
     # 7. Concise spoken prompt strictly under 18 words
-    spoken_prompt = _build_spoken_prompt(photo_action, hazards, source_conflict, missing_slots)
+    spoken_prompt = _build_spoken_prompt(photo_action, hazards, source_conflict, missing_slots, pc)
 
     return OfflineAuditOutput(
         assigned_slot=assigned_slot,
@@ -319,8 +326,13 @@ def _build_spoken_prompt(
     hazards: list[HazardFlag],
     conflict: SourceConflict,
     missing_slots: list[str],
+    photo_check: PhotoCheckInput | None = None,
 ) -> str:
     if action == PhotoAction.RETAKE_PHOTO:
+        if photo_check is not None and not getattr(photo_check, "obstruction_ok", True):
+            return "Finger or cover blocks lens corner; clear lens and retake photo."
+        if photo_check is not None and not getattr(photo_check, "text_legible_ok", True):
+            return "Numbers or label look blurry; move closer and retake crisp photo."
         if hazards:
             return f"Retake a sharp photo now; {hazards[0].code.lower().replace('_', ' ')} flagged."
         return "Photo failed quality check; hold steady, improve light and retake now."
@@ -353,6 +365,9 @@ def _serialize_slm_payload(payload: OfflineAuditInput) -> str:
     visual_tag = str(photo_check.get("visual_tag") or "").lower()
     is_closed_cover = "closed_cover" in visual_tag or "closed cover" in visual_tag
     is_sealed = bool(photo_check.pop("is_sealed", False))
+    # Keep deterministic edge gates out of Qwen3.5 GGUF prompt so schema matches training 4-key contract.
+    photo_check.pop("obstruction_ok", None)
+    photo_check.pop("text_legible_ok", None)
     if is_closed_cover and is_sealed:
         note = str(data.get("field_note") or "")
         if not any(tok in note.lower() for tok in ("sealed", "verplombt", "plombe")):
@@ -364,8 +379,26 @@ async def run_offline_audit(
     payload: OfflineAuditInput,
     vision_mode: Literal["clip", "heuristic", "caller_supplied"] = "caller_supplied",
 ) -> OfflineAuditEnvelope:
-    """Call local Distil Labs llama-server when reachable, otherwise run deterministic rule engine."""
+    """Short-circuit failed photos deterministically; otherwise call Distil SLM or rule fallback."""
     t0 = time.perf_counter()
+    pc = payload.photo_check
+    if (
+        not pc.blur_ok
+        or not pc.glare_ok
+        or not pc.brightness_ok
+        or not pc.obstruction_ok
+        or not pc.text_legible_ok
+    ):
+        fallback = deterministic_offline_audit(payload)
+        elapsed = round((time.perf_counter() - t0) * 1000.0, 2)
+        return OfflineAuditEnvelope(
+            audit=fallback,
+            engine_mode="rule_fallback",
+            vision_mode=vision_mode,
+            latency_ms=elapsed,
+            model_name="fieldproof-deterministic-gate",
+        )
+
     system_prompt = _load_system_prompt()
     user_json = _serialize_slm_payload(payload)
 

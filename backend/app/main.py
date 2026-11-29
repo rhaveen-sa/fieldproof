@@ -18,7 +18,7 @@ from fastapi import (
 )
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from backend.app.config import REPO_ROOT, settings
 from backend.app.services import clickhouse_store
@@ -76,6 +76,11 @@ if _real_reonic_images_dir.exists():
 
 class VoiceSpeakRequest(BaseModel):
     text: str
+
+
+class VisitReconcileTriggerRequest(BaseModel):
+    voice_notes: list[str] = Field(default_factory=list)
+    email_notes: list[str] = Field(default_factory=list)
 
 
 def _parse_str_list(raw: str) -> list[str]:
@@ -241,6 +246,21 @@ def patch_visit_item(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
+@app.post("/api/visits/{visit_id}/reconcile")
+def reconcile_stored_visit_endpoint(
+    visit_id: str,
+    payload: VisitReconcileTriggerRequest | None = None,
+) -> VisitAuditResult:
+    try:
+        return get_visit_store().reconcile_stored_visit(
+            visit_id=visit_id,
+            extra_voice_notes=payload.voice_notes if payload else None,
+            extra_email_notes=payload.email_notes if payload else None,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
 @app.post("/api/visits/{visit_id}/photos")
 async def upload_visit_photo(
     visit_id: str,
@@ -248,6 +268,7 @@ async def upload_visit_photo(
     field_note: Annotated[str, Form()] = "",
     visual_tag: Annotated[str | None, Form()] = None,
     slot_id: Annotated[str | None, Form()] = None,
+    run_gemini: Annotated[bool, Query()] = False,
 ) -> VisitAuditResult:
     image_bytes = await file.read()
     if not image_bytes:
@@ -260,6 +281,7 @@ async def upload_visit_photo(
             field_note=field_note,
             visual_tag_override=visual_tag,
             slot_hint=slot_id,
+            run_gemini=run_gemini,
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc

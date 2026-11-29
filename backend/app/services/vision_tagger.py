@@ -37,18 +37,26 @@ class ImageQualityMetrics:
     blur_score: float
     glare_ratio: float
     brightness_mean: float
+    obstruction_score: float
+    text_acutance: float
     blur_ok: bool
     glare_ok: bool
     brightness_ok: bool
+    obstruction_ok: bool
+    text_legible_ok: bool
 
 
 def analyze_image_quality(image_bytes: bytes) -> ImageQualityMetrics:
-    """Measure Laplacian sharpness variance, blown-highlight glare ratio and mean brightness."""
+    """Measure Laplacian blur, glare, brightness, 4-corner lens obstruction and local text legibility."""
     with Image.open(io.BytesIO(image_bytes)) as img:
-        gray = img.convert("L").resize((320, 240))
-        arr = np.asarray(gray, dtype=np.float32)
+        rgb = np.asarray(img.convert("RGB").resize((320, 240)), dtype=np.float32)
 
-    # 3x3 discrete Laplacian kernel convolution using pure numpy slices
+    r = rgb[:, :, 0]
+    g = rgb[:, :, 1]
+    b = rgb[:, :, 2]
+    arr = 0.299 * r + 0.587 * g + 0.114 * b
+
+    # 1. Global 3x3 discrete Laplacian sharpness, glare ratio & brightness
     lap = (
         arr[:-2, 1:-1]
         + arr[2:, 1:-1]
@@ -60,13 +68,90 @@ def analyze_image_quality(image_bytes: bytes) -> ImageQualityMetrics:
     glare_ratio = float(np.mean(arr >= 250.0))
     brightness_mean = float(np.mean(arr))
 
+    # 2. Deterministic 4-corner finger / lens-cover obstruction check (44x56 corners)
+    cb = 128.0 - 0.168736 * r - 0.331264 * g + 0.5 * b
+    cr = 128.0 + 0.5 * r - 0.418688 * g - 0.081312 * b
+    skin_mask = (
+        (r > 110.0)
+        & (g > 50.0)
+        & (b > 30.0)
+        & ((r - g) >= 28.0)
+        & ((r - b) >= 45.0)
+        & (cb >= 80.0)
+        & (cb <= 122.0)
+        & (cr >= 142.0)
+        & (cr <= 175.0)
+    )
+    ch, cw = 44, 56
+    corners = (
+        (0, ch, 0, cw),
+        (0, ch, 320 - cw, 320),
+        (240 - ch, 240, 0, cw),
+        (240 - ch, 240, 320 - cw, 320),
+    )
+    max_obs = 0.0
+    obstruction_ok = True
+    for y0, y1, x0, x1 in corners:
+        cg = arr[y0:y1, x0:x1]
+        clap = (
+            cg[:-2, 1:-1]
+            + cg[2:, 1:-1]
+            + cg[1:-1, :-2]
+            + cg[1:-1, 2:]
+            - 4.0 * cg[1:-1, 1:-1]
+        )
+        clap_var = float(np.var(clap))
+        cmean = float(np.mean(cg))
+        skin_ratio = float(np.mean(skin_mask[y0:y1, x0:x1]))
+        dark_block = 1.0 if (cmean < 12.0 and clap_var < 5.0 and brightness_mean >= 55.0) else 0.0
+        finger_block = skin_ratio if (skin_ratio >= 0.72 and clap_var < 5.5) else 0.0
+        max_obs = max(max_obs, dark_block, finger_block)
+        if dark_block > 0.0 or finger_block >= 0.72:
+            obstruction_ok = False
+
+    # 3. Deterministic nameplate / serial-number text legibility gate (24x24 inner grid)
+    min_acutance = 1.0
+    smeared_cells = 0
+    for gy in range(6):
+        y0 = 36 + gy * 24
+        for gx in range(9):
+            x0 = 44 + gx * 24
+            cell = arr[y0 : y0 + 24, x0 : x0 + 24]
+            cstd = float(np.std(cell))
+            if cstd < 14.0:
+                continue
+            mean_dx = float(np.mean(np.abs(cell[:, 1:] - cell[:, :-1])))
+            mean_dy = float(np.mean(np.abs(cell[1:, :] - cell[:-1, :])))
+            if mean_dx < 2.0 or mean_dx <= mean_dy * 1.2:
+                continue
+            d3 = cell[:, 3:] - cell[:, :-3]
+            flips = float(np.mean(((d3[:, :-3] * d3[:, 3:]) < -25.0).sum(axis=1)))
+            if flips >= 1.2:
+                clap = (
+                    cell[:-2, 1:-1]
+                    + cell[2:, 1:-1]
+                    + cell[1:-1, :-2]
+                    + cell[1:-1, 2:]
+                    - 4.0 * cell[1:-1, 1:-1]
+                )
+                lap_rms = float(np.sqrt(np.mean(clap * clap)))
+                acutance = lap_rms / (cstd + 1e-5)
+                min_acutance = min(min_acutance, acutance)
+                if acutance < 0.22:
+                    smeared_cells += 1
+    text_legible_ok = smeared_cells < 3
+
     return ImageQualityMetrics(
         blur_score=round(blur_score, 2),
         glare_ratio=round(glare_ratio, 4),
         brightness_mean=round(brightness_mean, 2),
+        obstruction_score=round(max_obs, 3),
+        text_acutance=round(min_acutance, 3),
         blur_ok=blur_score >= 45.0,
         glare_ok=glare_ratio <= 0.22,
         brightness_ok=30.0 <= brightness_mean <= 230.0,
+        obstruction_ok=obstruction_ok,
+        text_legible_ok=text_legible_ok,
     )
 
 
@@ -137,6 +222,8 @@ def inspect_photo_bytes(
                 blur_ok=metrics.blur_ok,
                 glare_ok=metrics.glare_ok,
                 brightness_ok=metrics.brightness_ok,
+                obstruction_ok=metrics.obstruction_ok,
+                text_legible_ok=metrics.text_legible_ok,
                 visual_tag=visual_tag_override,
                 is_sealed=is_sealed,
             ),
@@ -152,6 +239,8 @@ def inspect_photo_bytes(
                     blur_ok=metrics.blur_ok,
                     glare_ok=metrics.glare_ok,
                     brightness_ok=metrics.brightness_ok,
+                    obstruction_ok=metrics.obstruction_ok,
+                    text_legible_ok=metrics.text_legible_ok,
                     visual_tag=clip_tag,
                     is_sealed=is_sealed,
                 ),
@@ -165,6 +254,8 @@ def inspect_photo_bytes(
             blur_ok=metrics.blur_ok,
             glare_ok=metrics.glare_ok,
             brightness_ok=metrics.brightness_ok,
+            obstruction_ok=metrics.obstruction_ok,
+            text_legible_ok=metrics.text_legible_ok,
             visual_tag=tag,
             is_sealed=is_sealed,
         ),

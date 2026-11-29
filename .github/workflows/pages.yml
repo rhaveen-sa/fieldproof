@@ -49,14 +49,14 @@ jobs:
         if: steps.check.outputs.has_frontend == 'true'
         working-directory: frontend
         env:
-          VITE_BASE_PATH: /fieldproof/
+          VITE_BASE_PATH: /fieldproof-ai/
         run: |
           if [ -f package-lock.json ]; then
             npm ci
           else
             npm install
           fi
-          npx vite build --base=/fieldproof/
+          npx vite build --base=/fieldproof-ai/
           cp dist/index.html dist/404.html
 
       - name: Upload GitHub Pages artifact

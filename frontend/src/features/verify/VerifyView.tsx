@@ -34,7 +34,7 @@ export function VerifyView() {
   const [signerName, setSignerName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submittedVisit, setSubmittedVisit] = useState<VisitAuditResult | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [submittedWithSignature, setSubmittedWithSignature] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -60,7 +60,6 @@ export function VerifyView() {
 
   const handlePhotoSelect = async (slotId: string, file: File) => {
     setCheckingSlot(slotId);
-    setErrorMsg(null);
     try {
       const quality = await analyzePhotoQualityInBrowser(file);
       const res = await postCustomerPhotoCheck(token, file, quality, slotId);
@@ -83,12 +82,9 @@ export function VerifyView() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg(null);
     const hasDrawn = sigRef.current ? !sigRef.current.isEmpty() : false;
-    if (link?.requires_signature && !link.signed && !signerName.trim() && !hasDrawn) {
-      setErrorMsg("Please enter your name or sign on the pad before submitting.");
-      return;
-    }
+    const cleanName = signerName.trim();
+    const capturedHumanSig = hasDrawn || Boolean(cleanName);
 
     setSubmitting(true);
     try {
@@ -97,14 +93,27 @@ export function VerifyView() {
         : null;
       const res = await submitCustomerCheck(token, {
         answers,
-        signature_name: signerName.trim() || link?.customer_name || "Homeowner",
+        signature_name: capturedHumanSig ? cleanName || link?.customer_name || "Homeowner" : null,
         signature_data_url: signatureDataUrl,
       });
+      setSubmittedWithSignature(capturedHumanSig);
       setSubmittedVisit(res.data);
     } finally {
       setSubmitting(false);
     }
   };
+
+  const skippedCount = link
+    ? link.pending_items.filter((item) => {
+        const val = answers[item.item_id];
+        return (
+          val === undefined ||
+          val === null ||
+          val === "" ||
+          (Array.isArray(val) && val.length === 0)
+        );
+      }).length
+    : 0;
 
   const renderItem = (item: CustomerCheckItem) => {
     const val = answers[item.item_id];
@@ -257,13 +266,19 @@ export function VerifyView() {
         ) : submittedVisit ? (
           <section className="rounded-fp-lg border border-border bg-surface-elevated p-6 text-center space-y-3">
             <CheckCircle2 className="mx-auto h-10 w-10 text-status-ok" />
-            <h2 className="text-lg font-semibold text-ink">Thank you, {signerName}!</h2>
+            <h2 className="text-lg font-semibold text-ink">
+              Thank you, {signerName.trim() || link.customer_name}!
+            </h2>
             <p className="text-sm text-ink-muted">
-              Your answers and human signature have been recorded for{" "}
-              <strong>{link.address}</strong>. Your planner&apos;s visit readiness is now{" "}
-              <strong>{submittedVisit.readiness_score}%</strong>.
+              Your submitted answers
+              {submittedWithSignature ? " and human signature" : " (signature still pending)"} have
+              been recorded for <strong>{link.address}</strong>. Your planner&apos;s visit readiness
+              is now <strong>{submittedVisit.readiness_score}%</strong>.
             </p>
-            <StatusBadge status="filled" label="Verified & Signed" />
+            <StatusBadge
+              status={submittedWithSignature ? "filled" : "needs_human"}
+              label={submittedWithSignature ? "Verified & Signed" : "Submitted · Signature Pending"}
+            />
           </section>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -301,7 +316,7 @@ export function VerifyView() {
                     <PenTool className="h-4 w-4 text-status-human" />
                     <h3 className="text-sm font-semibold text-ink">Human Confirmation Signature</h3>
                   </div>
-                  <StatusBadge status="needs_human" label="Required" />
+                  <StatusBadge status="needs_human" label="Human Only" />
                 </div>
 
                 <label className="block space-y-1">
@@ -310,7 +325,7 @@ export function VerifyView() {
                     type="text"
                     value={signerName}
                     onChange={(e) => setSignerName(e.target.value)}
-                    className="w-full rounded-fp border border-border bg-surface px-3 py-2 text-sm text-ink"
+                    className="w-full rounded-fp border border-border bg-surface px-3 py-2 text-base sm:text-sm text-ink"
                   />
                 </label>
 
@@ -339,15 +354,22 @@ export function VerifyView() {
               </section>
             )}
 
-            {errorMsg && (
-              <p className="rounded-fp border border-status-conflict/40 bg-surface-elevated p-3 text-xs text-status-conflict">
-                {errorMsg}
+            {skippedCount > 0 && (
+              <p className="rounded-fp border border-border bg-surface-elevated p-3 text-xs text-ink-muted">
+                Advisory: {skippedCount} question{skippedCount === 1 ? "" : "s"} skipped — you can
+                still submit your answers now and fill the rest later.
               </p>
             )}
 
             <CaptureButton
               type="submit"
-              label={submitting ? "Submitting Pass..." : "Confirm & Submit Check Pass"}
+              label={
+                submitting
+                  ? "Submitting Pass..."
+                  : skippedCount > 0
+                  ? `Submit Answers Now (${skippedCount} skipped)`
+                  : "Confirm & Submit Check Pass"
+              }
               busy={submitting}
               className="w-full"
             />

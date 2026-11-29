@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { Images } from "lucide-react";
 import { CaptureButton, SurfaceShell } from "@/design-system";
 import { ReonicHqExportBar } from "@/features/shared/ReonicHqExportBar";
 import {
+  finishVisitAndReconcile,
   isLoopbackApiBase,
+  isStandaloneMobileMode,
   postOfflineAuditPhoto,
   syncQueuedPhotoToBackend,
   transcribeVoiceNote,
@@ -14,6 +17,7 @@ import {
   type CanvasQualityResult,
   type SyntheticSampleKind,
 } from "@/lib/canvasQuality";
+import { DEMO_VISITS } from "@/lib/mockData";
 import {
   dataUrlToFile,
   enqueueCapture,
@@ -27,6 +31,7 @@ import type {
   PhotoAction,
   TradeType,
   TranscriptSegment,
+  VisitAuditResult,
   VoiceTranscribeResponse,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -80,6 +85,8 @@ const DEMO_SAMPLES: Array<{ kind: SyntheticSampleKind; label: string }> = [
   { kind: "cabinet_blurry", label: "Blurry Cabinet" },
   { kind: "hak_glare", label: "HAK Flash Glare" },
   { kind: "basement_dark", label: "Too Dark" },
+  { kind: "finger_lens", label: "Finger on Lens" },
+  { kind: "blurred_plate", label: "Blurred Numbers" },
   { kind: "eternit_roof", label: "Eternit 1984" },
   { kind: "gas_boiler_tank", label: "160L Tank Conflict" },
 ];
@@ -99,6 +106,14 @@ export interface WorkerViewProps {
 
 export function WorkerView({ embedded = false }: WorkerViewProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
+  const standaloneMobile = isStandaloneMobileMode();
+  const [visitId, setVisitId] = useState("visit_01");
+  const [auditError, setAuditError] = useState<string | null>(null);
+  const [keptAnywayIds, setKeptAnywayIds] = useState<string[]>([]);
+  const [verifyingVisit, setVerifyingVisit] = useState(false);
+  const [verifiedResult, setVerifiedResult] = useState<VisitAuditResult | null>(null);
+  const [verifiedSource, setVerifiedSource] = useState<"live" | "mock_fallback" | null>(null);
   const [trades, setTrades] = useState<TradeType[]>(["PV", "HEAT_PUMP"]);
   const [capturedSlots, setCapturedSlots] = useState<string[]>(["photos_roof_surfaces"]);
   const [fieldNote, setFieldNote] = useState("");
@@ -185,17 +200,35 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   const buildOnSiteReonicPayload = useCallback(() => {
     const entryBySlot = new Map<string, AuditLogEntry>();
     history.forEach((h) => {
-      if (h.envelope.audit.photo_action === "ACCEPT" && !entryBySlot.has(h.envelope.audit.assigned_slot)) {
+      if (
+        (h.envelope.audit.photo_action === "ACCEPT" || keptAnywayIds.includes(h.id)) &&
+        !entryBySlot.has(h.envelope.audit.assigned_slot)
+      ) {
         entryBySlot.set(h.envelope.audit.assigned_slot, h);
       }
     });
+    const openWarnings: string[] = [];
+    if (missingSlots.length > 0) {
+      openWarnings.push(`${missingSlots.length} missing item${missingSlots.length === 1 ? "" : "s"}`);
+    }
+    if (activeConflicts.length > 0) {
+      openWarnings.push(
+        `${activeConflicts.length} unresolved conflict${activeConflicts.length === 1 ? "" : "s"}`
+      );
+    }
+    if (!onSiteSigned) {
+      openWarnings.push("1 signature pending");
+    }
+    const isComplete = openWarnings.length === 0;
     return {
       format: "reonic-h360-site-visit-report-v1",
       source: "on_site_consultant_copilot",
       exported_at: new Date().toISOString(),
+      submission_mode: isComplete ? "complete" : "submitted_with_warnings",
+      open_warnings: openWarnings,
       trades_in_scope: trades,
-      pre_departure_gate: {
-        passed: missingSlots.length === 0 && activeConflicts.length === 0 && onSiteSigned,
+      advisory_readiness: {
+        complete: isComplete,
         missing_items: missingSlots,
         unresolved_conflicts: activeConflicts.length,
         signatures_pending: onSiteSigned ? 0 : 1,
@@ -213,6 +246,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
                 {
                   type: "photo",
                   file: entry.filename,
+                  kept_with_qa_warning: keptAnywayIds.includes(entry.id),
                   quality: {
                     blur_score: entry.quality.blur_score,
                     glare_ratio: entry.quality.glare_ratio,
@@ -236,7 +270,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         mode: onSiteSigned ? "on_site_tablet_confirmation" : "pending_human_signature",
       },
     };
-  }, [trades, missingSlots, activeConflicts.length, onSiteSigned, requiredSlots, capturedSlots, history, fieldNote, collectedHazards, transcript]);
+  }, [trades, missingSlots, activeConflicts.length, onSiteSigned, requiredSlots, capturedSlots, history, keptAnywayIds, fieldNote, collectedHazards, transcript]);
 
   const toggleTrade = (trade: TradeType) => {
     setTrades((prev) => {
@@ -253,6 +287,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
 
   const runPhotoAudit = async (file: File, noteOverride?: string, visualTag?: string) => {
     setBusy(true);
+    setAuditError(null);
     try {
       const spoken = transcript?.text ?? liveWordsRef.current.map((w) => w.text.trim()).join(" ");
       const liveNote = [fieldNote, spoken].filter(Boolean).join("; ");
@@ -266,6 +301,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         availableSlots: requiredSlots,
         fieldNote: effectiveNote,
         visualTag,
+        visitId,
       });
 
       const entry: AuditLogEntry = {
@@ -293,7 +329,11 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           photo_action: envelope.audit.photo_action,
         });
         setQueued(await listQueuedCaptures());
-        setSyncNotice("Saved locally to IndexedDB queue for sync when back online.");
+        setSyncNotice(
+          standaloneMobile
+            ? "Audited on-device (<50ms) and saved to local mobile queue."
+            : "Saved locally to IndexedDB queue for sync when back online."
+        );
       }
 
       if (envelope.audit.photo_action === "ACCEPT" && envelope.audit.assigned_slot !== "unknown") {
@@ -303,8 +343,34 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
             : [...prev, envelope.audit.assigned_slot]
         );
       }
+    } catch (err) {
+      setAuditError(
+        err instanceof Error
+          ? `Could not analyze photo on this device: ${err.message}`
+          : "Could not analyze selected photo. Try another photo or one of the test samples."
+      );
     } finally {
       setBusy(false);
+    }
+  };
+
+  const keepPhotoAnyway = (entry: AuditLogEntry) => {
+    setKeptAnywayIds((prev) => [...prev, entry.id]);
+    const slot = entry.envelope.audit.assigned_slot;
+    if (slot && slot !== "unknown") {
+      setCapturedSlots((prev) => (prev.includes(slot) ? prev : [...prev, slot]));
+    }
+  };
+
+  const handleFinishVisitGemini = async () => {
+    setVerifyingVisit(true);
+    try {
+      const notes = [transcript?.text?.trim(), fieldNote.trim()].filter((n): n is string => Boolean(n));
+      const res = await finishVisitAndReconcile(visitId, { voiceNotes: notes });
+      setVerifiedResult(res.data);
+      setVerifiedSource(res.source);
+    } finally {
+      setVerifyingVisit(false);
     }
   };
 
@@ -321,12 +387,13 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           availableSlots: item.available_slots,
           fieldNote: item.field_note,
           visualTag: item.visual_tag,
+          visitId,
         });
       });
       setQueued(await listQueuedCaptures());
       setSyncNotice(
         result.synced > 0
-          ? `Synced ${result.synced} queued capture(s) to FastAPI (${result.remaining} remaining).`
+          ? `Synced ${result.synced} queued capture(s) to ${visitId} (${result.remaining} remaining).`
           : `Backend unreachable or offline — ${result.remaining} capture(s) safely kept in local queue.`
       );
     } finally {
@@ -350,6 +417,15 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   const progressPct = Math.round((capturedCount / Math.max(1, requiredSlots.length)) * 100);
   const firstMissing = missingSlots[0];
   const latestAudit = latest?.envelope.audit;
+  const qaIssues = latest
+    ? [
+        !latest.quality.blur_ok && "blurry",
+        !latest.quality.glare_ok && "glare",
+        !latest.quality.brightness_ok && "too dark",
+        latest.quality.obstruction_ok === false && "lens covered",
+        latest.quality.text_legible_ok === false && "text not legible",
+      ].filter((x): x is string => Boolean(x))
+    : [];
 
   const startOfflineCapture = async (startedAt: number, lang: DictationLanguage) => {
     if (await isDeviceDictationAvailable()) {
@@ -433,7 +509,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
     try {
       let gradium: VoiceTranscribeResponse | null = null;
       if (audio) {
-        const res = await transcribeVoiceNote(audio, { language: dictationLang });
+        const res = await transcribeVoiceNote(audio, { language: dictationLang, visitId });
         if (res.mode === "gradium_live") {
           gradium = res;
           audioRef.current = null;
@@ -553,7 +629,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
       {recordingNotice && <p className="-mt-8 text-sm text-ink-muted">{recordingNotice}</p>}
 
       {/* Progress */}
-      <div>
+      <section aria-label="Photo progress">
         <p className="fp-display text-[5rem] text-ink">
           {capturedCount}
           <span className="text-ink-muted">/{requiredSlots.length}</span>
@@ -582,11 +658,12 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
             "All photos taken."
           )}
         </p>
-      </div>
+      </section>
 
       {/* Latest result */}
+      {auditError && <p className="-mt-6 text-sm leading-snug text-status-conflict">{auditError}</p>}
       {latest && latestAudit && (
-        <div className="space-y-4">
+        <section aria-label="Latest photo result" className="space-y-4">
           <div className="flex items-center gap-4">
             <img
               src={latest.previewUrl}
@@ -604,9 +681,23 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
               </p>
               <p className="mt-1 truncate text-sm text-ink-muted">
                 {humanizeSlot(latestAudit.assigned_slot)}
+                {qaIssues.length > 0 && <> · {qaIssues.join(", ")}</>}
               </p>
             </div>
           </div>
+
+          {latestAudit.photo_action !== "ACCEPT" &&
+            (keptAnywayIds.includes(latest.id) ? (
+              <p className="fp-label text-ink-muted">✓ Kept with QA warning</p>
+            ) : (
+              <button
+                type="button"
+                onClick={() => keepPhotoAnyway(latest)}
+                className="fp-label -mt-2 min-h-[44px] text-ink underline underline-offset-4"
+              >
+                Keep photo anyway
+              </button>
+            ))}
 
           {latestAudit.hazards.map((h) => {
             const meta = getHazardMeta(h.code, h.rule);
@@ -616,7 +707,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
                 <div className="min-w-0">
                   <p className="text-base font-semibold text-ink">▲ {meta.shortTitle}</p>
                   <p className="mt-0.5 text-sm leading-snug text-ink-muted">
-                    {h.reason} · €{h.risk_eur.toLocaleString()}
+                    {meta.ruleBadge} · {h.reason} · €{h.risk_eur.toLocaleString()}
                   </p>
                 </div>
               </div>
@@ -640,7 +731,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           )}
 
           <p className="text-base leading-snug text-ink-muted">{latestAudit.spoken_prompt}</p>
-        </div>
+        </section>
       )}
 
       {/* Transcript (after recording ends) */}
@@ -725,6 +816,24 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         </summary>
 
         <div className="mt-4 space-y-8">
+          <label className="block">
+            <span className="fp-micro text-ink-muted">Visit</span>
+            <select
+              value={visitId}
+              onChange={(e) => {
+                setVisitId(e.target.value);
+                setVerifiedResult(null);
+              }}
+              className="mt-2 block h-11 w-full bg-surface-muted px-3 font-mono text-base text-ink"
+            >
+              {DEMO_VISITS.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.id}
+                </option>
+              ))}
+            </select>
+          </label>
+
           <div>
             <p className="fp-micro text-ink-muted">Trades</p>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -816,7 +925,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
             <p className="fp-micro text-ink-muted">
               {isOnline ? "Online" : "Offline"} · {queued.length} queued
             </p>
-            {queued.length > 0 && (
+            {queued.length > 0 && !standaloneMobile && (
               <button
                 type="button"
                 disabled={syncing || (!isOnline && !isLoopbackApiBase())}
@@ -838,6 +947,29 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
             />
             <span>Customer checked the findings and signed.</span>
           </label>
+
+          <div className="space-y-3">
+            <CaptureButton
+              variant="secondary"
+              label={verifyingVisit ? "Running Gemini verifier" : "Finish visit & run Gemini verifier"}
+              busy={verifyingVisit}
+              onClick={() => void handleFinishVisitGemini()}
+              className="min-h-[48px] w-full text-xs"
+            />
+            {verifiedResult && (
+              <p className="font-mono text-xs leading-relaxed text-ink">
+                Verified {verifiedResult.visit_id}: {verifiedResult.readiness_score}% ready ·{" "}
+                {verifiedResult.flags.length} flag(s) · {verifiedResult.conflict_count} conflict(s) (
+                {verifiedSource === "live" ? verifiedResult.pipeline_mode : "offline_preview"})
+              </p>
+            )}
+            <Link
+              to={`/planner?visit=${encodeURIComponent(visitId)}`}
+              className="fp-label inline-block text-ink underline-offset-4 hover:underline"
+            >
+              Checklist review ({visitId}) →
+            </Link>
+          </div>
 
           {!embedded && (
             <ReonicHqExportBar
@@ -866,15 +998,38 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         onChange={handleFileChange}
         className="hidden"
       />
+      <input
+        ref={galleryInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleFileChange}
+        className="hidden"
+      />
 
       {/* Pinned capture action */}
-      <div className="sticky bottom-0 -mx-4 bg-surface px-4 pb-4 pt-3">
+      <div
+        className={
+          embedded
+            ? "flex gap-2 pt-3"
+            : "sticky bottom-0 -mx-4 flex gap-2 bg-surface px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        }
+      >
         <CaptureButton
           label={busy ? "Checking photo" : "Take photo"}
           busy={busy}
           onClick={() => fileInputRef.current?.click()}
-          className="min-h-[72px] w-full text-sm"
+          className="min-h-[72px] flex-1 text-sm"
         />
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => galleryInputRef.current?.click()}
+          aria-label="Choose photo from library"
+          className="fp-label inline-flex min-h-[72px] shrink-0 items-center justify-center gap-1.5 bg-surface-muted px-4 text-ink transition-colors duration-150 active:bg-ink active:text-surface disabled:opacity-50"
+        >
+          <Images className="h-4 w-4" aria-hidden="true" />
+          <span>Library</span>
+        </button>
       </div>
     </div>
   );

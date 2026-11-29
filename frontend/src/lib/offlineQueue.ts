@@ -18,6 +18,9 @@ export interface QueuedCapture {
 const DB_NAME = "fieldproof-offline-db";
 const STORE_NAME = "captures";
 const LS_KEY = "fieldproof_offline_queue_v1";
+const IDB_TIMEOUT_MS = 1500;
+const MAX_LOCAL_ITEMS = 6;
+const MAX_LOCAL_THUMB_CHARS = 42_000;
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -25,14 +28,48 @@ function openDb(): Promise<IDBDatabase> {
       reject(new Error("IndexedDB unavailable"));
       return;
     }
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = () => {
-      if (!req.result.objectStoreNames.contains(STORE_NAME)) {
-        req.result.createObjectStore(STORE_NAME, { keyPath: "id" });
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        reject(new Error("IndexedDB open timed out"));
       }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error ?? new Error("IndexedDB open failed"));
+    }, IDB_TIMEOUT_MS);
+
+    try {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(STORE_NAME)) {
+          req.result.createObjectStore(STORE_NAME, { keyPath: "id" });
+        }
+      };
+      req.onsuccess = () => {
+        if (!settled) {
+          settled = true;
+          window.clearTimeout(timer);
+          resolve(req.result);
+        } else {
+          req.result.close();
+        }
+      };
+      req.onerror = () => {
+        if (!settled) {
+          settled = true;
+          window.clearTimeout(timer);
+          reject(req.error ?? new Error("IndexedDB open failed"));
+        }
+      };
+      req.onblocked = () => {
+        if (!settled) {
+          settled = true;
+          window.clearTimeout(timer);
+          reject(new Error("IndexedDB blocked"));
+        }
+      };
+    } catch (err) {
+      window.clearTimeout(timer);
+      reject(err);
+    }
   });
 }
 
@@ -46,18 +83,29 @@ function readLocal(): QueuedCapture[] {
 }
 
 function writeLocal(items: QueuedCapture[]): void {
+  const compact = items.slice(0, MAX_LOCAL_ITEMS).map((it) => ({
+    ...it,
+    data_url: it.data_url.length <= MAX_LOCAL_THUMB_CHARS ? it.data_url : "",
+  }));
   try {
-    window.localStorage.setItem(LS_KEY, JSON.stringify(items));
+    window.localStorage.setItem(LS_KEY, JSON.stringify(compact));
   } catch {
-    // Storage quota exceeded; ignore silently in fallback mode
+    // iOS Safari 5MB / private-mode quota guard: retry with metadata-only entries
+    try {
+      const stripped = compact.slice(0, 4).map((it) => ({ ...it, data_url: "" }));
+      window.localStorage.setItem(LS_KEY, JSON.stringify(stripped));
+    } catch {
+      // Storage completely unavailable (strict private mode); continue in memory
+    }
   }
 }
 
 export async function listQueuedCaptures(): Promise<QueuedCapture[]> {
+  let db: IDBDatabase | null = null;
   try {
-    const db = await openDb();
+    db = await openDb();
     return await new Promise<QueuedCapture[]>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readonly");
+      const tx = db!.transaction(STORE_NAME, "readonly");
       const req = tx.objectStore(STORE_NAME).getAll();
       req.onsuccess = () =>
         resolve(
@@ -69,6 +117,8 @@ export async function listQueuedCaptures(): Promise<QueuedCapture[]> {
     });
   } catch {
     return readLocal();
+  } finally {
+    db?.close();
   }
 }
 
@@ -80,45 +130,54 @@ export async function enqueueCapture(
     id: `cap-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     created_at: new Date().toISOString(),
   };
+  let db: IDBDatabase | null = null;
   try {
-    const db = await openDb();
+    db = await openDb();
     await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readwrite");
+      const tx = db!.transaction(STORE_NAME, "readwrite");
       tx.objectStore(STORE_NAME).put(record);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
   } catch {
-    writeLocal([record, ...readLocal()].slice(0, 25));
+    writeLocal([record, ...readLocal()]);
+  } finally {
+    db?.close();
   }
   return record;
 }
 
 export async function removeQueuedCapture(id: string): Promise<void> {
+  let db: IDBDatabase | null = null;
   try {
-    const db = await openDb();
+    db = await openDb();
     await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readwrite");
+      const tx = db!.transaction(STORE_NAME, "readwrite");
       tx.objectStore(STORE_NAME).delete(id);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
   } catch {
     writeLocal(readLocal().filter((item) => item.id !== id));
+  } finally {
+    db?.close();
   }
 }
 
 export async function clearOfflineQueue(): Promise<void> {
+  let db: IDBDatabase | null = null;
   try {
-    const db = await openDb();
+    db = await openDb();
     await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readwrite");
+      const tx = db!.transaction(STORE_NAME, "readwrite");
       tx.objectStore(STORE_NAME).clear();
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
   } catch {
     writeLocal([]);
+  } finally {
+    db?.close();
   }
 }
 
@@ -128,7 +187,10 @@ export function dataUrlToFile(
   mimeType = "image/jpeg"
 ): File {
   const parts = dataUrl.split(",");
-  const bstr = atob(parts[1] ?? "");
+  if (!parts[1]) {
+    return new File([new Uint8Array(0)], filename, { type: mimeType });
+  }
+  const bstr = atob(parts[1]);
   const bytes = new Uint8Array(bstr.length);
   for (let i = 0; i < bstr.length; i++) {
     bytes[i] = bstr.charCodeAt(i);

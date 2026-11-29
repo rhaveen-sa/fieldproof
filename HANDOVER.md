@@ -1,11 +1,11 @@
 # FieldProof AI — Handover and Shared Cowork Log
 
 **Product:** **FieldProof AI** (*Offline Site-Visit Audit Agent*)  
-**Last updated:** 2026-11-28 23:58 CET  
-**Hard deadline:** Sunday, Nov 29, 2026 at 12:00 noon CET  
+**Last updated:** 2026-11-29 01:44 CET  
+**Hard deadline:** Sunday, Nov 29, 2026 at 14:00 CET  
 **Primary track:** Reonic: Site Visit Copilot (EUR 2,500 + EUR 10,000 Finals)  
-**Repository:** `https://github.com/rhaveen-sa/fieldproof`  
-**Live GitHub Pages (PWA):** `https://rhaveen-sa.github.io/fieldproof/` (`sw.js`, `manifest.webmanifest`, `/design-preview`, `/worker`, `/planner`, `/verify/:token`, `/stage`)  
+**Repository:** `https://github.com/rhaveen-sa/fieldproof-ai`  
+**Live GitHub Pages (PWA):** `https://rhaveen-sa.github.io/fieldproof-ai/` (`sw.js`, `manifest.webmanifest`, `/design-preview`, `/worker`, `/planner`, `/verify/:token`, `/stage`)  
 **Collaborators:** `@rhaveen-sa` (Engineering & Orchestration), `@simonlampertcreativellc` (Design System & UI)
 
 ---
@@ -39,6 +39,23 @@
 - **16 GB Apple Silicon Safety Hardening & Champion `Qwen3.5-4B` `Q4_K_M` Deployment (`feat/m4-4b-champion-safety-scripts`):**
   - `distil/scripts/merge_and_quantize.py`: Subprocess-isolated LoRA merge with 2 GB shards so macOS reclaims RSS cleanly before GGUF conversion (`fieldproof-qwen3.5-4b-iter2-q4_k_m.gguf`, `2,583.32 MiB`, built in 83.0s).
   - `distil/scripts/serve_local_slm.sh`: Safe `SLM_TIER=0.8b` default (`774 MiB`, `~2.5s`, `0.7778`), enforced `SLM_CTX_SIZE=2048` + `SLM_PARALLEL=1`, single-instance guard preventing dual `llama-server` launches, and explicit opt-in `SLM_TIER=4b` capped strictly at `-ngl 20` (`1,800 MiB` VRAM; 3/3 exact hazard/action/conflict/JSON smoke test).
+- **Repository Rename to `rhaveen-sa/fieldproof-ai` (`feat/rename-repo-fieldproof-ai`):**
+  - Renamed GitHub repository to `https://github.com/rhaveen-sa/fieldproof-ai` and updated GitHub Pages base path to `/fieldproof-ai/` (`https://rhaveen-sa.github.io/fieldproof-ai/`) across `.github/workflows/pages.yml`, `frontend/vite.config.ts`, `README.md`, `frontend/README.md`, `docs/DESIGNER_ISSUE_1.md`, `scripts/demo_reset.sh`, `HANDOVER.md`, and GitHub Issue `#1`.
+- **PR `#20` (`design/ui-system`, merged):** Collaborator `@simonlampertcreativellc` added `DESIGN.md`, `docs/PLAN.md`, `docs/STACK.md`, neutral brutalist tokens/components and a restyled `/worker` capture view.
+- **PR `#15` (`feat/distil-slm-pipeline`, merged):** Updated `distil/run-log.md` with completed Iter 1 `2B`/`4B` ledger rows plus local GGUF smoke results.
+- **PR `#18` (`feat/deterministic-voice-sync`, merged):** Added 4-corner lens/finger obstruction plus blurred-plate text sharpness gates across `canvasQuality.ts`, `vision_tagger.py`, `local_slm.py` (pre-SLM short-circuit preserving the 4-key Distil prompt) and `gemini_pipeline.py`; added Gradium STT/TTS (`voiceRecorder.ts`, filename MIME lookup, `WorkerView.tsx` mic controls); plus hybrid per-shot `/api/visits/{visit_id}/photos?run_gemini=false` sync and end-of-visit `POST /api/visits/{visit_id}/reconcile` Gemini verification linking to `/planner?visit={visit_id}`.
+- **iPhone Safari Mobile Fixes, Capacitor iOS/Android & Automated Playwright Mobile QA (`feat/iphone-mobile-pwa-and-playwright-qa`):**
+  - Fixed Mixed-Content / dead `http://localhost:8000` hangs on iPhone HTTPS via `isStandaloneMobileMode()` instant client-side audit engine, synchronous tap-gesture `speechSynthesis`, Workbox `sameOrigin` caching, inline SVG demo evidence thumbnails, 12–48MP `createImageBitmap` downscaling, IndexedDB timeout & `localStorage` quota guard, real PNG iOS icons (`apple-touch-icon.png`, `pwa-192.png`, `pwa-512.png`), top-level `AppErrorBoundary`, `0px` horizontal overflow across `/`, `/worker`, `/planner`, `/checklist-preview`, `/stage`, `/verify/demo`, and `@capacitor/ios` + `@capacitor/android` readiness (0 edits to `frontend/src/design-system/` or `DesignPreview.tsx`).
+  - Added permanent `frontend/playwright.config.ts`, `frontend/tests/mobile-iphone.spec.ts` (`npm run test:mobile`), and `frontend-mobile-qa` CI job in `.github/workflows/ci.yml` verifying **20/20 PASS** across `iPhone 15` WebKit + Mobile Chromium (all 7 routes, real photo uploads, Airplane Mode offline audit & navigation).
+- **Non-Blocking Advisory Copilot UX (`feat/non-blocking-advisory-copilot`):**
+  - Removed all hard locks (`disabled`, `Departure Blocked`, `Locked`) from `ReonicHqExportBar.tsx`, `WorkerView.tsx`, `PlannerView.tsx`, and `VerifyView.tsx`: consultants can always keep a photo anyway (`kept_with_qa_warning: true`), finish early, or send/export the Reonic HQ JSON report with clear advisory warnings (`"submission_mode": "complete" | "submitted_with_warnings"`, `"open_warnings": [...]`), while keeping `Signature` strictly human-only (`needs_human` if unsigned).
+  - Extended `frontend/tests/mobile-iphone.spec.ts` to **22/22 PASS** across iPhone 15 WebKit + Mobile Chromium (0 edits to `src/design-system/` or `DesignPreview.tsx`).
+- **GitHub Metadata, README, Pitch Pack, Deck & Reviewer Panel (`feat/advisory-copilot-and-pitch-pack`):**
+  - Updated GitHub repository About description, homepage URL (`https://rhaveen-sa.github.io/fieldproof-ai/`) and 12 repository topics on `rhaveen-sa/fieldproof-ai`.
+  - Created [docs/PITCH_AND_SUBMISSION.md](docs/PITCH_AND_SUBMISSION.md) (scored via `/pitch-writer` + 4-reviewer panel from `85.00/100` to `97.25/100` plus Round-3 polish) and generated validated 6-slide [docs/FieldProof_AI_Pitch_Deck.pptx](docs/FieldProof_AI_Pitch_Deck.pptx). Updated [README.md](README.md), [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md) and [scripts/demo_reset.sh](scripts/demo_reset.sh) (0 edits to `frontend/src/design-system/` or frontend components).
+- **Apple M4 Local SLM Latency Optimization (`feat/m4-q6k-flash-attn-prefix-cache`):**
+  - Benchmarked 5-point quantization Pareto curve (`Q8_0` / `Q6_K` / `Q5_K_M` / `Q4_K_M`) + Flash Attention + 256 MiB KV/SSM prefix cache across 20 held-out rows + 3 live cases.
+  - Promoted **`Q6_K` (`600.57 MiB`) + `--flash-attn on` + `--cache-ram 256`** as `serve_local_slm.sh` default (`4x` prefill speedup via 695-token prefix caching, `-37%` to `-47%` live audit latency from `~2.58s` -> **`~1.51s`**, clean capture **`1.06s`**, min **`703 ms`**, `>=100%` accuracy parity vs `Q8_0`; preserves all 16 GB safety guards).
 ---
 
 ## Active Branches & Ownership Split
@@ -51,7 +68,14 @@
 | `feat/iter2-winner-benchmarks-and-m4-scripts` (`PR #13`) | `@rhaveen-sa` | Iter 2 WINNER `Qwen3.5-0.8B` (`e4a6aafa` `0.7778` / 100% hazard recall / 3/3 live M4 Metal PASS) ClickHouse 6-model Eval Lab + M4 scripts | Merged (`e606a65`) |
 | `feat/onsite-consultant-reonic-hq-gate` (`PR #14`) | `@rhaveen-sa` | On-Site Consultant Checklist Copilot `/` landing, Pre-Departure Gate -> Send Complete Report to Reonic HQ JSON export, optional `/verify/:token` fallback (0 edits to `src/design-system/`) | Merged (`5a0ed93`) |
 | `feat/live-gemini-fixes-and-4b-champion-evals` (`PR #19`) | `@rhaveen-sa` | Live `gemini-4-neon` 5/5 100% fixes + `ThreadPoolExecutor` concurrency + 9-model ClickHouse Eval Lab (Champion `Qwen3.5-4B` `0f07dac5` `0.8963`, +10 pts vs teacher!) | Merged (`3b6c604`) |
-| `feat/m4-4b-champion-safety-scripts` | `@rhaveen-sa` | 16 GB Apple Silicon safety caps (`SLM_TIER=0.8b` default, `SLM_TIER=4b` `-ngl 20` cap, single-instance guard, subprocess-isolated merge) + Champion 4B `Q4_K_M` (`2,583 MiB`) smoke log | Merging (`automerge`) |
+| `feat/m4-4b-champion-safety-scripts` (`PR #21`) | `@rhaveen-sa` | 16 GB Apple Silicon safety caps (`SLM_TIER=0.8b` default, `SLM_TIER=4b` `-ngl 20` cap, single-instance guard, subprocess-isolated merge) + Champion 4B `Q4_K_M` (`2,583 MiB`) smoke log | Merged (`8af8867`) |
+| `feat/rename-repo-fieldproof-ai` (`PR #22`) | `@rhaveen-sa` | Renamed GitHub repo to `rhaveen-sa/fieldproof-ai`, updated Pages base `/fieldproof-ai/`, `vite.config.ts`, `README.md`, `frontend/README.md`, `docs/DESIGNER_ISSUE_1.md`, `scripts/demo_reset.sh`, `HANDOVER.md` & Issue `#1` | Merged (`9dd5b2a`) |
+| `feat/distil-slm-pipeline` (`PR #15`) | `@rhaveen-sa` | Completed `distil/run-log.md` Iter 1 ledger rows plus local GGUF smoke log | Merged (`1768307`) |
+| `design/ui-system` (`PR #20`) | `@simonlampertcreativellc` | `DESIGN.md`, `frontend/src/design-system/` and restyled `WorkerView.tsx` | Merged (`acb516d`) |
+| `feat/deterministic-voice-sync` (`PR #18`) | `@rhaveen-sa` | Deterministic finger/blurred-plate gates, pre-SLM short-circuit, Gradium STT/TTS mic and hybrid end-of-visit Gemini verifier | Merged (`aa516e9`) |
+| `feat/iphone-mobile-pwa-and-playwright-qa` (`PR #23`, `PR #24`) | `@rhaveen-sa` | iPhone Safari PWA fixes, Capacitor config and 20-test Playwright mobile CI suite | Merged (`b6b2ac9`, `3a6e703`) |
+| `feat/non-blocking-advisory-copilot` (`PR #25`) | `@rhaveen-sa` | Non-blocking advisory submit (`Send Report to Reonic HQ`, `Keep photo anyway`, `submitted_with_warnings`) and 22/22 mobile QA | Merged (`79df4b2`) |
+| `feat/advisory-copilot-and-pitch-pack` (`PR #26`) | `@rhaveen-sa` | GitHub About + topics, reviewer-audited `README.md` + `DEMO_RUNBOOK.md`, `PITCH_AND_SUBMISSION.md` and `FieldProof_AI_Pitch_Deck.pptx` | Open PR |
 | `feat/ui-extended-trades-hazards` (`PR #10`) | `@rhaveen-sa` | Surface `HEMS` & `GRID_REGISTRATION` trades, `DIN-18015` / `ENWG-14A` / `VDE-AR-N-4105` infrastructure hazard badges & shorthand chips in `WorkerView` & `PlannerView`, loopback Airplane-Mode fix + 10s SLM timeout in `api.ts` (0 edits to `src/design-system/`) | Merged (`ed2b666`) |
 | `docs/demo-runbook-and-qa` (`PR #12`) | `@rhaveen-sa` | Sunday 12:00 noon CET live demo runbook (`docs/DEMO_RUNBOOK.md`), one-command reset (`scripts/demo_reset.sh`), E2E QA & secret/SAST hygiene verification | Merged (`8f5605f`) |
 | `design/ui-system` | `@simonlampertcreativellc` | `frontend/src/design-system/` and `frontend/src/routes/DesignPreview.tsx` | Active zero-conflict design lane (Issue `#1`) |
@@ -61,8 +85,8 @@
 ## Next Steps
 
 ### For `@simonlampertcreativellc`
-1. Pull `main` and branch `design/ui-system`, then run `cd frontend && npm install && npm run dev` -> `http://localhost:5173/design-preview` (or live PWA at `https://rhaveen-sa.github.io/fieldproof/`).
-2. Refine `frontend/src/design-system/` and `frontend/src/routes/DesignPreview.tsx` per Issue `#1` (`https://github.com/rhaveen-sa/fieldproof/issues/1`).
+1. Pull `main` and branch `design/ui-system`, then run `cd frontend && npm install && npm run dev` -> `http://localhost:5173/design-preview` (or live PWA at `https://rhaveen-sa.github.io/fieldproof-ai/`).
+2. Refine `frontend/src/design-system/` and `frontend/src/routes/DesignPreview.tsx` per Issue `#1` (`https://github.com/rhaveen-sa/fieldproof-ai/issues/1`).
 
 ### For `@rhaveen-sa`
 1. Once Iter 2 `Qwen3.5-0.8B` / `2B` / `4B` finish, run `distil/scripts/merge_and_quantize.py` to drop the winning GGUF into `distil/models/` and launch `./distil/scripts/serve_local_slm.sh` for Sunday's Airplane-Mode live demo!

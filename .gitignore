@@ -53,3 +53,7 @@ backend/data/transcripts/
 Thumbs.db
 .vscode/
 .idea/
+
+# Playwright reports
+playwright-report/
+test-results/

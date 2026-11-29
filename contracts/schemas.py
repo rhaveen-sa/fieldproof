@@ -33,6 +33,8 @@ class PhotoCheckInput(BaseModel):
     blur_ok: bool = True
     glare_ok: bool = True
     brightness_ok: bool = True
+    obstruction_ok: bool = True
+    text_legible_ok: bool = True
     visual_tag: str = Field(
         default="unknown",
         description="Compact visual tag from local vision tagger or manual label.",
@@ -262,6 +264,8 @@ class SiteVisitPhotoInput(BaseModel):
     blur_ok: bool = True
     glare_ok: bool = True
     brightness_ok: bool = True
+    obstruction_ok: bool = True
+    text_legible_ok: bool = True
 
 
 class VisitReconcileRequest(BaseModel):
