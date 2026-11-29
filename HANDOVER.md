@@ -1,8 +1,8 @@
 # FieldProof AI — Handover and Shared Cowork Log
 
 **Product:** **FieldProof AI** (*Offline Site-Visit Audit Agent*)  
-**Last updated:** 2026-11-29 03:06 CET  
-**Hard deadline:** Sunday, Nov 29, 2026 at 14:00 CET  
+**Last updated:** 2026-11-29 03:09 CET  
+**Hard deadline:** Sunday, Nov 29, 2026 at 12:00 CET  
 **Primary track:** Reonic: Site Visit Copilot (EUR 2,500 + EUR 10,000 Finals)  
 **Repository:** `https://github.com/rhaveen-sa/fieldproof-ai`  
 **Live GitHub Pages (PWA):** `https://rhaveen-sa.github.io/fieldproof-ai/` (`sw.js`, `manifest.webmanifest`, `/design-preview`, `/worker`, `/planner`, `/verify/:token`, `/stage`)  
@@ -88,7 +88,8 @@
 | `feat/m4-q6k-flash-attn-prefix-cache` (`PR #27`) | `@rhaveen-sa` | M4 `Q6_K` + Flash Attention + 256 MiB KV prefix cache (`-47%` latency) + 5-point Pareto table | Merged (`ecb1759`) |
 | `feat/worker-voice` (`PR #28`) | `@simonlampertcreativellc` | Simple `StartInspection` start screen, decluttered `WorkerView.tsx`, Gradium live STT WS relay & offline dictation fallback | Merged (`5c34d18`) |
 | `feat/clip-vision-smart-auto-refile-and-keepalive` (`PR #29`) | `@rhaveen-sa` | Backend offline CLIP pixel vision, Smart Auto-File & non-blocking wrong-photo advisory, keep-alive `local_slm.py` (0 edits to `frontend/`) | Merged (`5576fb3`) |
-| `feat/async-capture-multiselect-live-checklist` (`PR #30`) | `@rhaveen-sa` | Non-blocking `<50 ms` async capture queue, distinct camera vs `multiple` Library, Option A CLIP advisory, 1-tap `Live Checklist`, 26/26 mobile QA | Ready for merge |
+| `feat/async-capture-multiselect-live-checklist` (`PR #30`) | `@rhaveen-sa` | Non-blocking `<50 ms` async capture queue, distinct camera vs `multiple` Library, Option A CLIP advisory, 1-tap `Live Checklist`, 26/26 mobile QA | Merged (`0b36243`) |
+| `docs/deadline-12-noon` | `@rhaveen-sa` | Update submission deadline to Sunday 12:00 CET (noon) and pre-flight start to 11:00 CET across docs and `demo_reset.sh` | Open PR |
 | `feat/ui-extended-trades-hazards` (`PR #10`) | `@rhaveen-sa` | Surface `HEMS` & `GRID_REGISTRATION` trades, `DIN-18015` / `ENWG-14A` / `VDE-AR-N-4105` infrastructure hazard badges & shorthand chips in `WorkerView` & `PlannerView`, loopback Airplane-Mode fix + 10s SLM timeout in `api.ts` (0 edits to `src/design-system/`) | Merged (`ed2b666`) |
 | `docs/demo-runbook-and-qa` (`PR #12`) | `@rhaveen-sa` | Sunday 12:00 noon CET live demo runbook (`docs/DEMO_RUNBOOK.md`), one-command reset (`scripts/demo_reset.sh`), E2E QA & secret/SAST hygiene verification | Merged (`8f5605f`) |
 | `design/ui-system` | `@simonlampertcreativellc` | `frontend/src/design-system/` and `frontend/src/routes/DesignPreview.tsx` | Active zero-conflict design lane (Issue `#1`) |

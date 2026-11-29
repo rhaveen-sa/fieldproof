@@ -1,7 +1,7 @@
 # Vision: FieldProof
 
 ## What we are building
-FieldProof is a field inspection copilot built for the Reonic track at Big Berlin Hack 2026 (submission deadline: Sunday, Nov 29, 2026 at 14:00 CET).
+FieldProof is a field inspection copilot built for the Reonic track at Big Berlin Hack 2026 (submission deadline: Sunday, Nov 29, 2026 at 12:00 CET).
 
 ## The problem in plain words
 Before an energy company installs solar panels, a battery or a heat pump, a worker visits the home.
