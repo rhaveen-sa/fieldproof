@@ -26,7 +26,7 @@ If a PR adds browser projects (for example Pixel 7 or desktop), update the mobil
 
 Live speed: about 1.3 to 1.5 s per photo on the M4 laptop (`Q6_K`, `llama-server`).
 
-## Online review (Gemini today)
+## Gemini review (online, after the visit)
 
 - Real Reonic visits 1 to 3, cached from live runs: filled 7, 9 and 6 of 64 items. Say "about 1 in 10 items".
 - A cold run takes about 2 to 3 minutes.
