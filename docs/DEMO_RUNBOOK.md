@@ -16,14 +16,23 @@ Format:        5-minute Reonic Track Finals (plus 2-minute Main Stage cut)
 Tier:          Tier 2 (Live local execution on 127.0.0.1 loopback)
 Fallback tier: Tier 3 (Pre-recorded MP4 clips in deck) -> Tier 4 (Annotated slides PDF)
 Network:       Beat 1 runs Wi-Fi OFF (loopback 127.0.0.1); Beats 2-4 turn Wi-Fi ON for live Gemini/Tavily (or stay offline to show deterministic fallback)
-Data:          Synthetic visit_01..05 + Official Reonic Pack (data/reonic-challenge/: 78 items, 18 image slots, 48 photos, 3 transcripts). Zero customer PII; .env hidden.
+Data:          Synthetic visit_01..10 + Official Reonic Pack (data/reonic-challenge/: 78 items, 18 image slots, 48 photos, 3 transcripts). Zero customer PII; .env hidden.
 Buddy:         @simonlampertcreativellc (front row with cloned repo, deck.pdf and USB backup)
 Owner:         @rhaveen-sa
 Repo & PWA:    https://github.com/rhaveen-sa/fieldproof-ai | https://rhaveen-sa.github.io/fieldproof-ai/
 Web Pitch:     https://rhaveen-sa.github.io/fieldproof-ai/pitch.html (F fullscreen, N notes, G grid, Cmd+P PDF; local docs/pitch.html or /pitch)
-Verified on:   main (45815e7, incl. PR #33): 46/46 pytest, 28/28 Playwright mobile, 5/5 evals PASS
+Verified on:   main after PR #36: 57/57 pytest, 28/28 Playwright mobile, 10/10 synthetic visits PASS
 Re-verify:     Sunday 2026-11-29 at 11:00 CET
 ```
+
+## Warm-up before you go on stage (mandatory)
+
+Measured on 2026-11-29 at 09:55 CET: Gemini on real Reonic visit 1 takes about **120 s**. Stage 3/4 can drop the connection and fall back to the deterministic checklist. Never run it live for the first time on stage.
+
+1. Start `llama-server` and the backend. Check `curl -s 127.0.0.1:8000/health`.
+2. At least 10 minutes before the pitch, run `curl -s -m 280 -X POST "127.0.0.1:8000/api/visits/reonic/1?max_photos=6" > /dev/null`. The visit store keeps the result.
+3. On stage, open `/planner` and pick **Reonic #1**. It loads the stored result at once.
+4. Run `curl -s -X POST 127.0.0.1:8000/api/voice/speak -H 'content-type: application/json' -d '{"text":"Test"}'` and check `"mode": "gradium_live"`. If it says `browser_speech_fallback`, restart the backend.
 
 ---
 
