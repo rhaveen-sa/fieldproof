@@ -1,0 +1,55 @@
+name: Agent coordination
+
+# Every PR is a claim. This job makes each PR say who made it and what it owns,
+# and warns when another open PR changes the same files (AGENTS.md section 1).
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: agent-coordination-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  claim:
+    name: Agent claim
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Require Agent and Scope lines in the PR description
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          missing=""
+          printf '%s\n' "$PR_BODY" | grep -qiE '^\s*\**Agent\**\s*:\s*[^<[:space:]]' || missing="$missing Agent"
+          printf '%s\n' "$PR_BODY" | grep -qiE '^\s*\**Scope\**\s*:\s*[^<[:space:]]' || missing="$missing Scope"
+          if [ -n "$missing" ]; then
+            echo "::error::The PR description needs these lines:$missing. See .github/pull_request_template.md and AGENTS.md."
+            exit 1
+          fi
+
+      - name: Post overlap with other open PRs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          python3 scripts/claims.py --pr "$PR_NUMBER" --markdown > report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          existing=$(gh api "repos/$GH_REPO/issues/$PR_NUMBER/comments" --jq '[.[] | select(.body | startswith("<!-- agent-coordination -->"))][0].id // empty')
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/$GH_REPO/issues/comments/$existing" -F body=@report.md > /dev/null
+          else
+            gh pr comment "$PR_NUMBER" --body-file report.md
+          fi

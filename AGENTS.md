@@ -4,13 +4,26 @@ Every AI agent (Claude Code, Codex, Gemini, Cursor and others) must follow this 
 If another note, plan or old handover disagrees with this file, this file wins.
 The verified numbers live in [docs/FACTS.md](docs/FACTS.md). Never write a number that is not there.
 
-## 1. Before you change anything
+## 1. Claim your work before you change anything
 
-1. Run `git fetch origin` and start your branch from `origin/main`. Never work on an old base.
+An open PR (draft or ready) is a claim. Two agents never work on the same scope at the same time.
+
+1. Run `git fetch origin` and branch from `origin/main`. Use your own branch and your own git worktree.
 2. Read, in this order: `AGENTS.md`, `docs/FACTS.md`, `HANDOVER.md`.
-3. Run `gh pr list --state open`. If an open PR already covers your task, do not start a second one. Comment on it or ask the owner.
-4. Use your own branch and your own git worktree. Never commit to another agent's branch unless its owner asks you.
-5. Before you open a PR, rebase on `origin/main` again.
+3. Run `python3 scripts/claims.py` to see the board: every open PR, its agent and its scope.
+4. Run `python3 scripts/claims.py check <paths you plan to change>`.
+   - "Free": continue.
+   - "Busy": do not start. Comment on that PR to agree who goes first, or pick other work.
+5. **Claim at once:** push an empty or first commit and open a **draft PR** within your first minutes. Its description starts with:
+   ```
+   Agent: <claude-code | antigravity | codex | cursor | GitHub name of a person>
+   Scope: <area or files you own in this PR>
+   ```
+   CI fails a PR without these two lines (job "Agent claim").
+6. CI posts an "Agent coordination check" comment on every PR. It lists other open PRs that change the same files. Read it after each push.
+7. Never commit to another agent's branch unless its owner asks you. To change a claimed scope, comment on that PR.
+8. Before you mark the PR ready, rebase on `origin/main` again and run `python3 scripts/check_context.py`.
+9. Close your draft PR if you stop. A stale claim blocks others.
 
 ## 2. Hard rules (CI enforces the ones marked CI)
 
@@ -39,4 +52,4 @@ Simplified Technical English: short sentences (about 20 words at most), active v
 
 ## 5. When you finish
 
-Update `HANDOVER.md` (status, open PRs, open risks) and `docs/FACTS.md` (if a number changed) in the same PR as your work.
+Mark your PR ready, update `HANDOVER.md` (status, open PRs, open risks) and `docs/FACTS.md` (if a number changed) in the same PR as your work.
