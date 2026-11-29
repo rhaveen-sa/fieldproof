@@ -600,7 +600,9 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
       await btn.click();
       await expect(page.locator("#root")).toContainText(entry.customer);
       await expect(page.locator("#root")).not.toContainText(/Offline Fallback/i);
-      await expect(page.locator("#root")).toContainText(/METER_CABINET_REPLACEMENT/i);
+      await expect(page.locator("#root")).toContainText(
+        /Old fuse box must be replaced|METER_CABINET_REPLACEMENT/i
+      );
     }
 
     // Confirm real JPEGs from demo-pack/images/ render (no data:image/svg+xml placeholders)
@@ -641,7 +643,7 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
     await enterInspection(page);
     await openMoreOptions(page);
     const pvBtn = page.getByRole("button", { name: /^PV$/i }).first();
-    const zskBtn = page.getByRole("button", { name: /^\+ZSK$/ });
+    const zskBtn = page.getByRole("button", { name: /^\+ Old fuse box$/ });
     expect((await pvBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     expect((await zskBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
 
