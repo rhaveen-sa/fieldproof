@@ -20,7 +20,7 @@ Data:          Synthetic visit_01..10 + Official Reonic Pack (data/reonic-challe
 Buddy:         @simonlampertcreativellc (front row with cloned repo, deck.pdf and USB backup)
 Owner:         @rhaveen-sa
 Repo & PWA:    https://github.com/rhaveen-sa/fieldproof-ai | https://rhaveen-sa.github.io/fieldproof-ai/
-Web Pitch:     https://rhaveen-sa.github.io/fieldproof-ai/pitch.html (F fullscreen, N notes, G grid, Cmd+P PDF; local docs/pitch.html or /pitch)
+Web Pitch:     https://rhaveen-sa.github.io/fieldproof-ai/pitch.html (arrow keys move, F fullscreen, Cmd+P PDF; local docs/pitch.html or /pitch)
 Verified on:   main after PR #65: 72/72 pytest, 56/56 Playwright on 4 devices, 10/10 synthetic visits PASS
 Re-verify:     Sunday 2026-11-29 at 11:00 CET
 ```
@@ -105,7 +105,7 @@ Rule: **Try one quick reload (max 20 seconds), then drop one tier and keep narra
 - **Clock overrun before Beat 4:**
   *"Our numbers are on slide 4: 10 of 10 test visits pass, 28 phone tests pass, and our local model is almost as good as the big cloud model, with no internet."*
 - **Projector adapter fails:**
-  Buddy (`@simonlampertcreativellc`) mirrors backup laptop holding `FieldProof_AI_Pitch_Deck.pptx`, PDF export and MP4 clips.
+  Buddy (`@simonlampertcreativellc`) mirrors backup laptop holding `docs/pitch.html`, PDF export and MP4 clips.
 
 ---
 
@@ -117,5 +117,5 @@ Rule: **Try one quick reload (max 20 seconds), then drop one tier and keep narra
 - [ ] Run FastAPI (`127.0.0.1:8000`) and Vite (`127.0.0.1:5173`).
 - [ ] Run `./scripts/demo_reset.sh` and confirm all 4 checks print `OK`.
 - [ ] Rehearse Wi-Fi toggle once: run Beat 1 with Wi-Fi OFF (`Photo: finger on lens` -> `Photo: old fuse box`), turn Wi-Fi ON for Beat 2 (`Finish visit & run online review`), verify Beat 3 (`Send Report to Reonic HQ`).
-- [ ] Confirm Tier 3 MP4 clips (`01-worker-offline.mp4`, `02-planner-reonic.mp4`, `03-customer-verify.mp4`), [docs/pitch.html](docs/pitch.html) and [docs/FieldProof_AI_Pitch_Deck.pptx](docs/FieldProof_AI_Pitch_Deck.pptx) exist and open cleanly on both presenter and buddy laptops.
-- [ ] Open clean browser window (110% zoom) with two tabs: `/stage` and `/pitch` (`https://rhaveen-sa.github.io/fieldproof-ai/pitch.html`; press `F` fullscreen, `N` notes, `G` grid, `Cmd+P` PDF).
+- [ ] Confirm Tier 3 MP4 clips (`01-worker-offline.mp4`, `02-planner-reonic.mp4`, `03-customer-verify.mp4`) and [docs/pitch.html](docs/pitch.html) exist and open cleanly on both presenter and buddy laptops.
+- [ ] Open clean browser window (110% zoom) with two tabs: `/stage` and `/pitch` (`https://rhaveen-sa.github.io/fieldproof-ai/pitch.html`; arrow keys move, press `F` fullscreen, `Cmd+P` PDF).

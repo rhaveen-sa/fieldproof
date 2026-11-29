@@ -5,8 +5,7 @@ Offline site-visit copilot for Reonic checklists, German VDE hazards and non-blo
 - **Event:** Big Berlin Hack 2026 (Reonic: Site Visit Copilot track)
 - **Submission Deadline:** Sunday, Nov 29, 2026 at 12:00 CET
 - **Live PWA:** https://rhaveen-sa.github.io/fieldproof-ai/
-- **Live Web Pitch Deck (HTML):** https://rhaveen-sa.github.io/fieldproof-ai/pitch.html (press `F` fullscreen, `N` notes, `G` grid, `Cmd+P` PDF; local [docs/pitch.html](docs/pitch.html) plus `/pitch` route)
-- **PowerPoint Deck:** [docs/FieldProof_AI_Pitch_Deck.pptx](docs/FieldProof_AI_Pitch_Deck.pptx)
+- **Live Web Pitch Deck (HTML):** https://rhaveen-sa.github.io/fieldproof-ai/pitch.html (arrow keys move, press `F` fullscreen, `Cmd+P` PDF; local [docs/pitch.html](docs/pitch.html) plus `/pitch` route)
 - **Architecture and Evaluation:** [docs/ARCHITECTURE.md](ARCHITECTURE.md) | [docs/JUDGE_PANEL_EVALUATION.md](JUDGE_PANEL_EVALUATION.md)
 - **Repository:** https://github.com/rhaveen-sa/fieldproof-ai
 
@@ -63,7 +62,7 @@ Note: In `/stage`, the advisory export bar renders inside the **right pane (`Pla
 | `0:00-0:20` | Hook & Problem | Slide 1 -> `/stage` | "A solar consultant drives 40 kilometres to a house and goes into the basement. There is no signal. One blurry photo or one missed old fuse box means €2,500 extra on install day, or a second drive. FieldProof catches that while the consultant is still in the basement." |
 | `0:20-0:55` | Offline check | `/stage` left pane (`Worker`), Wi-Fi OFF. Click `Photo: finger on lens`, then `+ Old fuse box` and `Photo: old fuse box` | "We are offline now. First a simple check: a finger on the lens, so the app asks for a new photo. The worker can still keep it. Now the old fuse box. A small AI that we trained runs right here on the laptop, with no internet. It says: this fuse box must be replaced, about €2,500 extra if missed. Then it says which photo is still missing, out loud." |
 | `0:55-1:35` | Office view and open items | Wi-Fi ON -> `/stage` right pane (`Planner`), pick the pre-loaded `Reonic #1`, then `visit_01` and `Send Report to Reonic HQ` | "Back online, one Gemini review drafts the Reonic checklist and links each answer to its photo. Here the homeowner said they have small electric heaters, but the photo shows a gas tank. The office fixes that in one click. The report can always be sent, with the open items listed, so nobody gets stuck." |
-| `1:35-1:55` | Proof & Close | Click `ClickHouse Eval Lab` tab | "Does it work? Before training, the small model got 0.7% of our 135 test cases right. After training: 77.8%, and it caught every hazard. 62 backend tests and 28 phone tests pass. The Gemini review is still early: on real Reonic visits it filled about 1 in 10 items. The offline warnings are what we are proud of." |
+| `1:35-1:55` | Proof & Close | Click `ClickHouse Eval Lab` tab | "Does it work? Before training, the small model got 0.7% of our 135 test cases right. After training: 77.8%, and it caught every hazard. 72 backend tests and 56 browser tests on 4 devices pass. The Gemini review is still early: on real Reonic visits it filled about 1 in 10 items. The offline warnings are what we are proud of." |
 
 ---
 
@@ -89,20 +88,25 @@ Aligned to Reonic judging sequence:
 
 ### Beat 4: How we know it works + where it still fails (`3:45-5:00`)
 - **Action:** Open **ClickHouse Eval Lab** tab in `/planner` and show Deck Slide 6.
-- **Say:** "We test every part we ship. We run 62 backend pytest tests, 56 Playwright checks (iPhone 15, Android Pixel 7, mobile and desktop Chrome), 10 of 10 ClickHouse ground-truth visits (`32` offline checks) and our 135-row Distil Labs exam. Our local model goes from 0.74% to 77.78% after training. The big cloud model gets 79.63%, so we are almost as good, with no internet. It caught every hazard in the test set. Four honest limits remain open. On-device 0.8B evaluates tags and notes rather than dense blueprints. Closed steel panels require opening (`OPEN_COVER_AND_RETAKE`), while sealed `verplombt` HAK boxes ask the fuse rating instead. Heavy glare on metal nameplates can trigger blur warnings. Non-blocking submit protects the crew whenever edge heuristics play it safe."
+- **Say:** "We test every part we ship. We run 72 backend pytest tests, 56 Playwright checks (iPhone 15, Android Pixel 7, mobile and desktop Chrome), 10 of 10 ClickHouse ground-truth visits (`32` offline checks) and our 135-row Distil Labs exam. Our local model goes from 0.74% to 77.78% after training. The big cloud model gets 79.63%, so we are almost as good, with no internet. It caught every hazard in the test set. Four honest limits remain open. On-device 0.8B evaluates tags and notes rather than dense blueprints. Closed steel panels require opening (`OPEN_COVER_AND_RETAKE`), while sealed `verplombt` HAK boxes ask the fuse rating instead. Heavy glare on metal nameplates can trigger blur warnings. Non-blocking submit protects the crew whenever edge heuristics play it safe."
 
 ---
 
-## 4. Six-Slide Deck Outline ([docs/pitch.html](docs/pitch.html) & [docs/FieldProof_AI_Pitch_Deck.pptx](docs/FieldProof_AI_Pitch_Deck.pptx))
+## 4. Deck Outline ([docs/pitch.html](docs/pitch.html), 11 slides)
 
-Open the live web deck at https://rhaveen-sa.github.io/fieldproof-ai/pitch.html (or `/pitch`). Press `F` for fullscreen, `N` for speaker notes, `G` for grid view and `Cmd+P` for PDF export.
+Open the live web deck at https://rhaveen-sa.github.io/fieldproof-ai/pitch.html (or `/pitch`). Arrow keys move. Press `F` for fullscreen and `Cmd+P` for PDF export. Speaker notes are in each slide.
 
-1. **Slide 1: Title:** FieldProof AI: Non-blocking Site-Visit Copilot for Reonic
-2. **Slide 2: Problem and UX Principle:** Why basements break cloud forms and rigid gates slow crews
-3. **Slide 3: Architecture:** Deterministic CV (`<18 ms`) -> Local Distil SLM + Gradium -> One Gemini review -> Reonic HQ
-4. **Slide 4: Verification:** Distil Labs 135-row chart (local model `0.74% -> 77.78%` vs big cloud model `79.63%`) plus `72/72` pytest, `56/56` Playwright checks and `10/10` ClickHouse visits
-5. **Slide 5: Installer Impact:** Fewer return drives, automatic 78-item schema population, traceable conflicts and zero form lockouts
-6. **Slide 6: Limits and Live Demo:** Closed cabinets, schematic limits, 16 GB laptop GPU memory cap, human signatures and live `/stage` links
+1. **Title:** Zero bars. Zero return drives.
+2. **The problem:** Missing photos, bad photos and unproven homeowner claims.
+3. **Advisory, never blocking:** The app warns. The worker decides. Send Report is always unlocked.
+4. **How it works:** Instant photo check, offline AI (Distil Labs, Gradium), then the Gemini review after the visit.
+5. **Results:** Local model `0.74% -> 77.78%` on 135 unseen test cases. Big cloud model `79.63%`.
+6. **Built to hold up:** Aikido scan, `72/72` backend tests, `56/56` browser checks, `10/10` synthetic visits, about 1.5 s per photo.
+7. **A real Reonic visit:** The owner said clay beaver-tail tiles. The photos show fibre cement panels.
+8. **On one real visit:** 5 risks worth EUR 8,100.
+9. **Who it helps:** Consultant, office planner, homeowner and HQ.
+10. **Honest limits:** Closed cabinets, the Gemini review fills about 1 in 10 items, shiny labels, human signatures.
+11. **Live demo:** The split stage at `/stage`.
 
 ---
 

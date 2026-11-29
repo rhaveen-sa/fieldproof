@@ -107,7 +107,7 @@ Visits live in the backend memory. A backend restart clears new worker data. Reo
 | :--- | :--- | :--- |
 | Working demo & fallback plan | Live PWA `/stage` plus [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md) (Tier 2 loopback & MP4 backup clips) | Ready |
 | Setup, pipeline, image note & limits | [Quick start](#quick-start), [Architecture](#how-fieldproof-ai-works), [Image note](#synthetic-and-public-image-note), [Limits](#known-limitations) | Complete |
-| Short pitch deck & script | [Live Web Pitch Deck](https://rhaveen-sa.github.io/fieldproof-ai/pitch.html), [docs/pitch.html](docs/pitch.html), [docs/FieldProof_AI_Pitch_Deck.pptx](docs/FieldProof_AI_Pitch_Deck.pptx) & [docs/PITCH_AND_SUBMISSION.md](docs/PITCH_AND_SUBMISSION.md) | Complete |
+| Short pitch deck & script | [Live Web Pitch Deck](https://rhaveen-sa.github.io/fieldproof-ai/pitch.html), [docs/pitch.html](docs/pitch.html) & [docs/PITCH_AND_SUBMISSION.md](docs/PITCH_AND_SUBMISSION.md) | Complete |
 
 ---
 
@@ -241,7 +241,7 @@ fieldproof-ai/
 │   └── reonic-challenge/        Official unpacked Reonic challenge pack (schema, 48 photos, 3 transcripts)
 ├── evals/                       5 synthetic ground-truth visits and ClickHouse benchmark runner
 ├── scripts/                     Reonic pack verifier (verify_reonic_pack.py) & 1-command stage reset (demo_reset.sh)
-└── docs/                        Pitch & submission pack, web deck (pitch.html), PowerPoint deck, demo runbook, build plan and UI spec
+└── docs/                        Pitch & submission pack, web deck (pitch.html), demo runbook, build plan and UI spec
 ```
 
 ---
@@ -272,7 +272,7 @@ Routes:
 - `/planner`: Office Planner Cockpit + Real Reonic `#1..#3` Switcher + ClickHouse Eval Lab
 - `/stage`: 1-click split view (Worker Phone + Office Planner)
 - `/checklist-preview`: Full Reonic `h360Offer` populated checklist view
-- `/pitch`: Redirects to `pitch.html` (Live Web Pitch Deck; press `F` fullscreen, `N` notes, `G` grid, `Cmd+P` PDF)
+- `/pitch`: Redirects to `pitch.html` (Live Web Pitch Deck; arrow keys move, press `F` fullscreen, `Cmd+P` PDF)
 - `/verify/:token`: Optional post-visit homeowner photo and human signature pass
 - `/design-preview`: Isolated design system sandbox
 
