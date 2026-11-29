@@ -2,8 +2,6 @@ import { useMemo, useState } from "react";
 import {
   Check,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Copy,
   Download,
   Send,
@@ -164,19 +162,6 @@ export function ReonicHqExportBar({
             <span>{sendButtonLabel}</span>
           </button>
           {optionalFollowUpAction}
-          <button
-            type="button"
-            onClick={() => setShowPreview((v) => !v)}
-            aria-expanded={showPreview}
-            className="inline-flex min-h-[44px] items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink"
-          >
-            <span>{showPreview ? "Hide Reonic JSON" : "Preview Reonic JSON"}</span>
-            {showPreview ? (
-              <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-            ) : (
-              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-          </button>
         </div>
       </div>
 

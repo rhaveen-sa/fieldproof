@@ -36,7 +36,7 @@ export function PhotoGallery({ photos, headClassName }: { photos: GalleryPhoto[]
         <span className="tabular-nums">{shown.length}</span>
       </div>
       {/* Flush tiles. 1px white lines between them, no gaps. */}
-      <ul className="grid grid-cols-4 gap-px bg-surface sm:grid-cols-5">
+      <ul className="grid grid-cols-5 gap-px bg-surface">
         {shown.map((p, i) => (
           <li key={p.src}>
             <button

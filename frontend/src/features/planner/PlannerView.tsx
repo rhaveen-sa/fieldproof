@@ -361,19 +361,8 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
               </div>
             </div>
 
-            <div className={`min-w-0 space-y-3 ${COL_B}`}>
-              <div className={HEAD}>Status</div>
-              {/* 5 numbers on the 5 columns of B: same gutter, same lines */}
-              <dl className="grid grid-cols-3 gap-x-6 gap-y-4 sm:grid-cols-5">
-                {stats.map((s) => (
-                  <div key={s.label} className="min-w-0">
-                    <dd className={`text-2xl font-semibold leading-none tabular-nums tracking-[-0.03em] ${s.tone}`}>
-                      {s.value}
-                    </dd>
-                    <dt className="fp-micro mt-2 text-ink-muted">{s.label}</dt>
-                  </div>
-                ))}
-              </dl>
+            <div className={`min-w-0 ${COL_B}`}>
+              <PhotoGallery photos={galleryPhotos} headClassName={HEAD} />
             </div>
 
             <div className={`min-w-0 space-y-3 ${COL_C}`}>
@@ -474,7 +463,20 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
             <div
               className={`min-w-0 space-y-10 ${COL_B}`}
             >
-              <PhotoGallery photos={galleryPhotos} headClassName={HEAD} />
+              <section className="space-y-3" aria-label="Status">
+                <div className={HEAD}>Status</div>
+                {/* 3 per row, 2 rows. Large number, small mono label. */}
+                <dl className="grid grid-cols-3 gap-x-6 gap-y-6 pt-1">
+                  {stats.map((s) => (
+                    <div key={s.label} className="min-w-0">
+                      <dd className={`text-4xl font-semibold leading-none tabular-nums tracking-[-0.03em] ${s.tone}`}>
+                        {s.value}
+                      </dd>
+                      <dt className="fp-micro mt-2 text-ink-muted">{s.label}</dt>
+                    </div>
+                  ))}
+                </dl>
+              </section>
 
               {conflictItems.length > 0 && (
                 <div>
