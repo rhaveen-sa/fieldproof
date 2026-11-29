@@ -286,16 +286,16 @@ function buildOfflineFallbackAudit(
     spoken_prompt = `Photo failed ${quality.issues.join(" and ")} check; hold steady, add light, retake.`;
   } else if (lower.includes("verplombt") || lower.includes("sealed") || lower.includes("plombe")) {
     photo_action = "ASK_MAIN_FUSE_RATING";
-    spoken_prompt = "HAK cover is sealed; do not open, ask homeowner for fuse rating.";
+    spoken_prompt = "Main box is sealed. Do not open it. Ask the owner for the main fuse rating.";
   } else if (lower.includes("deckel zu") || lower.includes("closed_cover")) {
     photo_action = "OPEN_COVER_AND_RETAKE";
     spoken_prompt = "Cover is closed; open cabinet safely and retake clear interior photo.";
   } else if (hasConflict) {
     spoken_prompt = "Conflict flagged: photo shows 160L tank; verify hot water supply with homeowner.";
   } else if (hazards.some((h) => h.code === "METER_CABINET_REPLACEMENT")) {
-    spoken_prompt = "Cabinet needs VDE-4100 replacement; photograph HAK box and equipotential bonding.";
+    spoken_prompt = "Old fuse box must be replaced. Photograph the main connection box and the earthing bar.";
   } else if (hazards.some((h) => h.code === "ASBESTOS_SUSPICION")) {
-    spoken_prompt = "Possible Eternit asbestos roof; capture tile close-up and confirm build year.";
+    spoken_prompt = "Possible asbestos roof. Take a close-up of the roof sheets and confirm the build year.";
   }
 
   const detectedSlot =

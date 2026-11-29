@@ -469,7 +469,7 @@ export async function createSyntheticDemoPhoto(
     ctx.fillRect(70, 290, 340, 44);
     ctx.fillStyle = "#f8fafc";
     ctx.font = "bold 18px monospace";
-    ctx.fillText("ETERNIT CORRUGATED 1984", 98, 318);
+    ctx.fillText("FIBRE CEMENT 1984", 98, 318);
   } else {
     ctx.fillStyle = "#334155";
     ctx.fillRect(0, 0, 480, 360);
@@ -550,8 +550,8 @@ export async function createSyntheticDemoPhoto(
       visualTag: "meter_cabinet_modern_sls",
     },
     eternit_roof: {
-      filename: "06_roof_corrugated_eternit_1984.jpg",
-      suggestedNote: "Eternit Wellplatten Baujahr 1984, Nahaufnahme fehlt",
+      filename: "06_roof_corrugated_fibre_cement_1984.jpg",
+      suggestedNote: "Faserzement Wellplatten Baujahr 1984, Nahaufnahme fehlt",
       visualTag: "corrugated_fibre_cement_roof",
     },
     gas_boiler_tank: {

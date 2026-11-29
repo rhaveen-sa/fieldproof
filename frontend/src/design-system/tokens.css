@@ -47,10 +47,10 @@
   --fp-status-human-bg: #0a0a0a;
   --fp-status-human-border: #0a0a0a;
 
-  --fp-status-hazard: #ff4f00;
-  --fp-status-hazard-fg: #0a0a0a;
-  --fp-status-hazard-bg: #ff4f00;
-  --fp-status-hazard-border: #0a0a0a;
+  --fp-status-hazard: var(--fp-danger);
+  --fp-status-hazard-fg: var(--fp-danger-fg);
+  --fp-status-hazard-bg: var(--fp-danger);
+  --fp-status-hazard-border: var(--fp-danger);
 
   --fp-status-ok: #0f7b3f;
   --fp-status-ok-fg: #0f7b3f;
@@ -127,10 +127,10 @@
   --fp-status-human-bg: #f5f4f0;
   --fp-status-human-border: #f5f4f0;
 
-  --fp-status-hazard: #ff4f00;
-  --fp-status-hazard-fg: #0a0a0a;
-  --fp-status-hazard-bg: #ff4f00;
-  --fp-status-hazard-border: #ff4f00;
+  --fp-status-hazard: var(--fp-danger);
+  --fp-status-hazard-fg: var(--fp-danger-fg);
+  --fp-status-hazard-bg: var(--fp-danger);
+  --fp-status-hazard-border: var(--fp-danger);
 
   --fp-status-ok: #2fb867;
   --fp-status-ok-fg: #2fb867;
@@ -160,6 +160,16 @@
   text-transform: uppercase;
 }
 
+/* Buttons and links: sans, sentence case. Never looks like a mono label. */
+.fp-action {
+  font-family: var(--fp-font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+
 /* 10px mono annotation */
 .fp-micro {
   font-family: var(--fp-font-mono);
@@ -179,11 +189,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 45° ink + orange hazard stripes */
+/* 45° ink + red hazard stripes. Orange is for capture only. */
 .fp-hazard-stripes {
   background-image: repeating-linear-gradient(
     -45deg,
-    var(--fp-accent) 0 8px,
+    var(--fp-danger) 0 8px,
     #0a0a0a 8px 16px
   );
 }

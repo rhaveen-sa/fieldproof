@@ -135,7 +135,7 @@ export function computeLiveChecklistValues(params: {
   if (allHazards.has("METER_CABINET_REPLACEMENT") || combinedText.includes("diazed") || combinedText.includes("kein sls")) {
     values.meter_cabinet_replacement_needed = { value: "Yes", status: "filled", note: "VDE-AR-N-4100" };
   }
-  if (allHazards.has("ASBESTOS_SUSPICION") || combinedText.includes("eternit")) {
+  if (allHazards.has("ASBESTOS_SUSPICION") || combinedText.includes("eternit") || combinedText.includes("wellplatten")) {
     values.roof_tile_type = { value: "Corrugated fibre cement", status: "filled", note: "TRGS-519" };
   }
   const yearMatch = combinedText.match(/\b(19[5-9]\d|20[0-2]\d)\b/);

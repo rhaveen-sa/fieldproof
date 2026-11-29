@@ -17,7 +17,7 @@ export interface SiteVisitFormProps {
   onSignedChange: (signed: boolean) => void;
 }
 
-/** One question or photo per row, grouped like the Reonic checklist. */
+/** One question or photo per row, grouped like the office checklist. */
 export function SiteVisitForm({
   sections,
   answers,
@@ -89,12 +89,7 @@ function FormItem({
           onChange={(e) => onSignedChange(e.target.checked)}
           className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--fp-accent)]"
         />
-        <span>
-          <span className="block font-semibold">{item.label}</span>
-          <span className="mt-0.5 block text-sm text-ink-muted">
-            The customer checked the findings and signed. Only a person can tick this.
-          </span>
-        </span>
+        <span className="font-semibold">{item.label}</span>
       </label>
     );
   }
@@ -107,7 +102,7 @@ function FormItem({
     <fieldset className="min-w-0">
       <legend className="text-base font-semibold leading-snug text-ink">
         {item.label}
-        {item.required && <span className="ml-1 text-accent-text" aria-label="required">*</span>}
+        {item.required && <span className="ml-1 text-ink-muted" aria-label="required">*</span>}
       </legend>
       {item.description && <p className="mt-0.5 text-sm leading-snug text-ink-muted">{item.description}</p>}
 
@@ -234,8 +229,10 @@ function PhotoItem({
           onClick={onTakePhoto}
           aria-label={`${done ? "Retake" : "Take"} photo: ${item.label}`}
           className={cn(
-            "fp-label inline-flex min-h-[44px] items-center gap-1.5 px-3 transition-colors duration-150",
-            done ? "bg-surface-muted text-ink" : "bg-ink text-surface"
+            "fp-action inline-flex min-h-[44px] items-center gap-1.5 px-3 transition-colors duration-150",
+            done
+              ? "bg-surface-muted text-ink"
+              : "border border-[#0a0a0a] bg-accent text-accent-foreground active:bg-[#0a0a0a] active:text-accent"
           )}
         >
           <Camera className="h-4 w-4" aria-hidden="true" />

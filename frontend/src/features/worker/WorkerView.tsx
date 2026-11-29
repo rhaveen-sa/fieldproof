@@ -1,35 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CaptureButton, SurfaceShell } from "@/design-system";
-import {
-  finishVisitAndReconcile,
-  isLoopbackApiBase,
-  isStandaloneMobileMode,
-  postOfflineAuditPhoto,
-  syncQueuedPhotoToBackend,
-  transcribeVoiceNote,
-} from "@/lib/api";
-import {
-  analyzePhotoQualityInBrowser,
-  createSyntheticDemoPhoto,
-  type CanvasQualityResult,
-  type SyntheticSampleKind,
-} from "@/lib/canvasQuality";
-import { DEMO_VISITS } from "@/lib/mockData";
+import { Camera } from "lucide-react";
+import { SurfaceShell } from "@/design-system";
+import { isStandaloneMobileMode, postOfflineAuditPhoto, transcribeVoiceNote } from "@/lib/api";
+import { analyzePhotoQualityInBrowser, type CanvasQualityResult } from "@/lib/canvasQuality";
 import { MOCK_SCHEMA } from "@/lib/mockSchema";
-import {
-  dataUrlToFile,
-  enqueueCapture,
-  flushOfflineQueue,
-  listQueuedCaptures,
-  type QueuedCapture,
-} from "@/lib/offlineQueue";
-import { ALL_TRADES, getHazardMeta, plainRisk, TRADE_META } from "@/lib/tradeHazardMeta";
+import { enqueueCapture } from "@/lib/offlineQueue";
+import { getHazardMeta, plainRisk } from "@/lib/tradeHazardMeta";
 import type {
   OfflineAuditEnvelope,
   PhotoAction,
   TradeType,
   TranscriptSegment,
-  VisitAuditResult,
   VoiceTranscribeResponse,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -37,6 +18,7 @@ import { DeviceDictation, isDeviceDictationAvailable, type DictationLanguage } f
 import { LiveCameraModal } from "./LiveCameraModal";
 import { computeLiveChecklistValues, type ChecklistAnswer, type LivePhotoEntry } from "./liveChecklist";
 import { LiveTranscriptionStream } from "./liveTranscription";
+import { TextAction } from "./actions";
 import { SiteVisitForm } from "./SiteVisitForm";
 import { StartInspection } from "./StartInspection";
 import { useVoiceRecorder } from "./useVoiceRecorder";
@@ -56,45 +38,6 @@ const REQUIRED_SLOTS_BY_TRADE: Record<TradeType, string[]> = {
   HEMS: ["photos_meter_cabinet", "wall_penetration_inside"],
   GRID_REGISTRATION: ["photos_meter_cabinet", "photo_house_connection_box"],
 };
-
-const SHORTHAND_CHIPS: Array<{ code: string; label: string; snippet: string; ruleBadge?: string }> = [
-  { code: "HAK", label: "Main box sealed", snippet: "HAK verplombt, Hauptanschlusskasten" },
-  { code: "SLS", label: "No main switch", snippet: "kein SLS Schalter vorhanden" },
-  { code: "APZ", label: "No space for new meter", snippet: "kein APZ Feld im Schrank" },
-  { code: "ZSK", label: "Old fuse box", snippet: "ZSK alt, Diazed Schraubsicherungen auf Holzplatte" },
-  { code: "PAS", label: "Earthing bar checked", snippet: "PAS Potentialausgleichsschiene geprueft" },
-  { code: "WP", label: "Heat pump near neighbour", snippet: "WP Aussengeraet Abstand <5m zum Nachbarn" },
-  { code: "Eternit", label: "Old roof sheets (asbestos?)", snippet: "Eternit Wellplatten Baujahr 1984" },
-  {
-    code: "Leerrohr",
-    label: "No cable pipe in wall",
-    ruleBadge: "DIN-18015",
-    snippet: "Weisse Wanne Keller, kein Leerrohr, Kernbohrung noetig",
-  },
-  {
-    code: "Steuerbox",
-    label: "No internet in basement",
-    ruleBadge: "ENWG-14A",
-    snippet: "Kein LAN / kein WLAN im Keller fuer HEMS & § 14a Steuerbox",
-  },
-  {
-    code: "Bestands-PV",
-    label: "Solar already installed",
-    ruleBadge: "VDE-AR-N-4105",
-    snippet: "Bestands-PV / Balkonkraftwerk / Solarthermie vorhanden",
-  },
-];
-
-const DEMO_SAMPLES: Array<{ kind: SyntheticSampleKind; label: string }> = [
-  { kind: "diazed_sharp", label: "Photo: old fuse box" },
-  { kind: "cabinet_blurry", label: "Photo: blurry fuse box" },
-  { kind: "hak_glare", label: "Photo: flash glare" },
-  { kind: "basement_dark", label: "Photo: too dark" },
-  { kind: "finger_lens", label: "Photo: finger on lens" },
-  { kind: "blurred_plate", label: "Photo: unreadable label" },
-  { kind: "eternit_roof", label: "Photo: old roof (1984)" },
-  { kind: "gas_boiler_tank", label: "Photo: gas tank owner forgot" },
-];
 
 type AuditLogEntry = LivePhotoEntry;
 
@@ -126,27 +69,18 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const standaloneMobile = isStandaloneMobileMode();
   const [cameraModalOpen, setCameraModalOpen] = useState(false);
-  const [visitId, setVisitId] = useState("visit_01");
+  const visitId = "visit_01";
   /** The form row whose photo button was tapped last. The next photo is filed there. */
   const photoTargetRef = useRef<string | undefined>(undefined);
   const [answers, setAnswers] = useState<Record<string, ChecklistAnswer>>({});
   const [auditError, setAuditError] = useState<string | null>(null);
   const [keptAnywayIds, setKeptAnywayIds] = useState<string[]>([]);
   const [overriddenSlotByEntry, setOverriddenSlotByEntry] = useState<Record<string, string>>({});
-  const [verifyingVisit, setVerifyingVisit] = useState(false);
-  const [verifiedResult, setVerifiedResult] = useState<VisitAuditResult | null>(null);
-  const [verifiedSource, setVerifiedSource] = useState<"live" | "mock_fallback" | null>(null);
-  const [trades, setTrades] = useState<TradeType[]>(["PV", "HEAT_PUMP"]);
+  const [trades] = useState<TradeType[]>(["PV", "HEAT_PUMP"]);
   const [capturedSlots, setCapturedSlots] = useState<string[]>([]);
   const [fieldNote, setFieldNote] = useState("");
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
   const [history, setHistory] = useState<AuditLogEntry[]>([]);
-  const [isOnline, setIsOnline] = useState<boolean>(
-    typeof navigator !== "undefined" ? navigator.onLine : true
-  );
-  const [queued, setQueued] = useState<QueuedCapture[]>([]);
-  const [syncing, setSyncing] = useState(false);
-  const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [resolvedConflicts, setResolvedConflicts] = useState<string[]>([]);
   const [onSiteSigned, setOnSiteSigned] = useState(false);
   const pendingJobsRef = useRef<QueuedAuditJob[]>([]);
@@ -158,10 +92,8 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   const visitIdRef = useRef(visitId);
   visitIdRef.current = visitId;
   const [phase, setPhase] = useState<"start" | "inspecting" | "review">("start");
-  const [moreOpen, setMoreOpen] = useState(false);
   const [starting, setStarting] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
-  const [recordingNotice, setRecordingNotice] = useState<string | null>(null);
   const [transcript, setTranscript] = useState<VoiceTranscribeResponse | null>(null);
   const audioRef = useRef<Blob | null>(null);
   const liveRef = useRef<LiveTranscriptionStream | null>(null);
@@ -188,18 +120,6 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
     const id = window.setInterval(() => setElapsedMs(Date.now() - startedAtRef.current), 250);
     return () => window.clearInterval(id);
   }, [recActive]);
-
-  useEffect(() => {
-    void listQueuedCaptures().then(setQueued);
-    const onOnline = () => setIsOnline(true);
-    const onOffline = () => setIsOnline(false);
-    window.addEventListener("online", onOnline);
-    window.addEventListener("offline", onOffline);
-    return () => {
-      window.removeEventListener("online", onOnline);
-      window.removeEventListener("offline", onOffline);
-    };
-  }, []);
 
   const liveChecklist = useMemo(
     () =>
@@ -266,6 +186,20 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
       : liveChecklist.sections;
   }, [liveChecklist.sections, requiredSlots, history, overriddenSlotByEntry, capturedSlots]);
 
+  /** One count for the whole form: questions and photos done, out of all shown. */
+  const formSummary = useMemo(() => {
+    const items = formSections.flatMap((sec) => sec.items);
+    return { filled: items.filter((i) => i.status === "filled").length, total: items.length };
+  }, [formSections]);
+
+  /** The first open photo, then the first open question. The signature waits for the review. */
+  const nextItem = useMemo(() => {
+    const open = formSections
+      .flatMap((sec) => sec.items)
+      .filter((i) => i.type !== "Signature" && i.status !== "filled" && i.status !== "analyzing");
+    return open.find((i) => i.type === "Image") ?? open[0] ?? null;
+  }, [formSections]);
+
   /** Questions (not photos, not the signature) that still have no value. */
   const openQuestions = useMemo(
     () =>
@@ -280,7 +214,6 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
     [requiredSlots, capturedSlots]
   );
 
-  const capturedCount = requiredSlots.length - missingSlots.length;
   const requiredSlotsRef = useRef<string[]>(requiredSlots);
   requiredSlotsRef.current = requiredSlots;
 
@@ -505,19 +438,6 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
     goFix,
   ]);
 
-  const toggleTrade = (trade: TradeType) => {
-    setTrades((prev) => {
-      if (prev.includes(trade)) {
-        return prev.length > 1 ? prev.filter((t) => t !== trade) : prev;
-      }
-      return [...prev, trade];
-    });
-  };
-
-  const appendChip = (snippet: string) => {
-    setFieldNote((prev) => (prev.trim() ? `${prev.trim()}; ${snippet}` : snippet));
-  };
-
   /** Serial background worker (1 concurrent request) so 16 GB M4 SLM_PARALLEL=1 is never overloaded. */
   const drainAuditQueue = useCallback(async () => {
     if (queueRunningRef.current) return;
@@ -557,12 +477,6 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
               assigned_slot: envelope.audit.assigned_slot,
               photo_action: envelope.audit.photo_action,
             });
-            setQueued(await listQueuedCaptures());
-            setSyncNotice(
-              standaloneMobile
-                ? "Audited on-device (<50ms) and saved to local mobile queue."
-                : "Saved locally to IndexedDB queue for sync when back online."
-            );
           }
 
           if (envelope.audit.photo_action === "ACCEPT" && envelope.audit.assigned_slot !== "unknown") {
@@ -586,7 +500,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
     } finally {
       queueRunningRef.current = false;
     }
-  }, [standaloneMobile]);
+  }, []);
 
   const enqueuePhotos = async (files: File[], noteOverride?: string, visualTag?: string, targetSlot?: string) => {
     setAuditError(null);
@@ -652,45 +566,6 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
     }
   };
 
-  const handleFinishVisitGemini = async () => {
-    setVerifyingVisit(true);
-    try {
-      const notes = [transcript?.text?.trim(), fieldNote.trim()].filter((n): n is string => Boolean(n));
-      const res = await finishVisitAndReconcile(visitId, { voiceNotes: notes });
-      setVerifiedResult(res.data);
-      setVerifiedSource(res.source);
-    } finally {
-      setVerifyingVisit(false);
-    }
-  };
-
-  const handleSyncQueue = async () => {
-    setSyncing(true);
-    setSyncNotice(null);
-    try {
-      const result = await flushOfflineQueue(async (item) => {
-        const file = dataUrlToFile(item.data_url, item.filename, item.mime_type);
-        return syncQueuedPhotoToBackend({
-          file,
-          trades: item.trades,
-          capturedSlots: item.captured_slots,
-          availableSlots: item.available_slots,
-          fieldNote: item.field_note,
-          visualTag: item.visual_tag,
-          visitId,
-        });
-      });
-      setQueued(await listQueuedCaptures());
-      setSyncNotice(
-        result.synced > 0
-          ? `Synced ${result.synced} queued capture(s) to ${visitId} (${result.remaining} remaining).`
-          : `Backend unreachable or offline — ${result.remaining} capture(s) safely kept in local queue.`
-      );
-    } finally {
-      setSyncing(false);
-    }
-  };
-
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
     e.target.value = "";
@@ -713,17 +588,23 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
     }
   };
 
+  /** The "Next" control: a photo opens the camera for that row, a question scrolls to it. */
+  const goNext = () => {
+    if (!nextItem) return;
+    if (nextItem.type === "Image") {
+      openPhotoFor(nextItem.id, "camera");
+      return;
+    }
+    const el = document.getElementById(`fp-item-${nextItem.id}`);
+    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+    el?.focus({ preventScroll: true });
+  };
+
   const setAnswer = (itemId: string, value: ChecklistAnswer) => {
     setAnswers((prev) => ({ ...prev, [itemId]: value }));
   };
 
-  const handleDemoSample = async (kind: SyntheticSampleKind) => {
-    const { file, suggestedNote, visualTag } = await createSyntheticDemoPhoto(kind);
-    setFieldNote(suggestedNote);
-    await enqueuePhotos([file], suggestedNote, visualTag);
-  };
-
-  const progressPct = Math.round((liveChecklist.summary.filled / Math.max(1, liveChecklist.summary.total)) * 100);
+  const progressPct = Math.round((formSummary.filled / Math.max(1, formSummary.total)) * 100);
   const firstMissing = missingSlots[0];
   const latestAudit = latest?.envelope?.audit ?? null;
   const qaIssues = latest
@@ -762,7 +643,6 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
 
   const handleStart = async (withRecording: boolean) => {
     setStarting(true);
-    setRecordingNotice(null);
     try {
       if (withRecording) {
         const startedAt = Date.now();
@@ -798,7 +678,6 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           setRecActive(true);
           setElapsedMs(0);
         } else {
-          setRecordingNotice("Microphone unavailable. Continuing without recording.");
         }
       }
       setPhase("inspecting");
@@ -837,13 +716,11 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
       }
       const segments = [...gradiumSegments, ...deviceSegments].sort((a, b) => a.start_s - b.start_s);
       if (segments.length === 0) {
-        if (gradiumOk) setRecordingNotice(null);
         setTranscript(
           gradium ?? { text: "", segments: [], mode: "offline_fallback", provider: "none", error: "Nothing was transcribed" }
         );
         return;
       }
-      if (!audioRef.current) setRecordingNotice(null);
       setTranscript({
         ...(gradiumOk ? gradium : {}),
         text: segments.map((seg) => seg.text).join(" "),
@@ -872,7 +749,6 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
       deviceSegmentsRef.current = dictation ? await dictation.stop() : [];
       const streamed = live ? await live.finish() : null;
       if (streamed && deviceSegmentsRef.current.length === 0) {
-        setRecordingNotice(null);
         setTranscript(streamed);
         return;
       }
@@ -888,7 +764,6 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
 
   const recording = recActive;
   const transcriptFailed = transcript !== null && transcript.mode === "offline_fallback";
-  const transcriptPending = transcript !== null && !transcriptFailed && Boolean(transcript.error) && Boolean(audioRef.current);
 
   if (phase === "start") {
     const start = (
@@ -936,7 +811,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   }
 
   const content = (
-    <div className={cn("flex flex-col gap-10", !embedded && "pb-36")}>
+    <div className={cn("flex flex-col gap-8", !embedded && "pb-28")}>
       {/* Recording state */}
       <div className="flex items-center justify-between gap-3">
         {recording ? (
@@ -945,211 +820,200 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
             Recording · {formatElapsed(elapsedMs)}
           </p>
         ) : (
-          <p className="fp-label text-ink-muted">
-            {transcribing ? "Transcribing…" : "Not recording"}
-          </p>
+          <p className="fp-label text-ink-muted">{transcribing ? "Transcribing…" : "Not recording"}</p>
         )}
-        {recording && (
-          <button
-            type="button"
-            onClick={() => void handleStopRecording()}
-            className="fp-label min-h-[44px] px-2 text-ink underline-offset-4 hover:underline"
-          >
-            Stop
-          </button>
-        )}
+        {recording && <TextAction onClick={() => void handleStopRecording()}>Stop</TextAction>}
       </div>
-      {recordingNotice && <p className="-mt-8 text-sm text-ink-muted">{recordingNotice}</p>}
 
-      {/* Step 1: one form with every question and photo */}
-      <section id="fp-progress" tabIndex={-1} aria-label="Visit progress" className="-mt-4 outline-none">
-        <p className="fp-label text-ink-muted">Step 1 of 2 · Site details</p>
-        <p className="fp-display mt-2 text-[4rem] text-ink">
-          {liveChecklist.summary.filled}
-          <span className="text-ink-muted">/{liveChecklist.summary.total}</span>
-        </p>
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-          <p className="fp-label text-ink-muted">
-            Answered · {capturedCount}/{requiredSlots.length} photos
-          </p>
+      {/* Step 1: one control for what comes next, with the only count */}
+      <section id="fp-progress" tabIndex={-1} aria-label="Visit progress" className="-mt-4 space-y-3 outline-none">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="fp-label text-ink-muted">Step 1 of 2 · Site details</p>
           {pendingAnalysisCount > 0 && (
             <p role="status" className="fp-micro text-ink-muted">
               Checking {pendingAnalysisCount} photo{pendingAnalysisCount === 1 ? "" : "s"}…
             </p>
           )}
         </div>
+        <button
+          type="button"
+          onClick={goNext}
+          disabled={!nextItem}
+          data-testid="next-item"
+          className={cn(
+            "flex min-h-[72px] w-full items-center justify-between gap-4 border-2 px-4 py-3 text-left transition-colors duration-150",
+            nextItem?.type === "Image"
+              ? "border-[#0a0a0a] bg-accent text-accent-foreground active:bg-[#0a0a0a] active:text-accent"
+              : "border-ink bg-surface text-ink active:bg-ink active:text-surface",
+            !nextItem && "border-border-subtle"
+          )}
+        >
+          <span className="min-w-0">
+            <span className="fp-micro block opacity-70">
+              {nextItem ? (nextItem.type === "Image" ? "Next photo" : "Next question") : "Site details"}
+            </span>
+            <span className="mt-0.5 block truncate text-xl font-bold leading-tight tracking-[-0.02em]">
+              {nextItem ? `Next: ${shortItemLabel(nextItem.label)}` : "All items done"}
+            </span>
+          </span>
+          <span className="flex shrink-0 items-center gap-2">
+            <span className="font-mono text-lg font-semibold tabular-nums">
+              {formSummary.filled}/{formSummary.total}
+            </span>
+            {nextItem?.type === "Image" ? (
+              <Camera className="h-5 w-5" aria-hidden="true" />
+            ) : nextItem ? (
+              <span aria-hidden="true">→</span>
+            ) : null}
+          </span>
+        </button>
         <div
-          className="mt-3 h-1.5 w-full bg-surface-muted"
+          className="h-1 w-full bg-surface-muted"
           role="progressbar"
           aria-valuemin={0}
-          aria-valuemax={liveChecklist.summary.total}
-          aria-valuenow={liveChecklist.summary.filled}
-          aria-label="Checklist items answered"
+          aria-valuemax={formSummary.total}
+          aria-valuenow={formSummary.filled}
+          aria-label="Checklist items done"
         >
           <div className="h-full bg-ink transition-[width] duration-300" style={{ width: `${progressPct}%` }} />
         </div>
       </section>
 
-          {/* Latest result (renders immediately <50ms with Canvas QA while CLIP/SLM runs in background) */}
-          {auditError && <p className="-mt-6 text-sm leading-snug text-status-conflict">{auditError}</p>}
-          {latest && (
-            <section id="fp-latest-result" tabIndex={-1} aria-label="Latest photo result" className="space-y-4 outline-none">
-              <div className="flex items-center gap-4">
-                <img
-                  src={latest.previewUrl}
-                  alt={latest.filename}
-                  className="h-16 w-16 shrink-0 object-cover"
-                />
-                <div className="min-w-0 flex-1">
-                  <p
-                    className={cn(
-                      "text-xl font-bold leading-tight tracking-[-0.02em]",
-                      !latestAudit
-                        ? "text-ink-muted"
-                        : latestAudit.photo_action === "ACCEPT"
-                          ? "text-ink"
-                          : "text-accent-text"
-                    )}
-                  >
-                    {latest.status === "analyzing"
-                      ? "Analyzing…"
-                      : latestAudit
-                        ? ACTION_COPY[latestAudit.photo_action]
-                        : "Captured"}
-                  </p>
-                  <p className="mt-1 truncate text-sm text-ink-muted">
-                    {latestAudit
-                      ? humanizeSlot(overriddenSlotByEntry[latest.id] ?? latestAudit.assigned_slot)
-                      : formatPhotoCaption(latest.filename, history.length)}
-                    {qaIssues.length > 0 && <> · {qaIssues.join(", ")}</>}
-                    {typeof latest.envelope?.vision_confidence === "number" && (
-                      <> · photo matches ({Math.round(latest.envelope.vision_confidence * 100)}% sure)</>
-                    )}
-                  </p>
+      {/* Latest photo: a found risk leads, above the photo verdict */}
+      {auditError && <p className="-mt-4 text-sm leading-snug text-status-conflict">{auditError}</p>}
+      {latest && (
+        <section id="fp-latest-result" tabIndex={-1} aria-label="Latest photo result" className="space-y-4 outline-none">
+          {latestAudit?.hazards.map((h) => {
+            const meta = getHazardMeta(h.code, h.rule);
+            return (
+              <div
+                key={h.code}
+                data-testid="hazard-alert"
+                className="flex gap-3 border-2 border-status-hazard p-3"
+                title={`${meta.ruleBadge} · ${h.code}`}
+              >
+                <span aria-hidden="true" className="fp-hazard-stripes w-2 shrink-0" />
+                <div className="min-w-0">
+                  <p className="fp-micro text-status-hazard">▲ Risk found</p>
+                  <p className="mt-1 text-xl font-bold leading-tight tracking-[-0.02em] text-ink">{meta.shortTitle}</p>
+                  <p className="mt-1 text-sm leading-snug text-ink">{meta.meaning}</p>
+                  {h.risk_eur > 0 && (
+                    <p className="mt-1 text-sm font-semibold leading-snug text-status-hazard">{plainRisk(h.risk_eur)}</p>
+                  )}
                 </div>
               </div>
+            );
+          })}
 
-              {/* 1-tap manual slot assignment so progress never stalls on opaque filenames */}
-              {latestAudit && (
-                <label className="flex min-w-0 items-center gap-3 text-xs text-ink-muted">
-                  <span className="fp-micro shrink-0">Assign to slot</span>
-                  <select
-                    aria-label="Assign photo to slot"
-                    value={overriddenSlotByEntry[latest.id] ?? latestAudit.assigned_slot}
-                    onChange={(e) => assignEntryToSlot(latest.id, e.target.value)}
-                    className="min-w-0 flex-1 bg-surface-muted px-2.5 py-1.5 font-mono text-base sm:text-xs text-ink"
-                  >
-                    <option value="unknown">Unassigned</option>
-                    {requiredSlots.map((slot) => (
-                      <option key={slot} value={slot}>
-                        {humanizeSlot(slot)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-
-              {/* Option A CLIP Non-Blocking Plain-Text Advisory (Auto-Refile / Unrelated Subject) */}
-              {latest.envelope &&
-                (latest.envelope.slot_mismatch ||
-                  latest.envelope.unrelated_subject ||
-                  latest.envelope.advisory_warning) && (
-                  <div role="status" className="flex gap-3">
-                    <span aria-hidden="true" className="w-1 shrink-0 bg-amber-500" />
-                    <div className="min-w-0 space-y-1.5">
-                      <p className="text-sm font-medium leading-snug text-ink">
-                        {latest.envelope.unrelated_subject
-                          ? "Unrelated subject detected — retake or keep anyway."
-                          : latest.envelope.slot_mismatch &&
-                              latest.envelope.auto_refiled_to &&
-                              latest.envelope.expected_slot
-                            ? `Auto-filed to ${humanizeSlot(latest.envelope.auto_refiled_to)} (looks like ${humanizeSlot(latest.envelope.auto_refiled_to)}, not ${humanizeSlot(latest.envelope.expected_slot)}).`
-                            : latest.envelope.advisory_warning}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-3">
-                        {latest.envelope.slot_mismatch &&
-                          latest.envelope.expected_slot &&
-                          overriddenSlotByEntry[latest.id] !== latest.envelope.expected_slot && (
-                            <button
-                              type="button"
-                              onClick={() => assignEntryToSlot(latest.id, latest.envelope!.expected_slot!)}
-                              className="fp-label min-h-[40px] text-ink underline underline-offset-4"
-                            >
-                              Keep in {humanizeSlot(latest.envelope.expected_slot)} anyway
-                            </button>
-                          )}
-                        {latest.envelope.slot_mismatch &&
-                          latest.envelope.expected_slot &&
-                          overriddenSlotByEntry[latest.id] === latest.envelope.expected_slot && (
-                            <p className="fp-label text-ink-muted">
-                              ✓ Kept in {humanizeSlot(latest.envelope.expected_slot)}
-                            </p>
-                          )}
-                        {latest.envelope.unrelated_subject && !keptAnywayIds.includes(latest.id) && (
-                          <button
-                            type="button"
-                            onClick={() => keepPhotoAnyway(latest)}
-                            className="fp-label min-h-[40px] text-ink underline underline-offset-4"
-                          >
-                            Keep photo anyway
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-              {latestAudit &&
-                latestAudit.photo_action !== "ACCEPT" &&
-                (keptAnywayIds.includes(latest.id) ? (
-                  <p className="fp-label text-ink-muted">✓ Kept with QA warning</p>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => keepPhotoAnyway(latest)}
-                    className="fp-label -mt-2 min-h-[44px] text-ink underline underline-offset-4"
-                  >
-                    Keep photo anyway
-                  </button>
-                ))}
-
-              {latestAudit?.hazards.map((h) => {
-                const meta = getHazardMeta(h.code, h.rule);
-                return (
-                  <div key={h.code} className="flex gap-3">
-                    <span aria-hidden="true" className="fp-hazard-stripes w-1.5 shrink-0" />
-                    <div className="min-w-0">
-                      <p className="text-base font-semibold text-ink" title={`${meta.ruleBadge} · ${h.code}`}>▲ {meta.shortTitle}</p>
-                      <p className="mt-0.5 text-sm leading-snug text-ink">{meta.meaning}</p>
-                      {h.risk_eur > 0 && (
-                        <p className="mt-0.5 text-sm font-semibold leading-snug text-status-hazard">{plainRisk(h.risk_eur)}</p>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-
-              {latestAudit?.source_conflict.has_conflict && !resolvedConflicts.includes(latest.id) && (
-                <div className="space-y-2">
-                  <p className="text-sm leading-snug text-ink">
-                    <span className="font-semibold text-status-conflict">≠ Said vs. shows: </span>
-                    {latestAudit.source_conflict.detail}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setResolvedConflicts((prev) => [...prev, latest.id])}
-                    className="fp-label min-h-[44px] text-ink underline underline-offset-4"
-                  >
-                    Trust the photo
-                  </button>
-                </div>
-              )}
-
-              {latestAudit && (
-                <p className="text-base leading-snug text-ink-muted">{latestAudit.spoken_prompt}</p>
-              )}
-            </section>
+          {latestAudit?.source_conflict.has_conflict && !resolvedConflicts.includes(latest.id) && (
+            <div className="space-y-1 border-l-4 border-status-conflict pl-3">
+              <p className="text-base leading-snug text-ink">
+                <span className="font-semibold text-status-conflict">Said vs. photo: </span>
+                {latestAudit.source_conflict.detail}
+              </p>
+              <TextAction onClick={() => setResolvedConflicts((prev) => [...prev, latest.id])}>
+                Trust the photo
+              </TextAction>
+            </div>
           )}
+
+          <div className="flex items-center gap-4">
+            <img src={latest.previewUrl} alt={latest.filename} className="h-14 w-14 shrink-0 object-cover" />
+            <div className="min-w-0 flex-1">
+              <p
+                className={cn(
+                  "text-base font-semibold leading-tight",
+                  !latestAudit || latestAudit.photo_action !== "ACCEPT" ? "text-ink" : "text-ink-muted"
+                )}
+              >
+                {latest.status === "analyzing"
+                  ? "Checking photo…"
+                  : latestAudit
+                    ? ACTION_COPY[latestAudit.photo_action]
+                    : "Captured"}
+              </p>
+              <p className="mt-0.5 truncate text-sm text-ink-muted">
+                {latestAudit
+                  ? humanizeSlot(overriddenSlotByEntry[latest.id] ?? latestAudit.assigned_slot)
+                  : formatPhotoCaption(latest.filename, history.length)}
+                {qaIssues.length > 0 && <> · {qaIssues.join(", ")}</>}
+                {typeof latest.envelope?.vision_confidence === "number" && (
+                  <> · photo matches ({Math.round(latest.envelope.vision_confidence * 100)}% sure)</>
+                )}
+              </p>
+            </div>
+          </div>
+
+          {/* Manual slot assignment so progress never stalls on opaque filenames */}
+          {latestAudit && (
+            <label className="flex min-w-0 items-center gap-3 text-xs text-ink-muted">
+              <span className="fp-micro shrink-0">Filed under</span>
+              <select
+                aria-label="Assign photo to slot"
+                value={overriddenSlotByEntry[latest.id] ?? latestAudit.assigned_slot}
+                onChange={(e) => assignEntryToSlot(latest.id, e.target.value)}
+                className="min-w-0 flex-1 bg-surface-muted px-2.5 py-1.5 text-base text-ink sm:text-sm"
+              >
+                <option value="unknown">Unassigned</option>
+                {requiredSlots.map((slot) => (
+                  <option key={slot} value={slot}>
+                    {humanizeSlot(slot)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {/* Non-blocking advisory (auto-refile or unrelated subject) */}
+          {latest.envelope &&
+            (latest.envelope.slot_mismatch || latest.envelope.unrelated_subject || latest.envelope.advisory_warning) && (
+              <div role="status" className="flex gap-3">
+                <span aria-hidden="true" className="w-1 shrink-0 bg-ink-muted" />
+                <div className="min-w-0 space-y-1">
+                  <p className="text-sm font-medium leading-snug text-ink">
+                    {latest.envelope.unrelated_subject
+                      ? "This photo does not look like a checklist item. Retake it or keep it anyway."
+                      : latest.envelope.slot_mismatch && latest.envelope.auto_refiled_to && latest.envelope.expected_slot
+                        ? `Auto-filed to ${humanizeSlot(latest.envelope.auto_refiled_to)} (looks like ${humanizeSlot(latest.envelope.auto_refiled_to)}, not ${humanizeSlot(latest.envelope.expected_slot)}).`
+                        : latest.envelope.advisory_warning}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    {latest.envelope.slot_mismatch &&
+                      latest.envelope.expected_slot &&
+                      overriddenSlotByEntry[latest.id] !== latest.envelope.expected_slot && (
+                        <TextAction onClick={() => assignEntryToSlot(latest.id, latest.envelope!.expected_slot!)}>
+                          Keep in {humanizeSlot(latest.envelope.expected_slot)} anyway
+                        </TextAction>
+                      )}
+                    {latest.envelope.slot_mismatch &&
+                      latest.envelope.expected_slot &&
+                      overriddenSlotByEntry[latest.id] === latest.envelope.expected_slot && (
+                        <p className="text-sm text-ink-muted">✓ Kept in {humanizeSlot(latest.envelope.expected_slot)}</p>
+                      )}
+                    {latest.envelope.unrelated_subject && !keptAnywayIds.includes(latest.id) && (
+                      <TextAction onClick={() => keepPhotoAnyway(latest)}>Keep photo anyway</TextAction>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+          {latestAudit &&
+            latestAudit.photo_action !== "ACCEPT" &&
+            (keptAnywayIds.includes(latest.id) ? (
+              <p className="text-sm text-ink-muted">✓ Kept with QA warning</p>
+            ) : (
+              <TextAction onClick={() => keepPhotoAnyway(latest)} className="-mt-2">
+                Keep photo anyway
+              </TextAction>
+            ))}
+
+          {/* The spoken hint can carry rule codes, so it only shows when no risk card leads */}
+          {latestAudit && latestAudit.hazards.length === 0 && (
+            <p className="text-base leading-snug text-ink-muted">{latestAudit.spoken_prompt}</p>
+          )}
+        </section>
+      )}
 
       <SiteVisitForm
         sections={formSections}
@@ -1161,25 +1025,22 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         onSignedChange={setOnSiteSigned}
       />
 
+      <section aria-label="Field notes" className="space-y-2">
+        <label htmlFor="fp-note" className="fp-label block border-b-2 border-ink pb-2 text-ink">
+          Field notes
+        </label>
+        <p className="text-sm leading-snug text-ink-muted">Anything the office should know that the form does not ask.</p>
+        <textarea
+          id="fp-note"
+          rows={4}
+          value={fieldNote}
+          onChange={(e) => setFieldNote(e.target.value)}
+          placeholder="For example: owner wants the battery in the garage"
+          className="w-full resize-y bg-surface-muted px-3 py-2 text-base text-ink placeholder:text-ink-muted focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-[var(--fp-accent)]"
+        />
+      </section>
+
       {/* Transcript (after recording ends) */}
-      {transcriptFailed && (
-        <div className="space-y-2">
-          <p className="text-sm leading-snug text-ink-muted">
-            Transcription failed{transcript?.error ? `: ${transcript.error}` : "."} The recording is
-            kept on this phone.
-          </p>
-          {audioRef.current && (
-            <button
-              type="button"
-              disabled={transcribing}
-              onClick={() => void runTranscription()}
-              className="fp-label min-h-[44px] text-ink underline underline-offset-4 disabled:text-ink-muted"
-            >
-              {transcribing ? "Transcribing…" : "Try again"}
-            </button>
-          )}
-        </div>
-      )}
       {transcript && !transcriptFailed && (
         <details className="group">
           <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-3">
@@ -1219,201 +1080,6 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           </ol>
         </details>
       )}
-      {transcriptPending && (
-        <div className="-mt-6 space-y-1">
-          <p className="text-sm leading-snug text-ink-muted">
-            Part of this visit was transcribed offline. The recording is kept on this phone.
-          </p>
-          <button
-            type="button"
-            disabled={transcribing}
-            onClick={() => void runTranscription()}
-            className="fp-label min-h-[44px] text-ink underline underline-offset-4 disabled:text-ink-muted"
-          >
-            {transcribing ? "Transcribing…" : "Transcribe with Gradium"}
-          </button>
-        </div>
-      )}
-
-      {/* Everything else, out of the way */}
-      <details
-        className="group"
-        open={moreOpen}
-        onToggle={(e) => setMoreOpen(e.currentTarget.open)}
-      >
-        <summary className="fp-label flex min-h-[44px] cursor-pointer list-none items-center text-ink-muted hover:text-ink">
-          <span className="group-open:hidden">More options +</span>
-          <span className="hidden group-open:inline">Fewer options −</span>
-        </summary>
-
-        <div className="mt-4 space-y-8">
-          <label className="block">
-            <span className="fp-micro text-ink-muted">Visit</span>
-            <select
-              value={visitId}
-              onChange={(e) => {
-                setVisitId(e.target.value);
-                setVerifiedResult(null);
-              }}
-              className="mt-2 block h-11 w-full bg-surface-muted px-3 font-mono text-base text-ink"
-            >
-              {DEMO_VISITS.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.id}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <div>
-            <p className="fp-micro text-ink-muted">Trades</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {ALL_TRADES.map((trade) => {
-                const active = trades.includes(trade);
-                return (
-                  <button
-                    key={trade}
-                    type="button"
-                    aria-pressed={active}
-                    title={TRADE_META[trade].description}
-                    onClick={() => toggleTrade(trade)}
-                    className={cn(
-                      "fp-label min-h-[44px] px-3 transition-colors duration-150",
-                      active ? "bg-ink text-surface" : "bg-surface-muted text-ink-muted hover:text-ink"
-                    )}
-                  >
-                    {TRADE_META[trade].label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Captured photos filmstrip (retains up to 40 photos, tap any photo to inspect/reassign) */}
-          {history.length > 0 && (
-            <section aria-label="Captured photos" className="space-y-2">
-              <p className="fp-micro text-ink-muted">All photos ({history.length})</p>
-              <div className="flex gap-2 overflow-x-auto pb-1">
-                {history.map((item, idx) => {
-                  const selected = latest?.id === item.id;
-                  const slot = overriddenSlotByEntry[item.id] ?? item.envelope?.audit.assigned_slot;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setSelectedEntryId(item.id)}
-                      className={cn(
-                        "flex w-20 shrink-0 flex-col gap-1 text-left",
-                        selected ? "opacity-100" : "opacity-75 hover:opacity-100"
-                      )}
-                    >
-                      <div
-                        className={cn(
-                          "relative h-14 w-20 overflow-hidden bg-surface-muted",
-                          selected && "ring-2 ring-ink"
-                        )}
-                      >
-                        <img
-                          src={item.previewUrl}
-                          alt={slot && slot !== "unknown" ? humanizeSlot(slot) : `Photo ${history.length - idx}`}
-                          className="h-full w-full object-cover"
-                        />
-                        {item.status === "analyzing" && (
-                          <span className="absolute inset-x-0 bottom-0 bg-ink/80 px-1 py-0.5 text-center font-mono text-[9px] text-surface">
-                            Analyzing…
-                          </span>
-                        )}
-                      </div>
-                      <span className="truncate font-mono text-[10px] text-ink-muted">
-                        {slot && slot !== "unknown"
-                          ? humanizeSlot(slot)
-                          : formatPhotoCaption(item.filename, history.length - idx)}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-          <div>
-            <label htmlFor="fp-note" className="fp-micro block text-ink-muted">
-              Field note
-            </label>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {SHORTHAND_CHIPS.map((chip) => (
-                <button
-                  key={chip.code}
-                  type="button"
-                  title={`${chip.code}: ${chip.snippet}`}
-                  onClick={() => appendChip(chip.snippet)}
-                  className="fp-label min-h-[44px] bg-surface-muted px-3 text-ink transition-colors duration-150 active:bg-ink active:text-surface"
-                >
-                  + {chip.label}
-                </button>
-              ))}
-            </div>
-            <textarea
-              id="fp-note"
-              rows={3}
-              value={fieldNote}
-              onChange={(e) => setFieldNote(e.target.value)}
-              placeholder="ZSK alt, kein SLS, HAK verplombt…"
-              className="mt-2 w-full resize-none bg-surface-muted px-3 py-2 font-mono text-sm text-ink placeholder:text-ink-muted focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-[var(--fp-accent)]"
-            />
-          </div>
-
-          <div>
-            <p className="fp-micro text-ink-muted">Test photos</p>
-            <div className="mt-2 grid grid-cols-2 gap-1.5">
-              {DEMO_SAMPLES.map((sample) => (
-                <button
-                  key={sample.kind}
-                  type="button"
-                  onClick={() => void handleDemoSample(sample.kind)}
-                  className="min-h-[44px] bg-surface-muted px-3 py-2 text-left text-sm text-ink transition-colors duration-150 hover:bg-border-subtle"
-                >
-                  {sample.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <p className="fp-micro text-ink-muted">
-              {isOnline ? "Online" : "Offline"} · {queued.length} queued
-            </p>
-            {queued.length > 0 && !standaloneMobile && (
-              <button
-                type="button"
-                disabled={syncing || (!isOnline && !isLoopbackApiBase())}
-                onClick={() => void handleSyncQueue()}
-                className="fp-label min-h-[44px] bg-ink px-4 text-surface disabled:opacity-50"
-              >
-                {syncing ? "Syncing…" : `Sync ${queued.length} now`}
-              </button>
-            )}
-            {syncNotice && <p className="text-sm text-ink-muted">{syncNotice}</p>}
-          </div>
-
-          <div className="space-y-3">
-            <CaptureButton
-              variant="secondary"
-              label={verifyingVisit ? "Running online review" : "Finish visit & run online review"}
-              busy={verifyingVisit}
-              onClick={() => void handleFinishVisitGemini()}
-              className="min-h-[48px] w-full text-xs"
-            />
-            {verifiedResult && (
-              <p className="font-mono text-xs leading-relaxed text-ink">
-                Verified {verifiedResult.visit_id}: {verifiedResult.readiness_score}% ready ·{" "}
-                {verifiedResult.flags.length} flag(s) · {verifiedResult.conflict_count} conflict(s) (
-                {verifiedSource === "live" ? verifiedResult.pipeline_mode : "offline_preview"})
-              </p>
-            )}
-          </div>
-        </div>
-      </details>
-
       <input
         ref={fileInputRef}
         type="file"
@@ -1446,18 +1112,16 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
               : "mx-auto flex w-full max-w-md flex-col gap-1 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
           }
         >
-          <CaptureButton
-            label={pendingAnalysisCount > 0 ? "Checking photos" : "Next: check flagged points"}
-            busy={pendingAnalysisCount > 0}
+          {/* Ink, not orange: orange is for capture only */}
+          <button
+            type="button"
             disabled={pendingAnalysisCount > 0}
             onClick={() => setPhase("review")}
-            className="min-h-[56px] w-full text-sm"
-          />
-          <p className="fp-micro text-center text-ink-muted">
-            {missingSlots.length + openQuestions.length > 0
-              ? `${missingSlots.length} photo${missingSlots.length === 1 ? "" : "s"} · ${openQuestions.length} question${openQuestions.length === 1 ? "" : "s"} open`
-              : "All questions and photos done"}
-          </p>
+            className="fp-action inline-flex min-h-[56px] w-full items-center justify-center gap-2 border border-ink bg-ink px-5 text-surface transition-colors duration-150 active:bg-surface active:text-ink disabled:border-border-subtle disabled:bg-surface-muted disabled:text-ink-muted"
+          >
+            {pendingAnalysisCount > 0 ? "Checking photos…" : "Check flagged points"}
+            {pendingAnalysisCount === 0 && <span aria-hidden="true">→</span>}
+          </button>
         </div>
       </div>
 
@@ -1494,6 +1158,12 @@ const LANGUAGE_NAMES: Record<string, string> = {
   es: "Spanish",
   pt: "Portuguese",
 };
+
+/** "Photo of Roof Tile Close-up" -> "Roof tile close-up" for the Next control. */
+function shortItemLabel(label: string): string {
+  const text = label.replace(/^Photos? of (the )?/i, "").replace(/\s*\([^)]*\)$/, "");
+  return text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
+}
 
 function humanizeSlot(slot: string): string {
   const text = slot.replace(/^photos?_/, "").replace(/_/g, " ");
