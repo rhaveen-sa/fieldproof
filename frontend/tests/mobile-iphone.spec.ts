@@ -78,6 +78,12 @@ const ROUTES: RouteCheck[] = [
     enforceStrictOverflow: true,
   },
   {
+    slug: "pitch",
+    route: "./pitch",
+    expectedText: /FIELDPROOF AI|REONIC/i,
+    enforceStrictOverflow: true,
+  },
+  {
     slug: "pitch-deck",
     route: "./pitch.html",
     expectedText: /FIELDPROOF AI|REONIC/i,
@@ -566,6 +572,85 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
     await saveIphoneScreenshot(page, testInfo.project.name, "iphone15_offline_airplane_stage.png");
 
     await context.setOffline(false);
+
+    expect(telemetry.pageErrors).toEqual([]);
+    expect(telemetry.consoleErrors).toEqual([]);
+    expect(telemetry.failedStaticRequests).toEqual([]);
+    expect(telemetry.badStaticResponses).toEqual([]);
+  });
+
+  test("Reonic #1/#2/#3 demo-pack loads real 78-item schema, JPEGs, and updated Eval Lab metrics", async ({
+    page,
+  }) => {
+    const telemetry = attachTelemetry(page);
+    await page.goto("./planner", { waitUntil: "networkidle" });
+
+    // Switch through Reonic #1, #2, #3 and confirm rich reconciled data (never Offline Fallback stubs)
+    const expectedVisits: Array<{ label: string; customer: RegExp }> = [
+      { label: "Reonic #1", customer: /First appointment - heat pump and PV/i },
+      { label: "Reonic #2", customer: /First appointment - PV, battery and heat pump/i },
+      { label: "Reonic #3", customer: /First appointment - replacing oil heating with a heat pump/i },
+    ];
+
+    for (const entry of expectedVisits) {
+      const btn = page.getByRole("button", { name: entry.label });
+      await expect(btn).toBeVisible();
+      const box = await btn.boundingBox();
+      expect(box?.height ?? 0, `${entry.label} switcher should be >= 40px`).toBeGreaterThanOrEqual(40);
+      await btn.click();
+      await expect(page.locator("#root")).toContainText(entry.customer);
+      await expect(page.locator("#root")).not.toContainText(/Offline Fallback/i);
+      await expect(page.locator("#root")).toContainText(/METER_CABINET_REPLACEMENT/i);
+    }
+
+    // Confirm real JPEGs from demo-pack/images/ render (no data:image/svg+xml placeholders)
+    const imgs = page.locator('img[src*="demo-pack/images/"]');
+    await expect(imgs.first()).toBeVisible();
+    const imgCount = await imgs.count();
+    expect(imgCount).toBeGreaterThanOrEqual(1);
+    for (let i = 0; i < Math.min(imgCount, 3); i++) {
+      const loaded = await imgs.nth(i).evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0);
+      expect(loaded, `demo-pack JPEG #${i} failed to decode`).toBe(true);
+    }
+    await expect(page.locator('img[src^="data:image/svg+xml"]')).toHaveCount(0);
+
+    // Check ClickHouse Eval Lab reflects 10/10 synthetic visits + 1087.87 ms Q6_K SLM latency
+    await page.getByRole("button", { name: /ClickHouse Eval Lab/i }).click();
+    await expect(page.locator("#root")).toContainText(/fieldproof-qwen3\.5-0\.8b-iter2-q6_k/i);
+    await expect(page.locator("#root")).toContainText(/1088 ms/);
+
+    expect(telemetry.pageErrors).toEqual([]);
+    expect(telemetry.consoleErrors).toEqual([]);
+    expect(telemetry.failedStaticRequests).toEqual([]);
+    expect(telemetry.badStaticResponses).toEqual([]);
+  });
+
+  test("Judge 3 touch targets (>=44px) and ?api= override work cleanly", async ({ page }) => {
+    const telemetry = attachTelemetry(page);
+
+    // Test ?api= persistence and reset without breaking app
+    await page.goto("./?api=https://demo.fieldproof.example", { waitUntil: "networkidle" });
+    const storedApi = await page.evaluate(() => window.localStorage.getItem("fieldproof_api_base_override"));
+    expect(storedApi).toBe("https://demo.fieldproof.example");
+
+    await page.goto("./?api=reset", { waitUntil: "networkidle" });
+    const clearedApi = await page.evaluate(() => window.localStorage.getItem("fieldproof_api_base_override"));
+    expect(clearedApi).toBeNull();
+
+    // Check WorkerView touch targets (>=44px)
+    await enterInspection(page);
+    await openMoreOptions(page);
+    const pvBtn = page.getByRole("button", { name: /^PV$/i }).first();
+    const zskBtn = page.getByRole("button", { name: /^\+ZSK$/ });
+    expect((await pvBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect((await zskBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+    // Check VerifyView touch targets (>=44px)
+    await page.goto("./verify/demo", { waitUntil: "networkidle" });
+    const testSharpBtn = page.getByRole("button", { name: /Test Sharp Photo/i }).first();
+    const clearBtn = page.getByRole("button", { name: /Clear/i }).first();
+    expect((await testSharpBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect((await clearBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
 
     expect(telemetry.pageErrors).toEqual([]);
     expect(telemetry.consoleErrors).toEqual([]);

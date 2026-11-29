@@ -284,7 +284,7 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
                   type="button"
                   title={d.summary}
                   onClick={() => setVisitId(d.id)}
-                  className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                  className={`min-h-[40px] rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                     visitId === d.id
                       ? "border-accent bg-accent text-accent-foreground"
                       : "border-border bg-surface text-ink-muted hover:text-ink"
@@ -300,7 +300,7 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
                   type="button"
                   title={r.summary}
                   onClick={() => setVisitId(r.id)}
-                  className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                  className={`min-h-[40px] rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                     visitId === r.id
                       ? "border-status-live bg-status-live text-white"
                       : "border-border bg-surface text-status-live hover:bg-surface-muted"

@@ -124,7 +124,7 @@ export function VerifyView() {
       return (
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-fp border border-border bg-accent px-3 py-2 text-xs font-medium text-accent-foreground hover:opacity-90">
+            <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-fp border border-border bg-accent px-3 py-2 text-xs font-medium text-accent-foreground hover:opacity-90">
               <Camera className="h-3.5 w-3.5" />
               <span>{busy ? "Checking Photo..." : "Take / Upload Photo"}</span>
               <input
@@ -144,7 +144,7 @@ export function VerifyView() {
               type="button"
               disabled={busy}
               onClick={() => void handleDemoPhoto(item.item_id, true)}
-              className="rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs text-ink hover:bg-surface-muted"
+              className="min-h-[44px] rounded-md border border-border bg-surface px-3 py-2 text-xs text-ink hover:bg-surface-muted"
             >
               Test Sharp Photo
             </button>
@@ -152,7 +152,7 @@ export function VerifyView() {
               type="button"
               disabled={busy}
               onClick={() => void handleDemoPhoto(item.item_id, false)}
-              className="rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs text-ink hover:bg-surface-muted"
+              className="min-h-[44px] rounded-md border border-border bg-surface px-3 py-2 text-xs text-ink hover:bg-surface-muted"
             >
               Test Blurry Photo
             </button>
@@ -198,7 +198,7 @@ export function VerifyView() {
                 key={opt}
                 type="button"
                 onClick={() => setAnswers((prev) => ({ ...prev, [item.item_id]: opt }))}
-                className={`rounded-fp border px-3 py-2 text-xs font-medium transition-colors ${
+                className={`min-h-[44px] rounded-fp border px-3 py-2 text-xs font-medium transition-colors ${
                   active
                     ? "border-accent bg-accent text-accent-foreground"
                     : "border-border bg-surface text-ink hover:bg-surface-muted"
@@ -224,7 +224,7 @@ export function VerifyView() {
                 key={opt}
                 type="button"
                 onClick={() => setAnswers((prev) => ({ ...prev, [item.item_id]: next }))}
-                className={`rounded-fp border px-3 py-2 text-xs font-medium transition-colors ${
+                className={`min-h-[44px] rounded-fp border px-3 py-2 text-xs font-medium transition-colors ${
                   checked
                     ? "border-accent bg-accent text-accent-foreground"
                     : "border-border bg-surface text-ink hover:bg-surface-muted"
@@ -335,7 +335,7 @@ export function VerifyView() {
                     <button
                       type="button"
                       onClick={() => sigRef.current?.clear()}
-                      className="inline-flex items-center gap-1 text-xs text-ink hover:underline"
+                      className="inline-flex min-h-[44px] items-center gap-1 px-2 text-xs text-ink hover:underline"
                     >
                       <Eraser className="h-3 w-3" /> Clear
                     </button>
