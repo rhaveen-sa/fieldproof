@@ -1,6 +1,6 @@
 # HANDOVER: FieldProof AI
 
-**Last updated:** 2026-11-29, 11:25 CET
+**Last updated:** 2026-11-29, 12:30 CET (demo freeze removed)
 **Deadline:** Sunday, Nov 29, 2026 at 12:00 CET (submission). Pitching from 14:30 CET.
 **Repo:** https://github.com/rhaveen-sa/fieldproof-ai
 **Live app:** https://rhaveen-sa.github.io/fieldproof-ai/ | **Deck:** https://rhaveen-sa.github.io/fieldproof-ai/pitch.html
@@ -48,7 +48,7 @@ FieldProof AI helps a solar or heat-pump consultant during a site visit.
 
 ## Open risks before the pitch
 
-1. Do not restart the backend. Reonic visits 1 to 3 are warm. See [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md).
+1. The demo freeze is lifted (owner, 12:30 CET). A backend restart is safe. Reonic visits 1 to 3 reload from the disk cache. See [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md).
 2. The demo videos in `../demo-videos/` show the old button names. Record a new video from `../VIDEO_SCRIPT_2MIN.md`, or say the video shows an earlier build.
 3. Tavily has no key. It uses saved citations.
 4. Aikido is clean: 0 open issues after the rescan (see docs/AIKIDO_SCAN.md).
@@ -64,7 +64,7 @@ FieldProof AI helps a solar or heat-pump consultant during a site visit.
 
 This lane is finished. No more development work is planned before the pitch.
 
-**Running now (main checkout, do not restart):**
+**Running now (main checkout, restart is allowed):**
 - Backend `uvicorn` on `127.0.0.1:8000`, started 10:32 on main `55fe6bd`. Log: `$TMPDIR/fp-backend.log`.
 - Local model `llama-server` on `127.0.0.1:8080` with `fieldproof-qwen3.5-0.8b-iter2-q6_k.gguf`.
 - Reonic visits 1 to 3 are cached in `backend/data/reonic_cache/visit-{1,2,3}-photos-6.json` (gitignored). All are `gemini_live`. They open in under 15 ms.
@@ -82,7 +82,7 @@ This lane is finished. No more development work is planned before the pitch.
 
 **If you must rerun something:**
 - Partner proof: `uv run python scripts/partner_proof.py` (about 2 minutes, it calls Gemini).
-- A fresh Gemini run for a visit: `curl -X POST "127.0.0.1:8000/api/visits/reonic/1?refresh=true"`. Only after the pitch. Only live results are written to disk (#42).
+- A fresh Gemini run for a visit: `curl -X POST "127.0.0.1:8000/api/visits/reonic/1?refresh=true"`. It takes about 2 minutes. Only live results are written to disk (#42).
 
 **Known open items for the owner:**
 1. Add the Tavily key to `.env`, then rerun the partner proof and update the deck line on slide 3.
