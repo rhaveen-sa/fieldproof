@@ -92,9 +92,11 @@ function buildOfflineFallbackAudit(
   note: string,
   captured: string[],
   available: string[],
-  visualTag?: string
+  visualTag?: string,
+  expectedSlot?: string,
+  filename?: string
 ): OfflineAuditEnvelope {
-  const lower = `${note} ${visualTag ?? ""}`.toLowerCase();
+  const lower = `${note} ${visualTag ?? ""} ${filename ?? ""}`.toLowerCase();
   const hazards: HazardFlag[] = [];
   const dependentMissing = new Set<string>();
 
@@ -229,7 +231,7 @@ function buildOfflineFallbackAudit(
     spoken_prompt = "Possible Eternit asbestos roof; capture tile close-up and confirm build year.";
   }
 
-  const assigned_slot =
+  const detectedSlot =
     lower.includes("wall_penetration_outside") || lower.includes("penetration_outside")
       ? "wall_penetration_outside"
       : lower.includes("wall_penetration") || lower.includes("kernbohrung") || lower.includes("leerrohr")
@@ -238,14 +240,56 @@ function buildOfflineFallbackAudit(
       ? "photo_house_connection_box"
       : lower.includes("pas") || lower.includes("bonding")
       ? "photo_equipotential_bonding"
-      : lower.includes("eternit") || lower.includes("roof")
+      : lower.includes("tile_closeup") || lower.includes("closeup") || lower.includes("nahaufnahme")
+      ? "photo_roof_tile_closeup"
+      : lower.includes("eternit") || lower.includes("roof") || lower.includes("dach")
       ? "photos_roof_surfaces"
-      : lower.includes("boiler") || lower.includes("tank") || lower.includes("wp")
+      : lower.includes("heat_pump_location") || lower.includes("outdoor") || lower.includes("aussengeraet")
+      ? "photo_heat_pump_location"
+      : lower.includes("boiler") || lower.includes("tank") || lower.includes("heating") || lower.includes("wp")
       ? "photo_heating_system"
-      : "photos_meter_cabinet";
+      : lower.includes("wallbox") || lower.includes("garage") || lower.includes("carport")
+      ? "photo_wallbox_location"
+      : lower.includes("meter") || lower.includes("cabinet") || lower.includes("diazed") || lower.includes("zsk") || lower.includes("sls")
+      ? "photos_meter_cabinet"
+      : null;
+
+  const unrelatedClue =
+    !detectedSlot &&
+    (lower.includes("unrelated") ||
+      lower.includes("selfie") ||
+      lower.includes("desk") ||
+      lower.includes("keyboard") ||
+      lower.includes("pet") ||
+      lower.includes("food") ||
+      lower.includes("non_site"));
+
+  const cleanExpected = expectedSlot?.trim() || null;
+  const nextOpenSlot = available.find((s) => !captured.includes(s)) ?? null;
+
+  // For opaque filenames (e.g. IMG_1234.jpg, Gemini_Generated_Image_*.jpeg) with no keyword clue:
+  // honor consultant's chosen expectedSlot, else file into the next open required slot so progress never stalls!
+  const assigned_slot = unrelatedClue
+    ? "unknown"
+    : detectedSlot ?? cleanExpected ?? nextOpenSlot ?? "photos_meter_cabinet";
+
+  const slotMismatch = Boolean(
+    !unrelatedClue &&
+      cleanExpected &&
+      detectedSlot &&
+      detectedSlot !== cleanExpected
+  );
+  const autoRefiledTo = slotMismatch ? detectedSlot : null;
+  const advisoryWarning = unrelatedClue
+    ? "Unrelated subject detected — does not match solar/electrical/heating site equipment. Retake or keep anyway."
+    : slotMismatch
+    ? `Looks like ${detectedSlot} instead of ${cleanExpected}. Auto-filed to ${detectedSlot} (you can override).`
+    : null;
 
   const nextCaptured =
-    photo_action === "ACCEPT" ? new Set([...captured, assigned_slot]) : new Set(captured);
+    photo_action === "ACCEPT" && assigned_slot !== "unknown"
+      ? new Set([...captured, assigned_slot])
+      : new Set(captured);
   const availSet = new Set(available);
   const missing_slots = Array.from(dependentMissing).filter(
     (s) => !nextCaptured.has(s) && (availSet.size === 0 || availSet.has(s) || s === "roof_build_year")
@@ -269,6 +313,12 @@ function buildOfflineFallbackAudit(
     vision_mode: "heuristic",
     latency_ms: Math.max(4, Math.round(quality.duration_ms)),
     model_name: "on-device-edge-engine",
+    expected_slot: cleanExpected,
+    slot_mismatch: slotMismatch,
+    auto_refiled_to: autoRefiledTo,
+    unrelated_subject: unrelatedClue,
+    vision_confidence: null,
+    advisory_warning: advisoryWarning,
   };
 }
 
@@ -281,6 +331,7 @@ export async function postOfflineAuditPhoto(params: {
   fieldNote: string;
   visualTag?: string;
   visitId?: string;
+  expectedSlot?: string;
 }): Promise<ApiResult<OfflineAuditEnvelope>> {
   const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
   if (isStandaloneMobileMode(API_BASE) || (isOffline && !isLoopbackApiBase(API_BASE))) {
@@ -290,7 +341,9 @@ export async function postOfflineAuditPhoto(params: {
         params.fieldNote,
         params.capturedSlots,
         params.availableSlots,
-        params.visualTag
+        params.visualTag,
+        params.expectedSlot,
+        params.file.name
       ),
       source: "mock_fallback",
     };
@@ -303,6 +356,7 @@ export async function postOfflineAuditPhoto(params: {
   form.append("available_slots", params.availableSlots.join(","));
   form.append("field_note", params.fieldNote);
   if (params.visualTag) form.append("visual_tag", params.visualTag);
+  if (params.expectedSlot) form.append("expected_slot", params.expectedSlot);
 
   try {
     const data = await fetchJson<OfflineAuditEnvelope>(
@@ -337,7 +391,9 @@ export async function postOfflineAuditPhoto(params: {
         params.fieldNote,
         params.capturedSlots,
         params.availableSlots,
-        params.visualTag
+        params.visualTag,
+        params.expectedSlot,
+        params.file.name
       ),
       source: "mock_fallback",
     };

@@ -36,6 +36,12 @@ import type {
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DeviceDictation, isDeviceDictationAvailable, type DictationLanguage } from "./deviceDictation";
+import { LiveCameraModal } from "./LiveCameraModal";
+import {
+  computeLiveChecklistValues,
+  LiveChecklistPanel,
+  type LivePhotoEntry,
+} from "./LiveChecklistPanel";
 import { LiveTranscriptionStream } from "./liveTranscription";
 import { StartInspection } from "./StartInspection";
 import { useVoiceRecorder } from "./useVoiceRecorder";
@@ -91,14 +97,18 @@ const DEMO_SAMPLES: Array<{ kind: SyntheticSampleKind; label: string }> = [
   { kind: "gas_boiler_tank", label: "160L Tank Conflict" },
 ];
 
-interface AuditLogEntry {
+type AuditLogEntry = LivePhotoEntry;
+
+interface QueuedAuditJob {
   id: string;
-  filename: string;
-  previewUrl: string;
+  file: File;
   quality: CanvasQualityResult;
-  envelope: OfflineAuditEnvelope;
-  source: "live" | "mock_fallback";
+  effectiveNote: string;
+  visualTag?: string;
+  expectedSlot?: string;
 }
+
+const MAX_HISTORY_ENTRIES = 40;
 
 export interface WorkerViewProps {
   embedded?: boolean;
@@ -108,17 +118,20 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const standaloneMobile = isStandaloneMobileMode();
+  const [activeTab, setActiveTab] = useState<"capture" | "checklist">("capture");
+  const [cameraModalOpen, setCameraModalOpen] = useState(false);
   const [visitId, setVisitId] = useState("visit_01");
+  const [expectedSlot, setExpectedSlot] = useState<string>("");
   const [auditError, setAuditError] = useState<string | null>(null);
   const [keptAnywayIds, setKeptAnywayIds] = useState<string[]>([]);
+  const [overriddenSlotByEntry, setOverriddenSlotByEntry] = useState<Record<string, string>>({});
   const [verifyingVisit, setVerifyingVisit] = useState(false);
   const [verifiedResult, setVerifiedResult] = useState<VisitAuditResult | null>(null);
   const [verifiedSource, setVerifiedSource] = useState<"live" | "mock_fallback" | null>(null);
   const [trades, setTrades] = useState<TradeType[]>(["PV", "HEAT_PUMP"]);
   const [capturedSlots, setCapturedSlots] = useState<string[]>(["photos_roof_surfaces"]);
   const [fieldNote, setFieldNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [latest, setLatest] = useState<AuditLogEntry | null>(null);
+  const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
   const [history, setHistory] = useState<AuditLogEntry[]>([]);
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== "undefined" ? navigator.onLine : true
@@ -128,6 +141,14 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [resolvedConflicts, setResolvedConflicts] = useState<string[]>([]);
   const [onSiteSigned, setOnSiteSigned] = useState(false);
+  const pendingJobsRef = useRef<QueuedAuditJob[]>([]);
+  const queueRunningRef = useRef(false);
+  const capturedSlotsRef = useRef<string[]>(capturedSlots);
+  capturedSlotsRef.current = capturedSlots;
+  const tradesRef = useRef<TradeType[]>(trades);
+  tradesRef.current = trades;
+  const visitIdRef = useRef(visitId);
+  visitIdRef.current = visitId;
   const [phase, setPhase] = useState<"start" | "inspecting">("start");
   const [starting, setStarting] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
@@ -179,12 +200,24 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   );
 
   const capturedCount = requiredSlots.length - missingSlots.length;
+  const requiredSlotsRef = useRef<string[]>(requiredSlots);
+  requiredSlotsRef.current = requiredSlots;
+
+  const latest = useMemo(
+    () => (selectedEntryId ? history.find((h) => h.id === selectedEntryId) ?? history[0] ?? null : history[0] ?? null),
+    [history, selectedEntryId]
+  );
+
+  const pendingAnalysisCount = useMemo(
+    () => history.filter((h) => h.status === "analyzing").length,
+    [history]
+  );
 
   const activeConflicts = useMemo(
     () =>
       history.filter(
         (h) =>
-          h.envelope.audit.source_conflict.has_conflict && !resolvedConflicts.includes(h.id)
+          h.envelope?.audit.source_conflict.has_conflict && !resolvedConflicts.includes(h.id)
       ),
     [history, resolvedConflicts]
   );
@@ -192,19 +225,50 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   const collectedHazards = useMemo(() => {
     const byCode = new Map<string, OfflineAuditEnvelope["audit"]["hazards"][number]>();
     history.forEach((h) => {
-      h.envelope.audit.hazards.forEach((haz) => byCode.set(haz.code, haz));
+      h.envelope?.audit.hazards.forEach((haz) => byCode.set(haz.code, haz));
     });
     return Array.from(byCode.values());
   }, [history]);
 
+  const liveChecklist = useMemo(
+    () =>
+      computeLiveChecklistValues({
+        trades,
+        capturedSlots,
+        entries: history,
+        overriddenSlotByEntry,
+        keptAnywayIds,
+        resolvedConflicts,
+        fieldNote,
+        transcriptText: transcript?.text ?? "",
+        onSiteSigned,
+      }),
+    [
+      trades,
+      capturedSlots,
+      history,
+      overriddenSlotByEntry,
+      keptAnywayIds,
+      resolvedConflicts,
+      fieldNote,
+      transcript?.text,
+      onSiteSigned,
+    ]
+  );
+
   const buildOnSiteReonicPayload = useCallback(() => {
     const entryBySlot = new Map<string, AuditLogEntry>();
     history.forEach((h) => {
+      const effectiveSlot = overriddenSlotByEntry[h.id] ?? h.envelope?.audit.assigned_slot;
       if (
-        (h.envelope.audit.photo_action === "ACCEPT" || keptAnywayIds.includes(h.id)) &&
-        !entryBySlot.has(h.envelope.audit.assigned_slot)
+        effectiveSlot &&
+        effectiveSlot !== "unknown" &&
+        (h.envelope?.audit.photo_action === "ACCEPT" ||
+          keptAnywayIds.includes(h.id) ||
+          Boolean(overriddenSlotByEntry[h.id])) &&
+        !entryBySlot.has(effectiveSlot)
       ) {
-        entryBySlot.set(h.envelope.audit.assigned_slot, h);
+        entryBySlot.set(effectiveSlot, h);
       }
     });
     const openWarnings: string[] = [];
@@ -227,6 +291,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
       submission_mode: isComplete ? "complete" : "submitted_with_warnings",
       open_warnings: openWarnings,
       trades_in_scope: trades,
+      total_photos_captured: history.length,
       advisory_readiness: {
         complete: isComplete,
         missing_items: missingSlots,
@@ -252,7 +317,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
                     glare_ratio: entry.quality.glare_ratio,
                     brightness_mean: entry.quality.brightness_mean,
                   },
-                  engine_mode: entry.envelope.engine_mode,
+                  engine_mode: entry.envelope?.engine_mode ?? "pending",
                 },
               ]
             : [],
@@ -270,7 +335,20 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         mode: onSiteSigned ? "on_site_tablet_confirmation" : "pending_human_signature",
       },
     };
-  }, [trades, missingSlots, activeConflicts.length, onSiteSigned, requiredSlots, capturedSlots, history, keptAnywayIds, fieldNote, collectedHazards, transcript]);
+  }, [
+    trades,
+    missingSlots,
+    activeConflicts.length,
+    onSiteSigned,
+    requiredSlots,
+    capturedSlots,
+    history,
+    overriddenSlotByEntry,
+    keptAnywayIds,
+    fieldNote,
+    collectedHazards,
+    transcript,
+  ]);
 
   const toggleTrade = (trade: TradeType) => {
     setTrades((prev) => {
@@ -285,79 +363,136 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
     setFieldNote((prev) => (prev.trim() ? `${prev.trim()}; ${snippet}` : snippet));
   };
 
-  const runPhotoAudit = async (file: File, noteOverride?: string, visualTag?: string) => {
-    setBusy(true);
-    setAuditError(null);
+  /** Serial background worker (1 concurrent request) so 16 GB M4 SLM_PARALLEL=1 is never overloaded. */
+  const drainAuditQueue = useCallback(async () => {
+    if (queueRunningRef.current) return;
+    queueRunningRef.current = true;
     try {
-      const spoken = transcript?.text ?? liveWordsRef.current.map((w) => w.text.trim()).join(" ");
-      const liveNote = [fieldNote, spoken].filter(Boolean).join("; ");
-      const effectiveNote = noteOverride ?? liveNote;
-      const quality = await analyzePhotoQualityInBrowser(file);
-      const { data: envelope, source } = await postOfflineAuditPhoto({
-        file,
-        quality,
-        trades,
-        capturedSlots,
-        availableSlots: requiredSlots,
-        fieldNote: effectiveNote,
-        visualTag,
-        visitId,
-      });
+      while (pendingJobsRef.current.length > 0) {
+        const job = pendingJobsRef.current.shift()!;
+        try {
+          const { data: envelope, source } = await postOfflineAuditPhoto({
+            file: job.file,
+            quality: job.quality,
+            trades: tradesRef.current,
+            capturedSlots: capturedSlotsRef.current,
+            availableSlots: requiredSlotsRef.current,
+            fieldNote: job.effectiveNote,
+            visualTag: job.visualTag,
+            visitId: visitIdRef.current,
+            expectedSlot: job.expectedSlot,
+          });
 
-      const entry: AuditLogEntry = {
-        id: `${Date.now()}-${file.name}`,
-        filename: file.name,
-        previewUrl: quality.preview_data_url,
-        quality,
-        envelope,
-        source,
-      };
-      setLatest(entry);
-      setHistory((prev) => [entry, ...prev].slice(0, 6));
+          setHistory((prev) =>
+            prev.map((item) =>
+              item.id === job.id ? { ...item, status: "done", envelope, source } : item
+            )
+          );
 
-      if (source === "mock_fallback") {
-        await enqueueCapture({
-          filename: file.name,
-          mime_type: file.type || "image/jpeg",
-          data_url: quality.preview_data_url,
-          trades,
-          captured_slots: capturedSlots,
-          available_slots: requiredSlots,
-          field_note: effectiveNote,
-          visual_tag: visualTag,
-          assigned_slot: envelope.audit.assigned_slot,
-          photo_action: envelope.audit.photo_action,
-        });
-        setQueued(await listQueuedCaptures());
-        setSyncNotice(
-          standaloneMobile
-            ? "Audited on-device (<50ms) and saved to local mobile queue."
-            : "Saved locally to IndexedDB queue for sync when back online."
-        );
+          if (source === "mock_fallback") {
+            await enqueueCapture({
+              filename: job.file.name,
+              mime_type: job.file.type || "image/jpeg",
+              data_url: job.quality.preview_data_url,
+              trades: tradesRef.current,
+              captured_slots: capturedSlotsRef.current,
+              available_slots: requiredSlotsRef.current,
+              field_note: job.effectiveNote,
+              visual_tag: job.visualTag,
+              assigned_slot: envelope.audit.assigned_slot,
+              photo_action: envelope.audit.photo_action,
+            });
+            setQueued(await listQueuedCaptures());
+            setSyncNotice(
+              standaloneMobile
+                ? "Audited on-device (<50ms) and saved to local mobile queue."
+                : "Saved locally to IndexedDB queue for sync when back online."
+            );
+          }
+
+          if (envelope.audit.photo_action === "ACCEPT" && envelope.audit.assigned_slot !== "unknown") {
+            const slot = envelope.audit.assigned_slot;
+            if (!capturedSlotsRef.current.includes(slot)) {
+              capturedSlotsRef.current = [...capturedSlotsRef.current, slot];
+              setCapturedSlots(capturedSlotsRef.current);
+            }
+          }
+        } catch (err) {
+          setHistory((prev) =>
+            prev.map((item) => (item.id === job.id ? { ...item, status: "error" } : item))
+          );
+          setAuditError(
+            err instanceof Error
+              ? `Could not finish auditing ${job.file.name}: ${err.message}`
+              : `Could not finish auditing ${job.file.name}.`
+          );
+        }
       }
-
-      if (envelope.audit.photo_action === "ACCEPT" && envelope.audit.assigned_slot !== "unknown") {
-        setCapturedSlots((prev) =>
-          prev.includes(envelope.audit.assigned_slot)
-            ? prev
-            : [...prev, envelope.audit.assigned_slot]
-        );
-      }
-    } catch (err) {
-      setAuditError(
-        err instanceof Error
-          ? `Could not analyze photo on this device: ${err.message}`
-          : "Could not analyze selected photo. Try another photo or one of the test samples."
-      );
     } finally {
-      setBusy(false);
+      queueRunningRef.current = false;
+    }
+  }, [standaloneMobile]);
+
+  const enqueuePhotos = async (files: File[], noteOverride?: string, visualTag?: string) => {
+    setAuditError(null);
+    const spoken = transcript?.text ?? liveWordsRef.current.map((w) => w.text.trim()).join(" ");
+    const liveNote = [fieldNote, spoken].filter(Boolean).join("; ");
+    const effectiveNote = noteOverride ?? liveNote;
+    const chosenExpected = expectedSlot || undefined;
+
+    for (let idx = 0; idx < files.length; idx++) {
+      const file = files[idx];
+      try {
+        // Instant on-device Canvas QA (<30 ms) — immediately renders card without locking camera/library!
+        const quality = await analyzePhotoQualityInBrowser(file);
+        const id = `${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}-${file.name}`;
+        const pendingEntry: AuditLogEntry = {
+          id,
+          filename: file.name,
+          previewUrl: quality.preview_data_url,
+          quality,
+          status: "analyzing",
+          envelope: null,
+          source: standaloneMobile ? "mock_fallback" : "live",
+        };
+        setHistory((prev) => [pendingEntry, ...prev].slice(0, MAX_HISTORY_ENTRIES));
+        setSelectedEntryId(id);
+
+        pendingJobsRef.current.push({
+          id,
+          file,
+          quality,
+          effectiveNote,
+          visualTag,
+          expectedSlot: chosenExpected,
+        });
+      } catch (err) {
+        setAuditError(
+          err instanceof Error
+            ? `Could not read ${file.name}: ${err.message}`
+            : `Could not read ${file.name}. Try another photo or one of the test samples.`
+        );
+      }
+    }
+    void drainAuditQueue();
+  };
+
+  const assignEntryToSlot = (entryId: string, slot: string) => {
+    setOverriddenSlotByEntry((prev) => ({ ...prev, [entryId]: slot }));
+    if (slot && slot !== "unknown") {
+      setCapturedSlots((prev) => (prev.includes(slot) ? prev : [...prev, slot]));
     }
   };
 
   const keepPhotoAnyway = (entry: AuditLogEntry) => {
-    setKeptAnywayIds((prev) => [...prev, entry.id]);
-    const slot = entry.envelope.audit.assigned_slot;
+    setKeptAnywayIds((prev) => (prev.includes(entry.id) ? prev : [...prev, entry.id]));
+    const slot =
+      overriddenSlotByEntry[entry.id] ??
+      (entry.envelope?.audit.assigned_slot && entry.envelope.audit.assigned_slot !== "unknown"
+        ? entry.envelope.audit.assigned_slot
+        : entry.envelope?.expected_slot || firstMissing || "photos_meter_cabinet");
     if (slot && slot !== "unknown") {
+      setOverriddenSlotByEntry((prev) => ({ ...prev, [entry.id]: slot }));
       setCapturedSlots((prev) => (prev.includes(slot) ? prev : [...prev, slot]));
     }
   };
@@ -402,21 +537,21 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    await runPhotoAudit(file);
+    const files = Array.from(e.target.files ?? []);
     e.target.value = "";
+    if (files.length === 0) return;
+    await enqueuePhotos(files);
   };
 
   const handleDemoSample = async (kind: SyntheticSampleKind) => {
     const { file, suggestedNote, visualTag } = await createSyntheticDemoPhoto(kind);
     setFieldNote(suggestedNote);
-    await runPhotoAudit(file, suggestedNote, visualTag);
+    await enqueuePhotos([file], suggestedNote, visualTag);
   };
 
   const progressPct = Math.round((capturedCount / Math.max(1, requiredSlots.length)) * 100);
   const firstMissing = missingSlots[0];
-  const latestAudit = latest?.envelope.audit;
+  const latestAudit = latest?.envelope?.audit ?? null;
   const qaIssues = latest
     ? [
         !latest.quality.blur_ok && "blurry",
@@ -628,110 +763,313 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
       </div>
       {recordingNotice && <p className="-mt-8 text-sm text-ink-muted">{recordingNotice}</p>}
 
-      {/* Progress */}
-      <section aria-label="Photo progress">
-        <p className="fp-display text-[5rem] text-ink">
-          {capturedCount}
-          <span className="text-ink-muted">/{requiredSlots.length}</span>
-        </p>
-        <p className="fp-label mt-2 text-ink-muted">Photos taken</p>
-        <div
-          className="mt-4 h-1.5 w-full bg-surface-muted"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={requiredSlots.length}
-          aria-valuenow={capturedCount}
-          aria-label="Required photos captured"
-        >
-          <div
-            className="h-full bg-ink transition-[width] duration-300"
-            style={{ width: `${progressPct}%` }}
-          />
-        </div>
-        <p className="mt-5 text-lg leading-snug text-ink">
-          {firstMissing ? (
-            <>
-              <span className="text-ink-muted">Next: </span>
-              {humanizeSlot(firstMissing)}
-            </>
-          ) : (
-            "All photos taken."
+      {/* 1-Tap Capture | Live Checklist Switcher */}
+      <div role="tablist" aria-label="Inspection view" className="-mt-4 grid grid-cols-2 gap-1 bg-surface-muted p-1">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "capture"}
+          onClick={() => setActiveTab("capture")}
+          className={cn(
+            "fp-label min-h-[40px] px-2 transition-colors duration-150",
+            activeTab === "capture" ? "bg-ink text-surface" : "text-ink-muted hover:text-ink"
           )}
-        </p>
-      </section>
+        >
+          Capture{history.length > 0 ? ` (${history.length})` : ""}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "checklist"}
+          onClick={() => setActiveTab("checklist")}
+          className={cn(
+            "fp-label min-h-[40px] px-2 transition-colors duration-150",
+            activeTab === "checklist" ? "bg-ink text-surface" : "text-ink-muted hover:text-ink"
+          )}
+        >
+          Live Checklist ({liveChecklist.summary.filled}/{liveChecklist.summary.total})
+        </button>
+      </div>
 
-      {/* Latest result */}
-      {auditError && <p className="-mt-6 text-sm leading-snug text-status-conflict">{auditError}</p>}
-      {latest && latestAudit && (
-        <section aria-label="Latest photo result" className="space-y-4">
-          <div className="flex items-center gap-4">
-            <img
-              src={latest.previewUrl}
-              alt={latest.filename}
-              className="h-16 w-16 shrink-0 object-cover"
-            />
-            <div className="min-w-0">
-              <p
-                className={cn(
-                  "text-xl font-bold leading-tight tracking-[-0.02em]",
-                  latestAudit.photo_action === "ACCEPT" ? "text-ink" : "text-accent-text"
+      {activeTab === "checklist" ? (
+        <LiveChecklistPanel
+          sections={liveChecklist.sections}
+          summary={liveChecklist.summary}
+          pendingCount={pendingAnalysisCount}
+          onSelectPhotoSlot={(slotId) => {
+            setExpectedSlot(slotId);
+            setActiveTab("capture");
+          }}
+        />
+      ) : (
+        <>
+          {/* Progress */}
+          <section aria-label="Photo progress">
+            <p className="fp-display text-[5rem] text-ink">
+              {capturedCount}
+              <span className="text-ink-muted">/{requiredSlots.length}</span>
+            </p>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="fp-label text-ink-muted">
+                Photos taken
+                {history.length > 0 && (
+                  <span className="ml-2 text-ink">· {history.length} captured</span>
                 )}
-              >
-                {ACTION_COPY[latestAudit.photo_action]}
               </p>
-              <p className="mt-1 truncate text-sm text-ink-muted">
-                {humanizeSlot(latestAudit.assigned_slot)}
-                {qaIssues.length > 0 && <> · {qaIssues.join(", ")}</>}
-              </p>
+              {pendingAnalysisCount > 0 && (
+                <p role="status" className="fp-micro text-ink-muted">
+                  Analyzing {pendingAnalysisCount} photo{pendingAnalysisCount === 1 ? "" : "s"} in background…
+                </p>
+              )}
             </div>
-          </div>
+            <div
+              className="mt-4 h-1.5 w-full bg-surface-muted"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={requiredSlots.length}
+              aria-valuenow={capturedCount}
+              aria-label="Required photos captured"
+            >
+              <div
+                className="h-full bg-ink transition-[width] duration-300"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+            <p className="mt-5 text-lg leading-snug text-ink">
+              {firstMissing ? (
+                <>
+                  <span className="text-ink-muted">Next: </span>
+                  {humanizeSlot(firstMissing)}
+                </>
+              ) : (
+                "All required slots covered."
+              )}
+            </p>
 
-          {latestAudit.photo_action !== "ACCEPT" &&
-            (keptAnywayIds.includes(latest.id) ? (
-              <p className="fp-label text-ink-muted">✓ Kept with QA warning</p>
-            ) : (
-              <button
-                type="button"
-                onClick={() => keepPhotoAnyway(latest)}
-                className="fp-label -mt-2 min-h-[44px] text-ink underline underline-offset-4"
+            {/* Optional target photo slot (for CLIP smart auto-file / mismatch advisory) */}
+            <label className="mt-3 flex min-w-0 items-center justify-between gap-2 text-xs text-ink-muted">
+              <span className="fp-micro shrink-0">Target slot</span>
+              <select
+                aria-label="Target photo slot"
+                value={expectedSlot}
+                onChange={(e) => setExpectedSlot(e.target.value)}
+                className="min-w-0 flex-1 max-w-[14rem] truncate bg-surface-muted px-2.5 py-2 font-mono text-base sm:text-xs text-ink"
               >
-                Keep photo anyway
-              </button>
-            ))}
+                <option value="">Auto-detect any slot</option>
+                {requiredSlots.map((slot) => (
+                  <option key={slot} value={slot}>
+                    {humanizeSlot(slot)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </section>
 
-          {latestAudit.hazards.map((h) => {
-            const meta = getHazardMeta(h.code, h.rule);
-            return (
-              <div key={h.code} className="flex gap-3">
-                <span aria-hidden="true" className="fp-hazard-stripes w-1.5 shrink-0" />
-                <div className="min-w-0">
-                  <p className="text-base font-semibold text-ink">▲ {meta.shortTitle}</p>
-                  <p className="mt-0.5 text-sm leading-snug text-ink-muted">
-                    {meta.ruleBadge} · {h.reason} · €{h.risk_eur.toLocaleString()}
+          {/* Latest result (renders immediately <50ms with Canvas QA while CLIP/SLM runs in background) */}
+          {auditError && <p className="-mt-6 text-sm leading-snug text-status-conflict">{auditError}</p>}
+          {latest && (
+            <section aria-label="Latest photo result" className="space-y-4">
+              <div className="flex items-center gap-4">
+                <img
+                  src={latest.previewUrl}
+                  alt={latest.filename}
+                  className="h-16 w-16 shrink-0 object-cover"
+                />
+                <div className="min-w-0 flex-1">
+                  <p
+                    className={cn(
+                      "text-xl font-bold leading-tight tracking-[-0.02em]",
+                      !latestAudit
+                        ? "text-ink-muted"
+                        : latestAudit.photo_action === "ACCEPT"
+                          ? "text-ink"
+                          : "text-accent-text"
+                    )}
+                  >
+                    {latest.status === "analyzing"
+                      ? "Analyzing…"
+                      : latestAudit
+                        ? ACTION_COPY[latestAudit.photo_action]
+                        : "Captured"}
+                  </p>
+                  <p className="mt-1 truncate text-sm text-ink-muted">
+                    {latestAudit
+                      ? humanizeSlot(overriddenSlotByEntry[latest.id] ?? latestAudit.assigned_slot)
+                      : latest.filename}
+                    {qaIssues.length > 0 && <> · {qaIssues.join(", ")}</>}
+                    {typeof latest.envelope?.vision_confidence === "number" && (
+                      <> · {Math.round(latest.envelope.vision_confidence * 100)}% CLIP</>
+                    )}
                   </p>
                 </div>
               </div>
-            );
-          })}
 
-          {latestAudit.source_conflict.has_conflict && !resolvedConflicts.includes(latest.id) && (
-            <div className="space-y-2">
-              <p className="text-sm leading-snug text-ink">
-                <span className="font-semibold text-status-conflict">≠ Said vs. shows: </span>
-                {latestAudit.source_conflict.detail}
-              </p>
-              <button
-                type="button"
-                onClick={() => setResolvedConflicts((prev) => [...prev, latest.id])}
-                className="fp-label min-h-[44px] text-ink underline underline-offset-4"
-              >
-                Trust the photo
-              </button>
-            </div>
+              {/* 1-tap manual slot assignment so progress never stalls on opaque filenames */}
+              {latestAudit && (
+                <label className="flex min-w-0 items-center justify-between gap-2 text-xs text-ink-muted">
+                  <span className="fp-micro shrink-0">Assign to slot</span>
+                  <select
+                    aria-label="Assign photo to slot"
+                    value={overriddenSlotByEntry[latest.id] ?? latestAudit.assigned_slot}
+                    onChange={(e) => assignEntryToSlot(latest.id, e.target.value)}
+                    className="min-w-0 flex-1 max-w-[14rem] truncate bg-surface-muted px-2.5 py-1.5 font-mono text-base sm:text-xs text-ink"
+                  >
+                    <option value="unknown">Unassigned</option>
+                    {requiredSlots.map((slot) => (
+                      <option key={slot} value={slot}>
+                        {humanizeSlot(slot)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+
+              {/* Option A CLIP Non-Blocking Plain-Text Advisory (Auto-Refile / Unrelated Subject) */}
+              {latest.envelope &&
+                (latest.envelope.slot_mismatch ||
+                  latest.envelope.unrelated_subject ||
+                  latest.envelope.advisory_warning) && (
+                  <div role="status" className="flex gap-3">
+                    <span aria-hidden="true" className="w-1 shrink-0 bg-amber-500" />
+                    <div className="min-w-0 space-y-1.5">
+                      <p className="text-sm font-medium leading-snug text-ink">
+                        {latest.envelope.unrelated_subject
+                          ? "Unrelated subject detected — retake or keep anyway."
+                          : latest.envelope.slot_mismatch &&
+                              latest.envelope.auto_refiled_to &&
+                              latest.envelope.expected_slot
+                            ? `Auto-filed to ${humanizeSlot(latest.envelope.auto_refiled_to)} (looks like ${humanizeSlot(latest.envelope.auto_refiled_to)}, not ${humanizeSlot(latest.envelope.expected_slot)}).`
+                            : latest.envelope.advisory_warning}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-3">
+                        {latest.envelope.slot_mismatch &&
+                          latest.envelope.expected_slot &&
+                          overriddenSlotByEntry[latest.id] !== latest.envelope.expected_slot && (
+                            <button
+                              type="button"
+                              onClick={() => assignEntryToSlot(latest.id, latest.envelope!.expected_slot!)}
+                              className="fp-label min-h-[40px] text-ink underline underline-offset-4"
+                            >
+                              Keep in {humanizeSlot(latest.envelope.expected_slot)} anyway
+                            </button>
+                          )}
+                        {latest.envelope.slot_mismatch &&
+                          latest.envelope.expected_slot &&
+                          overriddenSlotByEntry[latest.id] === latest.envelope.expected_slot && (
+                            <p className="fp-label text-ink-muted">
+                              ✓ Kept in {humanizeSlot(latest.envelope.expected_slot)}
+                            </p>
+                          )}
+                        {latest.envelope.unrelated_subject && !keptAnywayIds.includes(latest.id) && (
+                          <button
+                            type="button"
+                            onClick={() => keepPhotoAnyway(latest)}
+                            className="fp-label min-h-[40px] text-ink underline underline-offset-4"
+                          >
+                            Keep photo anyway
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+              {latestAudit &&
+                latestAudit.photo_action !== "ACCEPT" &&
+                (keptAnywayIds.includes(latest.id) ? (
+                  <p className="fp-label text-ink-muted">✓ Kept with QA warning</p>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => keepPhotoAnyway(latest)}
+                    className="fp-label -mt-2 min-h-[44px] text-ink underline underline-offset-4"
+                  >
+                    Keep photo anyway
+                  </button>
+                ))}
+
+              {latestAudit?.hazards.map((h) => {
+                const meta = getHazardMeta(h.code, h.rule);
+                return (
+                  <div key={h.code} className="flex gap-3">
+                    <span aria-hidden="true" className="fp-hazard-stripes w-1.5 shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-base font-semibold text-ink">▲ {meta.shortTitle}</p>
+                      <p className="mt-0.5 text-sm leading-snug text-ink-muted">
+                        {meta.ruleBadge} · {h.reason} · €{h.risk_eur.toLocaleString()}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {latestAudit?.source_conflict.has_conflict && !resolvedConflicts.includes(latest.id) && (
+                <div className="space-y-2">
+                  <p className="text-sm leading-snug text-ink">
+                    <span className="font-semibold text-status-conflict">≠ Said vs. shows: </span>
+                    {latestAudit.source_conflict.detail}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setResolvedConflicts((prev) => [...prev, latest.id])}
+                    className="fp-label min-h-[44px] text-ink underline underline-offset-4"
+                  >
+                    Trust the photo
+                  </button>
+                </div>
+              )}
+
+              {latestAudit && (
+                <p className="text-base leading-snug text-ink-muted">{latestAudit.spoken_prompt}</p>
+              )}
+            </section>
           )}
 
-          <p className="text-base leading-snug text-ink-muted">{latestAudit.spoken_prompt}</p>
-        </section>
+          {/* Captured photos filmstrip (retains up to 40 photos, tap any photo to inspect/reassign) */}
+          {history.length > 1 && (
+            <section aria-label="Captured photos" className="space-y-2">
+              <p className="fp-micro text-ink-muted">Captured photos ({history.length})</p>
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {history.map((item) => {
+                  const selected = latest?.id === item.id;
+                  const slot = overriddenSlotByEntry[item.id] ?? item.envelope?.audit.assigned_slot;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setSelectedEntryId(item.id)}
+                      className={cn(
+                        "flex w-20 shrink-0 flex-col gap-1 text-left",
+                        selected ? "opacity-100" : "opacity-75 hover:opacity-100"
+                      )}
+                    >
+                      <div
+                        className={cn(
+                          "relative h-14 w-20 overflow-hidden bg-surface-muted",
+                          selected && "ring-2 ring-ink"
+                        )}
+                      >
+                        <img
+                          src={item.previewUrl}
+                          alt={item.filename}
+                          className="h-full w-full object-cover"
+                        />
+                        {item.status === "analyzing" && (
+                          <span className="absolute inset-x-0 bottom-0 bg-ink/80 px-1 py-0.5 text-center font-mono text-[9px] text-surface">
+                            Analyzing…
+                          </span>
+                        )}
+                      </div>
+                      <span className="truncate font-mono text-[10px] text-ink-muted">
+                        {slot && slot !== "unknown" ? humanizeSlot(slot) : item.filename}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+        </>
       )}
 
       {/* Transcript (after recording ends) */}
@@ -911,9 +1249,8 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
                 <button
                   key={sample.kind}
                   type="button"
-                  disabled={busy}
-                  onClick={() => handleDemoSample(sample.kind)}
-                  className="min-h-[44px] bg-surface-muted px-3 py-2 text-left text-sm text-ink transition-colors duration-150 hover:bg-border-subtle disabled:text-ink-muted"
+                  onClick={() => void handleDemoSample(sample.kind)}
+                  className="min-h-[44px] bg-surface-muted px-3 py-2 text-left text-sm text-ink transition-colors duration-150 hover:bg-border-subtle"
                 >
                   {sample.label}
                 </button>
@@ -1002,11 +1339,12 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         ref={galleryInputRef}
         type="file"
         accept="image/*"
+        multiple
         onChange={handleFileChange}
         className="hidden"
       />
 
-      {/* Pinned capture action */}
+      {/* Pinned capture action — NEVER disabled so consultant can snap 5+ photos back-to-back */}
       <div
         className={
           embedded
@@ -1015,22 +1353,38 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         }
       >
         <CaptureButton
-          label={busy ? "Checking photo" : "Take photo"}
-          busy={busy}
-          onClick={() => fileInputRef.current?.click()}
+          label="Take photo"
+          onClick={() => {
+            const isMobileUa =
+              typeof navigator !== "undefined" &&
+              /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+            if (!isMobileUa && typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia)) {
+              setCameraModalOpen(true);
+            } else {
+              fileInputRef.current?.click();
+            }
+          }}
           className="min-h-[72px] flex-1 text-sm"
         />
         <button
           type="button"
-          disabled={busy}
           onClick={() => galleryInputRef.current?.click()}
-          aria-label="Choose photo from library"
-          className="fp-label inline-flex min-h-[72px] shrink-0 items-center justify-center gap-1.5 bg-surface-muted px-4 text-ink transition-colors duration-150 active:bg-ink active:text-surface disabled:opacity-50"
+          aria-label="Choose photos from library"
+          title="Choose one or multiple photos from library / files"
+          className="fp-label inline-flex min-h-[72px] shrink-0 items-center justify-center gap-1.5 bg-surface-muted px-4 text-ink transition-colors duration-150 active:bg-ink active:text-surface"
         >
           <Images className="h-4 w-4" aria-hidden="true" />
           <span>Library</span>
         </button>
       </div>
+
+      {cameraModalOpen && (
+        <LiveCameraModal
+          onCapture={(file) => void enqueuePhotos([file])}
+          onFallbackPicker={() => fileInputRef.current?.click()}
+          onClose={() => setCameraModalOpen(false)}
+        />
+      )}
     </div>
   );
 

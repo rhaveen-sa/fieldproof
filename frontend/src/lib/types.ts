@@ -61,6 +61,12 @@ export interface OfflineAuditEnvelope {
   vision_mode: "clip" | "heuristic" | "caller_supplied";
   latency_ms: number;
   model_name: string;
+  expected_slot?: string | null;
+  slot_mismatch?: boolean;
+  auto_refiled_to?: string | null;
+  unrelated_subject?: boolean;
+  vision_confidence?: number | null;
+  advisory_warning?: string | null;
 }
 
 export type ItemType =

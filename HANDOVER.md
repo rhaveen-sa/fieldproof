@@ -1,7 +1,7 @@
 # FieldProof AI — Handover and Shared Cowork Log
 
 **Product:** **FieldProof AI** (*Offline Site-Visit Audit Agent*)  
-**Last updated:** 2026-11-29 02:02 CET  
+**Last updated:** 2026-11-29 03:06 CET  
 **Hard deadline:** Sunday, Nov 29, 2026 at 14:00 CET  
 **Primary track:** Reonic: Site Visit Copilot (EUR 2,500 + EUR 10,000 Finals)  
 **Repository:** `https://github.com/rhaveen-sa/fieldproof-ai`  
@@ -58,9 +58,13 @@
   - Promoted **`Q6_K` (`600.57 MiB`) + `--flash-attn on` + `--cache-ram 256`** as `serve_local_slm.sh` default (`4x` prefill speedup via 695-token prefix caching, `-37%` to `-47%` live audit latency from `~2.58s` -> **`~1.51s`**, clean capture **`1.06s`**, min **`703 ms`**, `>=100%` accuracy parity vs `Q8_0`; preserves all 16 GB safety guards).
 - **Simple Start Screen & Gradium Live STT (`PR #28`, merged `5c34d18` by `@simonlampertcreativellc`):**
   - Added `StartInspection.tsx` start screen, decluttered `WorkerView.tsx`, real Gradium streaming WebSocket (`/api/voice/stream`, `gradium_stream.py`) with 300s session rotation, offline `@capgo/capacitor-speech-recognition` dictation fallback, and updated Gradium unit tests (`test_gradium_stream.py`, `test_gradium_stt.py`).
-- **Backend Offline CLIP Pixel Vision, Smart Auto-File & Persistent SLM Keep-Alive (`feat/clip-vision-smart-auto-refile-and-keepalive`, PR `#29`):**
-  - **Local Offline CLIP Pixel Vision (`pyproject.toml`, `uv.lock`, `backend/app/config.py`, `.env.example`, `backend/app/services/vision_tagger.py`):** Added optional `[project.optional-dependencies] vision` (`torch>=2.4.0`, `transformers>=4.46.0`) so CI stays fast (~15s) via `uv sync` with automatic fallback to `heuristic`, while local Apple M4 runs offline `openai/clip-vit-base-patch32` on `mps` (~30 ms/photo) with cached normalized text embeddings and 14-label domain taxonomy (`utility_meter_counter` + multi-prompt `unrelated_non_site_photo` rejection), preserving PR `#18` obstruction & text-legibility gates and PR `#28` Gradium live STT.
+- **Backend Offline CLIP Pixel Vision, Smart Auto-File & Persistent SLM Keep-Alive (`feat/clip-vision-smart-auto-refile-and-keepalive`, PR `#29`, merged `5576fb3`):**
+  - **Local Offline CLIP Pixel Vision (`pyproject.toml`, `uv.lock`, `backend/app/config.py`, `.env.example`, `backend/app/services/vision_tagger.py`):** Added optional `[project.optional-dependencies] vision` (`torch>=2.4.0`, `transformers>=4.46.0`) so CI stays fast (~14s) via `uv sync` with automatic fallback to `heuristic`, while local Apple M4 runs offline `openai/clip-vit-base-patch32` on `mps` (~30 ms/photo) with cached normalized text embeddings and 14-label domain taxonomy (`utility_meter_counter` + multi-prompt `unrelated_non_site_photo` rejection), preserving PR `#18` obstruction & text-legibility gates and PR `#28` Gradium live STT.
   - **Smart Auto-File, Non-Blocking Wrong-Photo Advisory & Keep-Alive SLM (`contracts/schemas.py`, `backend/app/services/local_slm.py`, `backend/app/main.py`):** Added persistent keep-alive `httpx.AsyncClient`, cached system prompt, `cache_prompt: true`, `max_tokens: 256`, `expected_slot` on `POST /api/offline/audit-photo`, and `slot_mismatch` / `auto_refiled_to` / `unrelated_subject` / `vision_confidence` / `advisory_warning` on `OfflineAuditEnvelope` (0 edits to `frontend/`).
+- **Non-Blocking Async Capture, Multi-Select Library, Option A CLIP Advisory & Live Checklist (`feat/async-capture-multiselect-live-checklist`):**
+  - **Instant `<50 ms` Async Capture & Serial Background Queue (`WorkerView.tsx`):** Removed `disabled={busy}` from `Take photo`, `Library`, and `Test photos`; runs `<30 ms` Canvas QA immediately, retains up to 40 photos in a horizontal thumbnail filmstrip, and drains `postOfflineAuditPhoto` via a serial 1-at-a-time queue safe for M4 `SLM_PARALLEL=1`.
+  - **Distinct `Take photo` vs Multi-Select `Library` (`WorkerView.tsx`, `LiveCameraModal.tsx`):** Rear camera (`capture="environment"`) on mobile + `LiveCameraModal` webcam shutter on desktop vs `multiple` file picker (`galleryInputRef`) supporting multi-photo batch uploads.
+  - **Counter Fix, Option A Smart Auto-File Advisory & 1-Tap Live Checklist (`types.ts`, `api.ts`, `LiveChecklistPanel.tsx`, `WorkerView.tsx`):** Tracks both required slots and total captured photos (`· N captured`) with opaque-filename routing so counters never stall at `2/7`, surfaces compact Target slot selector + non-blocking plain-text amber advisory (`Keep in <slot> anyway` / `Keep photo anyway`) matching Simon's PR `#28` aesthetic, and adds 1-tap `Capture | Live Checklist (X/Y)` view keeping `Customer Signature` strictly human-only (0 edits to `frontend/src/design-system/` or `DesignPreview.tsx`; **26/26 Playwright mobile QA PASS**).
 ---
 
 ## Active Branches & Ownership Split
@@ -83,7 +87,8 @@
 | `feat/advisory-copilot-and-pitch-pack` (`PR #26`) | `@rhaveen-sa` | GitHub About + topics, reviewer-audited `README.md` + `DEMO_RUNBOOK.md`, `PITCH_AND_SUBMISSION.md` and `FieldProof_AI_Pitch_Deck.pptx` | Merged (`411200c`) |
 | `feat/m4-q6k-flash-attn-prefix-cache` (`PR #27`) | `@rhaveen-sa` | M4 `Q6_K` + Flash Attention + 256 MiB KV prefix cache (`-47%` latency) + 5-point Pareto table | Merged (`ecb1759`) |
 | `feat/worker-voice` (`PR #28`) | `@simonlampertcreativellc` | Simple `StartInspection` start screen, decluttered `WorkerView.tsx`, Gradium live STT WS relay & offline dictation fallback | Merged (`5c34d18`) |
-| `feat/clip-vision-smart-auto-refile-and-keepalive` (`PR #29`) | `@rhaveen-sa` | Backend offline CLIP pixel vision, Smart Auto-File & non-blocking wrong-photo advisory, keep-alive `local_slm.py` (0 edits to `frontend/`) | Ready for merge |
+| `feat/clip-vision-smart-auto-refile-and-keepalive` (`PR #29`) | `@rhaveen-sa` | Backend offline CLIP pixel vision, Smart Auto-File & non-blocking wrong-photo advisory, keep-alive `local_slm.py` (0 edits to `frontend/`) | Merged (`5576fb3`) |
+| `feat/async-capture-multiselect-live-checklist` (`PR #30`) | `@rhaveen-sa` | Non-blocking `<50 ms` async capture queue, distinct camera vs `multiple` Library, Option A CLIP advisory, 1-tap `Live Checklist`, 26/26 mobile QA | Ready for merge |
 | `feat/ui-extended-trades-hazards` (`PR #10`) | `@rhaveen-sa` | Surface `HEMS` & `GRID_REGISTRATION` trades, `DIN-18015` / `ENWG-14A` / `VDE-AR-N-4105` infrastructure hazard badges & shorthand chips in `WorkerView` & `PlannerView`, loopback Airplane-Mode fix + 10s SLM timeout in `api.ts` (0 edits to `src/design-system/`) | Merged (`ed2b666`) |
 | `docs/demo-runbook-and-qa` (`PR #12`) | `@rhaveen-sa` | Sunday 12:00 noon CET live demo runbook (`docs/DEMO_RUNBOOK.md`), one-command reset (`scripts/demo_reset.sh`), E2E QA & secret/SAST hygiene verification | Merged (`8f5605f`) |
 | `design/ui-system` | `@simonlampertcreativellc` | `frontend/src/design-system/` and `frontend/src/routes/DesignPreview.tsx` | Active zero-conflict design lane (Issue `#1`) |
