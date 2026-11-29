@@ -7,6 +7,7 @@ import io
 import json
 import logging
 import mimetypes
+import re
 import time
 import wave
 from datetime import UTC, datetime
@@ -206,12 +207,20 @@ def normalize_language(language: str | None) -> str:
     return lang if lang in SUPPORTED_LANGUAGES or lang == "any" else "any"
 
 
+def _safe_file_stem(value: Any) -> str:
+    """Keep only letters, digits, '-' and '_' so a client value can never become a path."""
+    stem = re.sub(r"[^A-Za-z0-9_-]", "_", str(value or "visit"))[:64].strip("_")
+    return stem or "visit"
+
+
 def save_transcript(record: dict[str, Any]) -> str | None:
     try:
         TRANSCRIPT_DIR.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-        name = f"{record.get('visit_id') or 'visit'}-{stamp}.json"
-        path = TRANSCRIPT_DIR / name
+        name = f"{_safe_file_stem(record.get('visit_id'))}-{stamp}.json"
+        path = (TRANSCRIPT_DIR / name).resolve()
+        if path.parent != TRANSCRIPT_DIR.resolve():
+            raise OSError(f"Refusing to write outside {TRANSCRIPT_DIR}")
         path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
         return str(path.relative_to(REPO_ROOT))
     except OSError as exc:
@@ -232,6 +241,7 @@ async def transcribe_voice_note(
     Without a key (or on failure) returns the fallback text so the workflow stays runnable.
     """
     language = normalize_language(language)
+    filename = Path(filename or "note.wav").name
     fmt = _detect_format(audio_bytes, filename) if audio_bytes else "none"
     error: str | None = None
 

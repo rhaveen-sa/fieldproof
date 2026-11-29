@@ -20,8 +20,7 @@ _LOCK = threading.Lock()
 _T = TypeVar("_T")
 
 
-def _sql_escape(value: str) -> str:
-    return value.replace("\\", "\\\\").replace("'", "\\'")
+_ALLOWED_TABLES = frozenset({"fieldproof.eval_runs", "fieldproof.override_diffs"})
 
 
 def _is_chdb_lock_error(exc: Exception) -> bool:
@@ -83,7 +82,8 @@ class ClickHouseEvalStore:
                 if not _is_chdb_lock_error(exc) or idx == attempts - 1:
                     raise
                 time.sleep(0.12 * (idx + 1))
-        assert last_exc is not None
+        if last_exc is None:
+            raise RuntimeError("ClickHouse retry loop ended without a result")
         raise last_exc
 
     def _init_tables(self) -> None:
@@ -126,49 +126,34 @@ class ClickHouseEvalStore:
         )
 
     def insert_eval_run(self, record: EvalRunRecord) -> None:
-        sql = f"""
-        INSERT INTO fieldproof.eval_runs VALUES (
-            '{_sql_escape(record.run_id)}',
-            '{_sql_escape(record.visit_id)}',
-            '{_sql_escape(record.model_name)}',
-            '{_sql_escape(record.model_variant)}',
-            {record.slot_accuracy},
-            {record.hazard_recall},
-            {record.conflict_recall},
-            {record.json_valid_rate},
-            {record.avg_latency_ms},
-            '{_sql_escape(record.created_at)}'
-        )
-        """
-
-        def _exec() -> None:
-            sess = self._ensure_session()
-            with _LOCK:
-                sess.query(sql)
-
-        self._run_with_retry(_exec)
+        row = {
+            "run_id": str(record.run_id),
+            "visit_id": str(record.visit_id),
+            "model_name": str(record.model_name),
+            "model_variant": str(record.model_variant),
+            "slot_accuracy": float(record.slot_accuracy),
+            "hazard_recall": float(record.hazard_recall),
+            "conflict_recall": float(record.conflict_recall),
+            "json_valid_rate": float(record.json_valid_rate),
+            "avg_latency_ms": float(record.avg_latency_ms),
+            "created_at": str(record.created_at),
+        }
+        self._insert_row("fieldproof.eval_runs", row)
 
     def insert_override_diff(self, record: OverrideDiffRecord) -> None:
-        sql = f"""
-        INSERT INTO fieldproof.override_diffs VALUES (
-            '{_sql_escape(record.visit_id)}',
-            '{_sql_escape(record.item_id)}',
-            '{_sql_escape(record.previous_value)}',
-            '{_sql_escape(record.new_value)}',
-            '{_sql_escape(record.previous_status)}',
-            '{_sql_escape(record.new_status)}',
-            '{_sql_escape(record.editor)}',
-            '{_sql_escape(record.created_at)}'
-        )
-        """
-
-        def _exec() -> None:
-            sess = self._ensure_session()
-            with _LOCK:
-                sess.query(sql)
+        row = {
+            "visit_id": str(record.visit_id),
+            "item_id": str(record.item_id),
+            "previous_value": str(record.previous_value),
+            "new_value": str(record.new_value),
+            "previous_status": str(record.previous_status),
+            "new_status": str(record.new_status),
+            "editor": str(record.editor),
+            "created_at": str(record.created_at),
+        }
 
         try:
-            self._run_with_retry(_exec)
+            self._insert_row("fieldproof.override_diffs", row)
         except Exception as exc:
             if _is_chdb_lock_error(exc):
                 logger.warning(
@@ -177,6 +162,19 @@ class ClickHouseEvalStore:
                 )
                 return
             raise
+
+    def _insert_row(self, table: str, row: dict[str, Any]) -> None:
+        """Insert one row as JSON data, never as SQL text, so values cannot inject SQL."""
+        if table not in _ALLOWED_TABLES:
+            raise ValueError(f"Unknown table: {table}")
+        payload = json.dumps(row, ensure_ascii=False)
+
+        def _exec() -> None:
+            sess = self._ensure_session()
+            with _LOCK:
+                sess.query(f"INSERT INTO {table} FORMAT JSONEachRow {payload}")
+
+        self._run_with_retry(_exec)
 
     def _query_json(self, sql: str) -> list[dict[str, Any]]:
         def _exec() -> list[dict[str, Any]]:
