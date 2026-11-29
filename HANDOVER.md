@@ -30,13 +30,18 @@ FieldProof AI helps a solar or heat-pump consultant during a site visit.
 | #45 | Real Reonic visit 1 story on slide 5. Plain names for mismatch and asbestos flags |
 | #46 | Aikido AutoFix: pinned third-party action |
 | #47 | All 7 Aikido findings fixed (SQL injection, workflow trigger and permissions, transcript path, checkout credentials, asserts) |
+| #48 | Real Reonic visits 1 to 3 offline and on the public link (live Gemini results), Android Pixel 7 and desktop tests, native app detection |
+| #50 | Mobile test count is 56/56 on 4 devices in all docs |
 
 ## Open PRs
 
 | PR | Owner | Status |
 | :--- | :--- | :--- |
 | #35 | design review | Architecture doc and design suggestions. Waits for Simon |
-| #43 | old bot branch | Closed. Replaced by #48 (merged): Pixel 7 and desktop tests (56/56 on 4 devices), real Reonic visits 1 to 3 on the public link from live runs, native app detection |
+| #51 | backend lane | Names Google Gemini and every partner in the deck, docs and button (user decision: one pitch for everyone). Waits for the user's yes in the docs session |
+| #52 | docs lane | Claim workflow and agent coordination CI. Can wait until after the deadline |
+| #53 | docs lane | README screenshots, flow diagram and overview |
+| #43 | old bot branch | Closed. Replaced by #48 |
 
 ## Open risks before the pitch
 
@@ -51,3 +56,32 @@ FieldProof AI helps a solar or heat-pump consultant during a site visit.
 - `@rhaveen-sa`: submit on the hackathon dashboard before 12:00 (repo, live app, deck, video).
 - `@simonlampertcreativellc`: review #35.
 - Any agent: follow [AGENTS.md](AGENTS.md). Rebase on `origin/main` before you start.
+
+## Backend and partner lane (handover, 11:10 CET)
+
+This lane is finished. No more development work is planned before the pitch.
+
+**Running now (main checkout, do not restart):**
+- Backend `uvicorn` on `127.0.0.1:8000`, started 10:32 on main `55fe6bd`. Log: `$TMPDIR/fp-backend.log`.
+- Local model `llama-server` on `127.0.0.1:8080` with `fieldproof-qwen3.5-0.8b-iter2-q6_k.gguf`.
+- Reonic visits 1 to 3 are cached in `backend/data/reonic_cache/visit-{1,2,3}-photos-6.json` (gitignored). All are `gemini_live`. They open in under 15 ms.
+
+**Partner status (from `scripts/partner_proof.py`, report in `docs/PARTNER_PROOF.md`):**
+
+| Partner | State |
+| :--- | :--- |
+| Distil Labs | Live offline. About 1.5 s per photo. Flags the old fuse box |
+| Gradium | Live. Speech out (`/api/speech/tts`) and speech in both work (fixed in #40) |
+| Google Gemini | Live but slow: 80 to 137 s per real visit. Stage 3/4 sometimes drops the connection and falls back for that stage. The cache hides this on stage |
+| ClickHouse | Live, embedded `chdb` only. ClickHouse Cloud is not configured |
+| Tavily | Not live. `TAVILY_API_KEY` is empty, so saved citations are used |
+| Aikido | Scanned and fixed (#46, #47). Screenshots in `docs/assets/` |
+
+**If you must rerun something:**
+- Partner proof: `uv run python scripts/partner_proof.py` (about 2 minutes, it calls Gemini).
+- A fresh Gemini run for a visit: `curl -X POST "127.0.0.1:8000/api/visits/reonic/1?refresh=true"`. Only after the pitch. Only live results are written to disk (#42).
+
+**Known open items for the owner:**
+1. Add the Tavily key to `.env`, then rerun the partner proof and update the deck line on slide 3.
+2. Three old commits on `main` (before 2026-11-29 morning) still carry a `Co-authored-by: Claude` trailer. Removing them needs a history rewrite and a force push. That is the owner's decision.
+3. The video script is `../VIDEO_SCRIPT_2MIN.md` (outside the repo). It names every partner and uses only facts from `docs/FACTS.md`.
