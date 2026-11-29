@@ -134,6 +134,20 @@ const HAZARD_META_BY_CODE: Record<string, HazardMeta> = {
     category: "Existing System",
     isInfrastructure: true,
   },
+  ASBESTOS_SUSPICION: {
+    code: "ASBESTOS_SUSPICION",
+    ruleBadge: "TRGS-519",
+    shortTitle: "Possible asbestos roof",
+    meaning: "Roof sheets from before 1993 can contain asbestos. A specialist must check before anyone drills.",
+    category: "Safety",
+  },
+  SOURCE_CONFLICT: {
+    code: "SOURCE_CONFLICT",
+    ruleBadge: "Owner vs photo",
+    shortTitle: "Owner said something different from the photo",
+    meaning: "Check which one is right before you plan the job.",
+    category: "Mismatch",
+  },
 };
 
 const HAZARD_META_BY_RULE: Record<string, HazardMeta> = {
