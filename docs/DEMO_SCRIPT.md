@@ -18,16 +18,17 @@ Numbers come from [FACTS.md](FACTS.md) only.
 
 | Time | Screen | Click | Say |
 | :--- | :--- | :--- | :--- |
-| 0:00 | Pitch slide 1 or a basement photo | none | "Site visits happen in basements with no signal. A missed photo or an old fuse box means a second drive and EUR 2,500 surprises on install day." |
-| 0:15 | **Field App** `/worker` | Tick the customer consent box. Click **Start recording** | "This is the Field App for the consultant. It runs offline on the phone." |
-| 0:25 | Field App, checklist | Upload the **old fuse box** photo | "I take a photo of the meter cabinet. A small trained model on the device checks it in about 1.5 seconds, with no internet." |
-| 0:35 | Field App, photo result | Point at the warning | "It flags the old fuse box: it must be replaced, about EUR 2,500. It also says which photo is still missing." |
-| 0:50 | Field App | Upload the **roof** photo. Click **Next photo** | "The roof photo goes to the right slot. If the photo model is unsure, the slot I picked wins." |
-| 1:00 | Field App, review | Click **Send to the office**. Show **Critical: check before sending**. Click **Confirm & send** | "Before sending, it shows only the critical points. I can always send. Nothing blocks the consultant." |
-| 1:15 | **Office Desk** `/planner?visit=reonic_1` | Open the red mismatch card | "This is real Reonic visit 1. The owner said clay tiles. The photos show fibre cement panels, which can contain asbestos. 5 risks worth EUR 8,100 on one visit." |
-| 1:35 | Office Desk | Click **Send Report to Reonic HQ**. Click **Preview Reonic JSON** | "The planner sends the filled Reonic checklist to Reonic HQ, with photo proof for each answer." |
-| 1:45 | **Homeowner Link** `/verify/demo` | Show the signature box | "The homeowner can send a missing photo and sign later by link. The AI never signs." |
-| 1:55 | Pitch slide 4 | none | "Offline model: 0.7% before training, 77.8% after, close to the big cloud model at 79.6%. Built with Reonic, Distil Labs, Google Gemini, Gradium, ClickHouse and Aikido." |
+| 0:00 | Pitch slide 1 | none | "You are a consultant in a basement. There is no signal. You miss one photo of the fuse box. On install day, the installer finds an old fuse box. That is EUR 2,500 nobody planned and a second drive." |
+| 0:15 | **Field App** `/worker` | Tick the customer consent box. Click **Start recording** | "FieldProof stops that on site. This is the Field App. It works with no internet." |
+| 0:22 | Field App, checklist | Upload the **old fuse box** photo | "I take a photo of the meter cabinet. Our small model, trained with Distil Labs, checks it on this laptop in about 1.5 seconds. No internet." |
+| 0:35 | Field App, photo result | Point at the warning | "Old fuse box. It must be replaced, about EUR 2,500. Gradium reads the warning out loud. The app also tells me which photo I still need." |
+| 0:50 | Field App | Upload the **roof** photo. Click **Next photo** | "If the photo model is unsure, the slot I picked wins." |
+| 0:58 | Field App, review | Click **Send to the office**. Show **Critical: check before sending**. Click **Confirm & send** | "I see the critical points first. I can always send. The app never blocks me." |
+| 1:10 | **Office Desk** `/planner?visit=reonic_1` | Open the red mismatch card | "In the office, the Gemini review compares what the owner said with the photos. This is real Reonic visit 1. The owner said clay tiles. The photos show fibre cement panels, which can contain asbestos." |
+| 1:28 | Office Desk | Point at the risk total | "One visit. 5 risks worth EUR 8,100. All found before install day." |
+| 1:35 | Office Desk | Click **Send Report to Reonic HQ**. Click **Preview Reonic JSON** | "The planner exports the Reonic checklist for HQ. Every answer links to its photo." |
+| 1:43 | **Homeowner Link** `/verify/demo` | Show the signature box | "The homeowner sends a missing photo and signs later by link. The AI never signs." |
+| 1:50 | Pitch slide 4 | none | "Our offline model went from 0.7% to 77.8% after training. The big cloud model gets 79.6%. Aikido scanned the code: 0 open issues. ClickHouse stores every test run. Try it yourself: the links are at the top of our README." |
 
 ## If something goes wrong
 
