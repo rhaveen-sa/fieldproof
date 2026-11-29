@@ -42,7 +42,7 @@ Follows the 4 beats Reonic asked for. Screen cues are in brackets.
 
 **1. A visit happens** [Field App, `/worker`]
 5. On site, the consultant takes photos and talks to the homeowner, as always.
-6. Gradium turns the conversation into text.
+6. With **Start recording**, Gradium turns what they say into text, live.
 
 **2. The checklist fills itself** [Office Desk, `/planner?visit=reonic_1`]
 7. Back in the office, the planner opens the Office Desk.
