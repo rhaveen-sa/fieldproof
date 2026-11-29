@@ -29,7 +29,7 @@ from backend.app.services.gradium_voice import (
     synthesize_spoken_prompt,
     transcribe_voice_note,
 )
-from backend.app.services.local_slm import run_offline_audit
+from backend.app.services.local_slm import apply_slot_advisory, run_offline_audit
 from backend.app.services.vision_tagger import inspect_photo_bytes
 from backend.app.services.visit_store import get_visit_store
 from contracts.schemas import (
@@ -167,6 +167,54 @@ async def offline_audit(payload: OfflineAuditInput) -> OfflineAuditEnvelope:
     return await run_offline_audit(payload, vision_mode="caller_supplied")
 
 
+_CANONICAL_SLOTS_BY_TRADE: dict[TradeType, tuple[str, ...]] = {
+    TradeType.PV: (
+        "photos_roof_surfaces",
+        "photo_roof_tile_closeup",
+        "roof_build_year",
+        "photos_meter_cabinet",
+        "photo_house_connection_box",
+        "photo_equipotential_bonding",
+    ),
+    TradeType.BATTERY: (
+        "photos_meter_cabinet",
+        "photo_house_connection_box",
+        "battery_location_notes",
+    ),
+    TradeType.HEAT_PUMP: (
+        "photo_heating_system",
+        "photo_heat_pump_location",
+        "photos_meter_cabinet",
+    ),
+    TradeType.WALLBOX: (
+        "photo_wallbox_location",
+        "photos_meter_cabinet",
+    ),
+    TradeType.HEMS: (
+        "photos_meter_cabinet",
+        "wall_penetration_inside",
+        "wall_penetration_outside",
+    ),
+    TradeType.GRID_REGISTRATION: (
+        "photos_meter_cabinet",
+        "photo_house_connection_box",
+    ),
+}
+
+
+def _default_offline_slots(schema: ChecklistSchema, trades: list[TradeType]) -> list[str]:
+    """Return canonical Reonic slot IDs for offline SLM + Smart Auto-File (even under UUID schemas)."""
+    schema_slots = list_fillable_slot_ids(schema, trades)
+    if any(s.startswith("photo") for s in schema_slots):
+        return schema_slots
+    canonical: list[str] = []
+    for trade in trades:
+        for slot in _CANONICAL_SLOTS_BY_TRADE.get(trade, ()):
+            if slot not in canonical:
+                canonical.append(slot)
+    return canonical or schema_slots
+
+
 @app.post("/api/offline/audit-photo")
 async def offline_audit_photo(
     file: Annotated[UploadFile, File()],
@@ -175,6 +223,7 @@ async def offline_audit_photo(
     available_slots: Annotated[str, Form()] = "",
     field_note: Annotated[str, Form()] = "",
     visual_tag: Annotated[str | None, Form()] = None,
+    expected_slot: Annotated[str | None, Form()] = None,
 ) -> OfflineAuditEnvelope:
     image_bytes = await file.read()
     if not image_bytes:
@@ -185,9 +234,9 @@ async def offline_audit_photo(
     avail = _parse_str_list(available_slots)
     if not avail:
         schema = get_visit_store().get_active_schema()
-        avail = list_fillable_slot_ids(schema, trades)
+        avail = _default_offline_slots(schema, trades)
 
-    photo_check, _, vision_mode = inspect_photo_bytes(
+    photo_check, metrics, vision_mode = inspect_photo_bytes(
         image_bytes=image_bytes,
         filename=file.filename or "capture.jpg",
         field_note=field_note,
@@ -200,7 +249,15 @@ async def offline_audit_photo(
         photo_check=photo_check,
         field_note=field_note,
     )
-    return await run_offline_audit(audit_input, vision_mode=vision_mode)
+    envelope = await run_offline_audit(audit_input, vision_mode=vision_mode)
+    return apply_slot_advisory(
+        envelope,
+        visual_tag=photo_check.visual_tag,
+        field_note=field_note,
+        expected_slot=expected_slot,
+        vision_confidence=metrics.vision_confidence,
+        is_unrelated=metrics.is_unrelated,
+    )
 
 
 # ---------------------------------------------------------------------------

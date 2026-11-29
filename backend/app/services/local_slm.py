@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
@@ -12,6 +13,7 @@ import httpx
 from pydantic import ValidationError
 
 from backend.app.config import REPO_ROOT, settings
+from backend.app.services.vision_tagger import UNRELATED_VISUAL_TAG, has_explicit_domain_note
 from contracts.schemas import (
     HazardFlag,
     OfflineAuditEnvelope,
@@ -25,25 +27,65 @@ from contracts.schemas import (
 
 JOB_DESC_PATH = REPO_ROOT / "distil" / "dataset-uploads" / "v1" / "job_description.json"
 
+_SLM_CLIENT: httpx.AsyncClient | None = None
+_SLM_CLIENT_LOOP: asyncio.AbstractEventLoop | None = None
+_SYSTEM_PROMPT_CACHE: str | None = None
+
+
+def _get_slm_client() -> httpx.AsyncClient:
+    """Return a persistent HTTP keep-alive AsyncClient bound to the active event loop."""
+    global _SLM_CLIENT, _SLM_CLIENT_LOOP
+    loop = asyncio.get_running_loop()
+    if (
+        _SLM_CLIENT is None
+        or _SLM_CLIENT.is_closed
+        or _SLM_CLIENT_LOOP is not loop
+        or _SLM_CLIENT_LOOP.is_closed()
+    ):
+        _SLM_CLIENT = httpx.AsyncClient(
+            timeout=8.0,
+            limits=httpx.Limits(
+                max_keepalive_connections=4,
+                max_connections=8,
+                keepalive_expiry=60.0,
+            ),
+        )
+        _SLM_CLIENT_LOOP = loop
+    return _SLM_CLIENT
+
+
+async def close_slm_client() -> None:
+    """Close the persistent local SLM AsyncClient cleanly on shutdown."""
+    global _SLM_CLIENT, _SLM_CLIENT_LOOP
+    if _SLM_CLIENT is not None and not _SLM_CLIENT.is_closed:
+        await _SLM_CLIENT.aclose()
+    _SLM_CLIENT = None
+    _SLM_CLIENT_LOOP = None
+
 
 def _load_system_prompt() -> str:
+    global _SYSTEM_PROMPT_CACHE
+    if _SYSTEM_PROMPT_CACHE is not None:
+        return _SYSTEM_PROMPT_CACHE
     if JOB_DESC_PATH.exists():
         data = json.loads(JOB_DESC_PATH.read_text(encoding="utf-8"))
         if data.get("task_description"):
-            return str(data["task_description"])
-    return (
+            _SYSTEM_PROMPT_CACHE = str(data["task_description"])
+            return _SYSTEM_PROMPT_CACHE
+    _SYSTEM_PROMPT_CACHE = (
         "You are an offline site-visit audit engine for solar PV, battery, heat pump and wallbox installations. "
         "Output only valid JSON with keys assigned_slot, photo_action, hazards, source_conflict, missing_slots, spoken_prompt."
     )
+    return _SYSTEM_PROMPT_CACHE
 
 
 def _pick_slot(visual_tag: str, available_slots: list[str]) -> str:
     tag = visual_tag.lower()
-    if not available_slots:
+    if not available_slots or tag == UNRELATED_VISUAL_TAG:
         return "unknown"
 
     slot_candidates: list[tuple[tuple[str, ...], tuple[str, ...]]] = [
-        (("meter_cabinet", "diazed", "neozed", "zsk", "fuse"), ("photos_meter_cabinet", "meter_cabinet")),
+        (("meter_cabinet", "utility_meter", "diazed", "neozed", "zsk", "fuse"), ("photos_meter_cabinet", "meter_cabinet")),
         (("house_connection", "hak"), ("photo_house_connection_box", "house_connection")),
         (("equipotential", "bonding", "pas"), ("photo_equipotential_bonding", "equipotential")),
         (("roof_tile_closeup", "closeup"), ("photo_roof_tile_closeup", "tile_closeup")),
@@ -403,31 +445,33 @@ async def run_offline_audit(
     user_json = _serialize_slm_payload(payload)
 
     try:
-        async with httpx.AsyncClient(timeout=8.0) as client:
-            resp = await client.post(
-                settings.local_slm_url,
-                json={
-                    "model": settings.local_slm_model,
-                    "temperature": 0.0,
-                    "messages": [
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_json},
-                    ],
-                },
+        client = _get_slm_client()
+        resp = await client.post(
+            settings.local_slm_url,
+            json={
+                "model": settings.local_slm_model,
+                "temperature": 0.0,
+                "max_tokens": 256,
+                "cache_prompt": True,
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_json},
+                ],
+            },
+        )
+        if resp.status_code == 200:
+            body = resp.json()
+            content = body["choices"][0]["message"]["content"]
+            parsed = OfflineAuditOutput.model_validate_json(_strip_code_fences(content))
+            elapsed = round((time.perf_counter() - t0) * 1000.0, 2)
+            return OfflineAuditEnvelope(
+                audit=parsed,
+                engine_mode="distil_slm",
+                vision_mode=vision_mode,
+                latency_ms=elapsed,
+                model_name=settings.local_slm_model,
             )
-            if resp.status_code == 200:
-                body = resp.json()
-                content = body["choices"][0]["message"]["content"]
-                parsed = OfflineAuditOutput.model_validate_json(_strip_code_fences(content))
-                elapsed = round((time.perf_counter() - t0) * 1000.0, 2)
-                return OfflineAuditEnvelope(
-                    audit=parsed,
-                    engine_mode="distil_slm",
-                    vision_mode=vision_mode,
-                    latency_ms=elapsed,
-                    model_name=settings.local_slm_model,
-                )
-    except (httpx.HTTPError, KeyError, IndexError, ValueError, ValidationError) as exc:
+    except (httpx.HTTPError, KeyError, IndexError, ValueError, ValidationError, RuntimeError) as exc:
         logging.getLogger(__name__).debug("Local SLM unavailable; using rule fallback: %s", exc)
 
     fallback = deterministic_offline_audit(payload)
@@ -439,3 +483,39 @@ async def run_offline_audit(
         latency_ms=elapsed,
         model_name="fieldproof-deterministic-v1",
     )
+
+
+def apply_slot_advisory(
+    envelope: OfflineAuditEnvelope,
+    *,
+    visual_tag: str,
+    field_note: str = "",
+    expected_slot: str | None = None,
+    vision_confidence: float | None = None,
+    is_unrelated: bool = False,
+) -> OfflineAuditEnvelope:
+    """Attach strictly non-blocking wrong-photo warning and smart auto-refile metadata."""
+    cleaned_expected = (expected_slot or "").strip() or None
+    envelope.expected_slot = cleaned_expected
+    envelope.vision_confidence = vision_confidence
+
+    if (visual_tag == UNRELATED_VISUAL_TAG or is_unrelated) and not has_explicit_domain_note(field_note):
+        envelope.unrelated_subject = True
+        envelope.audit.assigned_slot = "unknown"
+        envelope.slot_mismatch = False
+        envelope.auto_refiled_to = None
+        envelope.advisory_warning = (
+            "Unrelated subject detected — does not match solar/electrical/heating site equipment. "
+            "Retake or keep anyway."
+        )
+        return envelope
+
+    assigned = envelope.audit.assigned_slot
+    if cleaned_expected and assigned != "unknown" and assigned != cleaned_expected:
+        envelope.slot_mismatch = True
+        envelope.auto_refiled_to = assigned
+        envelope.advisory_warning = (
+            f"Looks like {assigned} instead of {cleaned_expected}. "
+            f"Auto-filed to {assigned} (you can override)."
+        )
+    return envelope
