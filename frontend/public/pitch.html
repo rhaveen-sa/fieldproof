@@ -178,7 +178,7 @@ td{padding:9px 10px;border-bottom:1px solid var(--fp-border-subtle);font-size:14
     </section>
 
     <!-- SLIDE 04 -->
-    <section class="slide" data-dark="0" data-note="The laptop demo runs the fine-tuned Qwen3.5-0.8B offline: base model 0.74%, fine-tuned 77.78% on 135 held-out rows, 100% hazard recall. The 4B variant reaches 89.63%, 10 points above the teacher, but needs more RAM than the 16 GB demo laptop. 57 backend tests, 28 mobile browser tests and 10 of 10 synthetic visits pass.">
+    <section class="slide" data-dark="0" data-note="The laptop demo runs the fine-tuned Qwen3.5-0.8B offline: base model 0.74%, fine-tuned 77.78% on 135 held-out rows, 100% hazard recall. The 4B variant reaches 89.63%, 10 points above the teacher, but needs more RAM than the 16 GB demo laptop. 59 backend tests, 51 Playwright cross-device tests (iPhone, Pixel 7, Desktop) and 10 of 10 synthetic visits pass.">
       <div>
         <p class="mono" style="color:var(--fp-accent-text)">[04 · HOW WE TESTED IT]</p>
         <h2>Offline 0.8B: 0.7% to 77.8%. The 4B beats the teacher.</h2>
@@ -202,10 +202,10 @@ td{padding:9px 10px;border-bottom:1px solid var(--fp-border-subtle);font-size:14
         </div>
       </div>
       <div class="rule-row">
-        <div class="rule-cell"><div class="kpi">57 / 57</div><div class="micro">Backend pytest passing</div></div>
-        <div class="rule-cell"><div class="kpi">28 / 28</div><div class="micro">iPhone WebKit &amp; Chromium</div></div>
-        <div class="rule-cell"><div class="kpi">10 / 10</div><div class="micro">Synthetic visits in ClickHouse</div></div>
-        <div class="rule-cell"><div class="kpi">-47%</div><div class="micro">M4 audit latency (Q6_K)</div></div>
+        <div class="rule-cell"><div class="kpi">59 / 59</div><div class="micro">Backend pytest &amp; 6 APIs</div></div>
+        <div class="rule-cell"><div class="kpi">51 / 51</div><div class="micro">iPhone, Pixel 7 &amp; Desktop</div></div>
+        <div class="rule-cell"><div class="kpi">10 / 10</div><div class="micro">ClickHouse visits (32 checks)</div></div>
+        <div class="rule-cell"><div class="kpi">1,104 ms</div><div class="micro">Live Q6_K M4 avg (-47%)</div></div>
       </div>
     </section>
 

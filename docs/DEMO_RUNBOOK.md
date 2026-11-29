@@ -21,7 +21,7 @@ Buddy:         @simonlampertcreativellc (front row with cloned repo, deck.pdf an
 Owner:         @rhaveen-sa
 Repo & PWA:    https://github.com/rhaveen-sa/fieldproof-ai | https://rhaveen-sa.github.io/fieldproof-ai/
 Web Pitch:     https://rhaveen-sa.github.io/fieldproof-ai/pitch.html (F fullscreen, N notes, G grid, Cmd+P PDF; local docs/pitch.html or /pitch)
-Verified on:   main after PR #36: 57/57 pytest, 28/28 Playwright mobile, 10/10 synthetic visits PASS
+Verified on:   59/59 pytest, 51/51 Playwright (iPhone/Android/Desktop), 10/10 evals (32 checks, 1,104 ms avg)
 Re-verify:     Sunday 2026-11-29 at 11:00 CET
 ```
 
@@ -46,7 +46,7 @@ Each beat starts from its own independent checkpoint. If any step stalls for 20 
 | **1. A visit happens** | `0:00-1:10` | Deterministic `<18 ms` pixel QA (`0 ms` pre-SLM gate) + `Keep photo anyway` + offline `Qwen3.5` hazard detection + Gradium voice note | `http://127.0.0.1:5173/worker` in Airplane Mode (`Wi-Fi OFF`) | Click **Finger on Lens** (returns `RETAKE_PHOTO` deterministically, `Lens: FINGER`; optional **Keep photo anyway** demo), tap **Blurred Numbers** (`Text: BLURRY`), then tap `+ZSK` (meter cabinet shorthand) + **Old Diazed (Sharp)** (`distil_slm` flags `VDE-AR-N-4100`, `EUR 2,500`, speaks Gradium TTS alert) | Clip `01-worker-offline.mp4` |
 | **2. Checklist fills itself** | `1:10-2:25` | End-of-visit 4-stage `gemini-4-neon` verifier populates real 78-item Reonic `h360Offer` pack once at visit end | Toggle `Wi-Fi ON` -> Worker Section `04` -> `/planner` | Click **Finish visit & run Gemini verifier** (offline keeps `deterministic_fallback` cleanly), click **Open /planner**, switch to **Reonic #1** to show filled slots, evidence cards, Tavily citations and `needs_human` `Signature` guard | Clip `02-planner-reonic.mp4` |
 | **3. Gaps & conflicts (Non-blocking)** | `2:25-3:45` | `Said != Shows` conflict resolution + advisory submit works with open items | `/planner` `visit_01` + `ReonicHqExportBar` | Open red `hot_water_supply` conflict card, click **Confirm photo fact**, click **Send Report to Reonic HQ (N warnings)** (enabled even when items remain open -> `Sent w/ Warnings`, `submitted_with_warnings`), click **Generate Optional Customer Check Link** -> `/verify/demo` sharp photo + signature pad | Clip `03-customer-verify.mp4` |
-| **4. Proof & failure bounds** | `3:45-5:00` | Measured quality (`0.8963` Champion 4B, `46/46` pytest, `28/28` iPhone WebKit QA, `-47%` Q6_K M4 latency) + honest limits | Planner **ClickHouse Eval Lab** tab + Deck Slide 4 & 6 | Show `5/5` synthetic visit pass rate, 9-model Distil Labs curve (`0.0074 -> 0.7778 -> 0.8963`), override log and Slide 6 failure bounds | Static Slide 4 + Slide 6 |
+| **4. Proof & failure bounds** | `3:45-5:00` | Measured quality (`0.8963` Champion 4B, `59/59` pytest, `51/51` Playwright QA, `10/10` ClickHouse visits, `-47%` Q6_K M4 latency) + honest limits | Planner **ClickHouse Eval Lab** tab + Deck Slide 4 & 6 | Show `10/10` synthetic visit pass rate, 9-model Distil Labs curve (`0.0074 -> 0.7778 -> 0.8963`), override log and Slide 6 failure bounds | Clip `04-split-stage.mp4` + Slide 4/6 |
 
 ---
 
@@ -56,7 +56,7 @@ Note: In `/stage`, `<ReonicHqExportBar>` renders in the **right pane (`PlannerVi
 1. `0:00-0:20` Hook + why non-blocking copilot UX beats rigid forms (`EUR 2,500` hidden Diazed risk).
 2. `0:20-0:55` `/stage` **left pane (`Worker`)** with Wi-Fi OFF: click **Finger on Lens** (`<18 ms` deterministic check), then `+ZSK` + **Old Diazed (Sharp)** (`VDE-AR-N-4100`, `EUR 2,500`, Gradium TTS).
 3. `0:55-1:35` Toggle Wi-Fi ON -> click **Finish visit & run Gemini verifier** -> in `/stage` **right pane (`Planner`)**, show **Reonic #1** plus `visit_01` conflict resolution, then click **Send Report to Reonic HQ** at the top of the right pane to show `Sent w/ Warnings` and zero lockouts.
-4. `1:35-1:55` Open **Eval Lab** tab: show `5/5` evals + Champion `4B` `89.63%` vs `79.63%` teacher. Drop live Eval Lab click at `1:35` and quote Slide 4 numbers if short on time.
+4. `1:35-1:55` Open **Eval Lab** tab: show `10/10` evals + Champion `4B` `89.63%` vs `79.63%` teacher. Drop live Eval Lab click at `1:35` and quote Slide 4 numbers if short on time.
 
 ---
 
@@ -102,7 +102,7 @@ Rule: **Try one quick reload (max 20 seconds), then drop one tier and keep narra
 - **Live browser glitch (drop to Tier 3 clip):**
   *"Rather than debug live, here is the recorded run from our pre-flight Airplane-Mode test earlier today."*
 - **Clock overrun before Beat 4:**
-  *"Our ClickHouse numbers sit on Slide 4: 5 of 5 ground-truth visits, 28 WebKit tests and 89.63% Champion 4B accuracy."*
+  *"Our ClickHouse numbers sit on Slide 4: 10 of 10 ground-truth visits, 59 pytest passes, 51 Playwright checks and 89.63% Champion 4B accuracy."*
 - **Projector adapter fails:**
   Buddy (`@simonlampertcreativellc`) mirrors backup laptop holding `FieldProof_AI_Pitch_Deck.pptx`, PDF export and MP4 clips.
 
@@ -116,5 +116,5 @@ Rule: **Try one quick reload (max 20 seconds), then drop one tier and keep narra
 - [ ] Run FastAPI (`127.0.0.1:8000`) and Vite (`127.0.0.1:5173`).
 - [ ] Run `./scripts/demo_reset.sh` and confirm all 4 checks print `OK`.
 - [ ] Rehearse Wi-Fi toggle once: run Beat 1 with Wi-Fi OFF (`Finger on Lens` -> `Old Diazed (Sharp)`), turn Wi-Fi ON for Beat 2 (`Finish visit & run Gemini verifier`), verify Beat 3 (`Send Report to Reonic HQ`).
-- [ ] Confirm Tier 3 MP4 clips (`01-worker-offline.mp4`, `02-planner-reonic.mp4`, `03-customer-verify.mp4`), [docs/pitch.html](docs/pitch.html) and [docs/FieldProof_AI_Pitch_Deck.pptx](docs/FieldProof_AI_Pitch_Deck.pptx) exist and open cleanly on both presenter and buddy laptops.
+- [ ] Confirm Tier 3 MP4 clips (`01-worker-offline.mp4`, `02-planner-reonic.mp4`, `03-customer-verify.mp4`, `04-split-stage.mp4`, `fieldproof-full-demo.mp4`), [docs/pitch.html](docs/pitch.html) and [docs/FieldProof_AI_Pitch_Deck.pptx](docs/FieldProof_AI_Pitch_Deck.pptx) exist and open cleanly on both presenter and buddy laptops.
 - [ ] Open clean browser window (110% zoom) with two tabs: `/stage` and `/pitch` (`https://rhaveen-sa.github.io/fieldproof-ai/pitch.html`; press `F` fullscreen, `N` notes, `G` grid, `Cmd+P` PDF).
