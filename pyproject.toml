@@ -18,6 +18,7 @@ dependencies = [
     "google-genai>=3.5.0",
     "tavily-python>=0.5.0",
     "websockets>=13",
+    "clickhouse-connect>=1.13.0",
 ]
 
 [project.optional-dependencies]
