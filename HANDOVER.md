@@ -1,7 +1,7 @@
 # FieldProof AI — Handover and Shared Cowork Log
 
 **Product:** **FieldProof AI** (*Offline Site-Visit Audit Agent*)  
-**Last updated:** 2026-11-29 01:23 CET  
+**Last updated:** 2026-11-29 01:44 CET  
 **Hard deadline:** Sunday, Nov 29, 2026 at 14:00 CET  
 **Primary track:** Reonic: Site Visit Copilot (EUR 2,500 + EUR 10,000 Finals)  
 **Repository:** `https://github.com/rhaveen-sa/fieldproof-ai`  
@@ -53,6 +53,9 @@
 - **GitHub Metadata, README, Pitch Pack, Deck & Reviewer Panel (`feat/advisory-copilot-and-pitch-pack`):**
   - Updated GitHub repository About description, homepage URL (`https://rhaveen-sa.github.io/fieldproof-ai/`) and 12 repository topics on `rhaveen-sa/fieldproof-ai`.
   - Created [docs/PITCH_AND_SUBMISSION.md](docs/PITCH_AND_SUBMISSION.md) (scored via `/pitch-writer` + 4-reviewer panel from `85.00/100` to `97.25/100` plus Round-3 polish) and generated validated 6-slide [docs/FieldProof_AI_Pitch_Deck.pptx](docs/FieldProof_AI_Pitch_Deck.pptx). Updated [README.md](README.md), [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md) and [scripts/demo_reset.sh](scripts/demo_reset.sh) (0 edits to `frontend/src/design-system/` or frontend components).
+- **Apple M4 Local SLM Latency Optimization (`feat/m4-q6k-flash-attn-prefix-cache`):**
+  - Benchmarked 5-point quantization Pareto curve (`Q8_0` / `Q6_K` / `Q5_K_M` / `Q4_K_M`) + Flash Attention + 256 MiB KV/SSM prefix cache across 20 held-out rows + 3 live cases.
+  - Promoted **`Q6_K` (`600.57 MiB`) + `--flash-attn on` + `--cache-ram 256`** as `serve_local_slm.sh` default (`4x` prefill speedup via 695-token prefix caching, `-37%` to `-47%` live audit latency from `~2.58s` -> **`~1.51s`**, clean capture **`1.06s`**, min **`703 ms`**, `>=100%` accuracy parity vs `Q8_0`; preserves all 16 GB safety guards).
 ---
 
 ## Active Branches & Ownership Split

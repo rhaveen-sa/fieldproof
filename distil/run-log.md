@@ -164,3 +164,18 @@
 - `distil/models/fieldproof-qwen3.5-4b-q4_k_m.gguf` (`06f71fe1`, `2.6 GB`, gitignored): Verified 5/5 valid `OfflineAuditOutput` JSON (`7,709.9 ms` to `7,915.5 ms` warm; `9,972.8 ms` mean).
 - `distil/models/fieldproof-qwen3.5-2b-q4_k_m.gguf` (`fe7a2f8f`, `1.2 GB`, gitignored): Verified 5/5 valid `OfflineAuditOutput` JSON (`2,807.4 ms` to `6,471.5 ms`; `4,003.2 ms` mean).
 - `distil/models/fieldproof-qwen3.5-0.8b-q8_0.gguf` (`22faf2d8`, `774 MB`, gitignored): Verified 5/5 valid `OfflineAuditOutput` JSON (`1,364.9 ms` to `2,694.9 ms`; `2,213.8 ms` mean).
+
+---
+
+## Apple M4 Local Latency Optimization & Quantization Pareto Benchmark (2026-11-29 01:43 CET)
+20-row stratified held-out (`test.jsonl`) + 3 live cases on Apple M4 Metal (`-c 2048 -np 1 -ngl 99`):
+
+| Config | Size | Warm Avg | Warm p50 / Min | Decode `tok/s` | Prefill (`cache_n`) | JSON Valid | `photo_action` | `assigned_slot` | Hazard F1 | Conflict | `<18w` | Live 3 |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Baseline `Q8_0` (`--cache-ram 0 --ctx-checkpoints 0`) | `774.23 MiB` | `2,078.5 ms` | `2,103 / 1,249 ms` | `77.1` | `421.7 ms` (`0`) | `20/20` | `19/20` | `14/20` | `1.000` | `20/20` | `20/20` | `3/3` |
+| `Q8_0` + FA + `--cache-ram 256` | `774.23 MiB` | `1,690.4 ms` (`-18.7%`) | `1,783 / 893 ms` | `80.1` | `94.9 ms` (`695`) | `20/20` | `19/20` | `14/20` | `1.000` | `20/20` | `20/20` | `3/3` |
+| **`Q6_K` + FA + `--cache-ram 256` (WINNER)** | **`600.57 MiB`** | **`1,474.8 ms` (`-29.0%`)** | **`1,538 / 703 ms`** | **`94.2` (`+22%`)** | **`105.5 ms` (`695`)** | **`20/20`** | **`19/20`** | **`15/20` (`+1`)** | **`1.000`** | **`20/20`** | **`20/20`** | **`3/3`** |
+| `Q5_K_M` + FA + `--cache-ram 256` | `551.22 MiB` | `1,331.5 ms` (`-35.9%`) | `1,371 / 670 ms` | `104.4` | `97.2 ms` (`695`) | `20/20` | `19/20` | `10/20` (`-4`) | `1.000` | `20/20` | `20/20` | `3/3` |
+| `Q4_K_M` + FA + `--cache-ram 256` | `504.78 MiB` | `1,311.9 ms` (`-36.9%`) | `1,359 / 636 ms` | `106.8` | `102.5 ms` (`695`) | `20/20` | `19/20` | `11/20` (`-3`) | `1.000` | `20/20` | `19/20` | `2/3` (`-1`) |
+
+- **Selected default (`serve_local_slm.sh`):** `Q6_K` (`fieldproof-qwen3.5-0.8b-iter2-q6_k.gguf`, `600.57 MiB`, fallback to `iter2-q8_0` -> `iter1-q8_0`) + `--flash-attn on` + `--cache-ram 256` (`4x` prefill speedup via `695`-token prefix cache, `-37%` to `-47%` live end-to-end latency: Case A `1,486.6 ms`, Case B `1,554.4 ms`, Case C `1,498.8 ms`, clean capture `1,059.1 ms`, `>=100%` parity vs `Q8_0`).
