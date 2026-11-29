@@ -30,23 +30,32 @@ Numbers come from [FACTS.md](FACTS.md) only.
 | 1:43 | **Homeowner Link** `/verify/demo` | Show the signature box | "The homeowner sends a missing photo and signs later by link. The AI never signs." |
 | 1:50 | Pitch slide 5 (Results) | none | "Our offline model went from 0.7% to 77.8% after training. The big cloud model gets 79.6%. Aikido scanned the code: 0 open issues. ClickHouse stores every test run. Try it yourself: the links are at the top of our README." |
 
-## Read-aloud version (lines only)
+## Read-aloud version (lines only, Reonic first)
 
-1. You are in a basement. There is no signal. You miss one photo of the fuse box.
-2. On install day, the installer finds an old fuse box. That costs EUR 2,500 and a second drive.
-3. FieldProof stops this on site. It works with no internet.
-4. I take a photo of the meter cabinet.
-5. Our small model, trained with Distil Labs, checks it on this laptop in about 1.5 seconds.
-6. It says: old fuse box, must be replaced, about EUR 2,500.
-7. It also tells me which photo is still missing.
-8. I can always send. The app never blocks me.
-9. In the office, Google Gemini compares what the owner said with the photos.
-10. This is real Reonic visit 1. The owner said clay tiles. The photos show fibre cement. That can contain asbestos.
-11. One visit. 5 risks. EUR 8,100. All found before install day.
-12. The planner exports the checklist for Reonic HQ. Each answer links to its photo.
-13. The homeowner signs later by link. The AI never signs.
-14. Gradium turns my voice into notes. ClickHouse stores every test run. Aikido found 0 open security issues.
-15. Our offline model went from 0.7% to 77.8% after training. The big cloud model gets 79.6%.
+Follows the 4 beats Reonic asked for: a visit happens, the checklist fills itself, gaps and conflicts, how we know it works.
+
+**1. A visit happens**
+1. After every site visit, someone fills out the Reonic checklist by hand.
+2. It is slow. And things get missed: an old meter cabinet, an asbestos roof, a photo nobody took.
+3. FieldProof fills the checklist for you, from the photos and the conversation.
+4. The consultant takes photos and talks to the homeowner, as always.
+
+**2. The checklist fills itself**
+5. This is the Office Desk, for the planner. It shows real Reonic visit 1.
+6. Each answer shows where it comes from: a photo or a line from the conversation.
+7. Photos go into the right checklist slots by themselves.
+8. The planner can correct any answer. The checklist updates at once.
+
+**3. Gaps and conflicts**
+9. The homeowner said clay tiles. The photos show fibre cement. That can contain asbestos.
+10. FieldProof flags the conflict. The planner picks the photo, and the answer is fixed.
+11. On this one visit: 5 risks worth EUR 8,100, found before install day.
+12. Missing photos are flagged on site. The homeowner can send them later by link and sign.
+
+**4. How we know it works**
+13. We built 10 test visits where we know the right answers. All 10 pass.
+14. Where it still fails: on real Reonic visits the Gemini review fills about 1 in 10 items. The rest stay open for the planner to fill.
+15. On site it also works with no signal. A small offline model warns about an old fuse box in about 1.5 seconds.
 16. Try it yourself. The links are at the top of our README.
 
 ## If something goes wrong
