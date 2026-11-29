@@ -9,7 +9,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["apple-touch-icon.png", "pwa-192.png", "pwa-512.png", "pwa-icon.svg", "pwa-maskable.svg"],
+      includeAssets: ["apple-touch-icon.png", "favicon-32.png", "pwa-192.png", "pwa-512.png", "pwa-icon.svg", "pwa-maskable.svg"],
       manifest: {
         name: "FieldProof AI",
         short_name: "FieldProof",
