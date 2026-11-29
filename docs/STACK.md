@@ -1,55 +1,52 @@
 # FieldProof Stack Decision
 
-**Status:** Locked (2026-11-28)
+**Status:** Shipped (`2026-11-29`)
 
 ## Decision
 
-One codebase: **Vite + React + TypeScript**, shipped as a web app and wrapped as native iOS and Android apps with **Capacitor**.
+One codebase (**Vite + React 18 + TypeScript**) ships as an offline PWA (`vite-plugin-pwa`) and wraps iOS and Android apps via **Capacitor** (`ai.fieldproof.app`).
+One **FastAPI + embedded ClickHouse (`chdb`)** backend serves online reconciliation, voice streaming, compliance citations and local edge inference.
 
-| Layer | Choice |
+| Layer | Shipped Choice |
 | :--- | :--- |
-| UI | React 18 + TypeScript, built with Vite |
-| Styling | Tailwind CSS + shadcn/ui primitives, tokens from `DESIGN.md` (`frontend/src/design-system/tokens.css`) |
-| Routing | `react-router-dom` |
-| Native shell (iOS / Android) | Capacitor (`webDir: frontend/dist`) |
-| On-device model | Distil Labs fine-tuned Qwen3.5 (0.8B preferred, 2B optional) as GGUF, run with **llama.cpp inside a native Capacitor plugin** (Swift / Kotlin), not in the WebView |
-| Local storage | SQLite via a Capacitor SQLite plugin (visits, slots, photo references, outbox) |
-| Photos | Capacitor Camera + Filesystem (files on device, paths in SQLite) |
-| Connectivity & sync | Capacitor Network status + outbox pattern; Capacitor Background Runner where the OS allows |
-| Backend | FastAPI (`backend/`), unchanged. The app syncs to the backend; the backend pushes to Reonic CRM. |
+| UI | React 18 + TypeScript (`^18.3.1`), built with Vite (`^6.1.0`) |
+| Styling | Tailwind CSS + Industrial Swiss design tokens (`DESIGN.md`, `frontend/src/design-system/tokens.css`) |
+| Routing | `react-router-dom` (`^6.29.0`) across `/`, `/worker`, `/planner`, `/stage`, `/checklist-preview`, `/verify/:token`, `/pitch`, `/design-preview` |
+| Native shell (iOS / Android) | Capacitor (`^8.6.3`, `webDir: dist`) with `@capgo/capacitor-speech-recognition` (`^8.6.0`) |
+| Pixel QA (Tier 0) | `frontend/src/lib/canvasQuality.ts` + `backend/app/services/vision_tagger.py` (`320x240` blur, glare, dark, 4-corner obstruction, `24x24` text acutance in `4` to `18 ms`) |
+| Local vision tagger (Tier 1a) | Offline `openai/clip-vit-base-patch32` on Apple MPS (`~30 ms/photo`, `14` labels) with deterministic `_heuristic_visual_tag` fallback |
+| Edge SLM (Tier 1b) | Distil Labs `Qwen3.5-0.8B` Iter 2 `Q6_K` (shipped local model: `77.78%` vs `79.63%` teacher, `600.57 MiB`, `1.3` to `1.5 s` per photo) on `llama-server` (`127.0.0.1:8080`, `--flash-attn on`, `--cache-ram 256`); `Qwen3.5-4B Q4_K_M` (`89.63%`, `2,583.32 MiB`, `-ngl 20`) is a research build only and not on the demo laptop or pitch deck |
+| Voice STT and TTS | Gradium live WebSocket (`/api/voice/stream`, `24 kHz` PCM, `240 s`/`280 s` rotation) + batch `/api/voice/transcribe` + `/api/voice/speak` (`phonon-31m`) + Web Speech fallback |
+| Offline storage | IndexedDB (`fieldproof-offline-db`, `1500 ms` timeout) with `localStorage` (`5 MB` quota guard) via `frontend/src/lib/offlineQueue.ts` |
+| Online verifier (Tier 2) | FastAPI (`backend/app/main.py`) + `gemini-4-neon` 4-stage pipeline (`google-genai` Interactions API) + Tavily saved citations (`tavily_rules.py`, live search when `TAVILY_API_KEY` is set) |
+| Analytics and evals | Embedded ClickHouse (`chdb` in `backend/app/services/clickhouse_store.py`) with lock-retry and cached summary fallback |
 
 ## Surfaces
 
-| Surface | Where it runs | Online? |
+| Surface | Where It Runs | Network Mode |
 | :--- | :--- | :--- |
-| `/worker` (capture + offline audit) | Capacitor app on the installer's phone | Works fully offline |
-| `/planner`, Eval Lab | Browser (desktop) | Online |
-| `/verify/:id` (homeowner sign-off) | Browser (mobile) | Online |
-| `/stage`, `/design-preview` | Browser | Online / local dev |
+| `/` and `/worker` | Mobile browser PWA, GitHub Pages, or Capacitor shell | Works offline (`offlineQueue.ts` + `canvasQuality.ts` + local SLM) |
+| `/planner`, `/checklist-preview` | Desktop browser | Online for `gemini-4-neon` / Tavily; works offline via deterministic fallback |
+| `/verify/:token` | Homeowner mobile browser (zero install) | Online upload + browser pixel QA + human `react-signature-canvas` |
+| `/stage`, `/pitch`, `/design-preview` | Desktop or mobile demo views | Online or offline PWA |
 
-Same React code for all of them. Native-only features (model, SQLite, background sync) sit behind a thin adapter so the browser build falls back to the FastAPI backend and its rule engine.
+## Why This Stack
 
-## Why Capacitor
+- **One React codebase:** `frontend/` serves workers, office planners and homeowners without maintaining separate Swift, Kotlin or Next.js trees.
+- **No WebView model bloat:** The fine-tuned GGUF runs in `llama-server` (`127.0.0.1:8080`) on Apple M4 Metal. It stays outside Safari's `~1` to `1.5 GB` tab limit.
+- **Native Capacitor path:** `frontend/capacitor.config.ts` wraps `frontend/dist` (`ai.fieldproof.app`). Shipped inference uses `llama-server` plus browser/Capacitor adapters (`offlineQueue.ts` + `@capgo/capacitor-speech-recognition`). Future native Swift and Kotlin `llama.cpp` plugins will move GGUF inference onto the phone.
+- **Single-process backend:** FastAPI + `chdb` runs from `uv run uvicorn backend.app.main:app` with zero separate database container.
 
-- Keeps the existing Vite app as-is; Capacitor wraps the built `dist/`.
-- Mature mobile plugins for exactly what the worker flow needs: camera, filesystem, SQLite, network status, background tasks.
-- Native plugins run outside the WebView, so the model avoids browser memory limits and storage eviction.
+## Why Not the Alternatives
 
-## Why not the alternatives
+- **Next.js SSR:** Requires a Node runtime for server rendering and adds friction to static GitHub Pages PWA and Capacitor `webDir: dist` packaging. Vite builds static assets directly.
+- **PWA only:** iOS Safari enforces strict tab memory caps and can evict IndexedDB data after inactivity. Capacitor + `localStorage` fallback protects field captures.
+- **React Native or Flutter:** Would split UI components away from `@simonlampertcreativellc`'s Tailwind design system (`frontend/src/design-system/`).
 
-- **Tauri 2:** viable (Rust core can host llama.cpp), but its mobile plugin ecosystem is younger and it adds a Rust toolchain on top of Xcode and Android Studio. Revisit if we also want a desktop app with a shared Rust core.
-- **PWA only:** iOS Safari limits tab memory (~1–1.5 GB), can evict stored model files, and has no background sync, so it cannot guarantee offline audits.
-- **React Native / Flutter / fully native:** would mean a second UI codebase next to the Vite app.
+## Operational Guardrails
 
-## Rules
-
-1. The model never runs in the WebView. Inference goes through the native plugin: `audit(input) → 6-key JSON` (contract in `contracts/schemas.py`), with JSON-schema-constrained output.
-2. Every visit and capture gets a client-generated UUID so sync retries are idempotent.
-3. Reonic CRM credentials live only on the backend, never in the app.
-4. The model file (0.5–1.5 GB) is downloaded after install over Wi-Fi and checksum-verified, not bundled in the app binary.
-5. Until the Distil GGUF export is ready, the native plugin falls back to the deterministic rule engine with the same 6-key output.
-
-## Open questions
-
-- On-device source for `photo_check.visual_tag` (small on-device image classifier vs manual tag vs tag after sync).
-- Pick the final model size (0.8B vs 2B) after on-device latency tests.
+1. **Pre-SLM gate:** Failed Tier 0 photos stop in `0 ms` inside `local_slm.py` without invoking `llama-server`.
+2. **Exact 4-key SLM prompt:** `_serialize_slm_payload` strips `obstruction_ok`, `text_legible_ok` and `is_sealed` so live GGUF inputs match Distil Labs training data.
+3. **16 GB Apple Silicon safety:** `distil/scripts/serve_local_slm.sh` enforces `-c 2048`, `-np 1`, `pgrep` single-instance lock and `-ngl 20` cap for the research-build `4B`.
+4. **Human-only signatures:** `Signature` items stay `needs_human` until signed by a person on site or via `/verify/:token`.
+5. **Zero secrets in client:** `GEMINI_API_KEY`, `TAVILY_API_KEY` and `GRADIUM_API_KEY` stay on the backend only.
