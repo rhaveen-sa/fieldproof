@@ -15,7 +15,7 @@
 
 **Open PRs, all CI green, waiting for a human merge:**
 - #35 Architecture decisions, stack, plan and design suggestions. Reviewer: `@simonlampertcreativellc`.
-- #36 10 synthetic visits, prompt and Tavily rule updates. 57/57 pytest.
+- #36 10 synthetic visits, prompt and Tavily rule updates. 60/60 pytest.
 - #37 44 px touch targets, real Reonic schema offline in the PWA, `?api=` override.
 - #38 Accurate pitch numbers and the stage warm-up step (this PR).
 - #39 Judge panel round 1 (78.0) and round 2 (81.2).
