@@ -1,7 +1,6 @@
 import { evaluateShowIf, MOCK_SCHEMA } from "@/lib/mockSchema";
 import type { CanvasQualityResult } from "@/lib/canvasQuality";
 import type { OfflineAuditEnvelope, TradeType } from "@/lib/types";
-import { cn } from "@/lib/utils";
 
 export interface LivePhotoEntry {
   id: string;
@@ -11,6 +10,25 @@ export interface LivePhotoEntry {
   status: "analyzing" | "done" | "error";
   envelope: OfflineAuditEnvelope | null;
   source: "live" | "mock_fallback";
+}
+
+export type ChecklistAnswer = string | string[];
+
+export type LiveItemStatus = "filled" | "missing" | "conflict" | "needs_human" | "analyzing";
+
+export interface LiveChecklistItem {
+  id: string;
+  label: string;
+  type: string;
+  description: string | null;
+  options: string[];
+  required: boolean;
+  value: string | null;
+  status: LiveItemStatus;
+  note?: string;
+  thumb?: string;
+  /** True when the consultant set the value. False when it came from a photo or note. */
+  fromAnswer: boolean;
 }
 
 export interface LiveChecklistSummary {
@@ -28,6 +46,8 @@ export function computeLiveChecklistValues(params: {
   fieldNote: string;
   transcriptText: string;
   onSiteSigned: boolean;
+  /** Answers the consultant typed or picked in the form. They win over photo suggestions. */
+  answers?: Record<string, ChecklistAnswer>;
 }) {
   const combinedText = `${params.fieldNote} ${params.transcriptText}`.toLowerCase();
   const entryBySlot = new Map<string, LivePhotoEntry>();
@@ -55,7 +75,16 @@ export function computeLiveChecklistValues(params: {
     }
   }
 
-  const values: Record<string, { value: string | null; status: "filled" | "missing" | "conflict" | "needs_human" | "analyzing"; note?: string; thumb?: string }> = {};
+  const values: Record<
+    string,
+    {
+      value: string | null;
+      status: LiveItemStatus;
+      note?: string;
+      thumb?: string;
+      source?: "photo" | "answer";
+    }
+  > = {};
 
   const formatPhotoProof = (entry: LivePhotoEntry | undefined): { value: string; note?: string } => {
     if (!entry) return { value: "Captured on site" };
@@ -121,6 +150,10 @@ export function computeLiveChecklistValues(params: {
   if (allHazards.has("HEAT_PUMP_CLEARANCE_OR_TANK") || combinedText.includes("<5")) {
     values.distance_to_neighbors = { value: "<5 m", status: "filled", note: "TA-LAERM" };
   }
+  for (const [id, answer] of Object.entries(params.answers ?? {})) {
+    const text = Array.isArray(answer) ? answer.join(", ") : answer.trim();
+    if (text) values[id] = { value: text, status: "filled", source: "answer" };
+  }
   values.customer_signature = params.onSiteSigned
     ? { value: "Signed on tablet", status: "filled", note: "Human verified" }
     : { value: null, status: "needs_human", note: "Human only · AI never auto-signs" };
@@ -132,15 +165,7 @@ export function computeLiveChecklistValues(params: {
 
   const sections: Array<{
     blockTitle: string;
-    items: Array<{
-      id: string;
-      label: string;
-      type: string;
-      value: string | null;
-      status: "filled" | "missing" | "conflict" | "needs_human" | "analyzing";
-      note?: string;
-      thumb?: string;
-    }>;
+    items: LiveChecklistItem[];
   }> = [];
 
   let filled = 0;
@@ -155,7 +180,7 @@ export function computeLiveChecklistValues(params: {
         if (spec.type === "Title" || spec.type === "Description") continue;
         if (!evaluateShowIf(spec.show_if, params.trades, rawValues)) continue;
         total++;
-        const state = values[spec.id] ?? {
+        const state: (typeof values)[string] = values[spec.id] ?? {
           value: null,
           status: spec.type === "Signature" ? ("needs_human" as const) : ("missing" as const),
         };
@@ -164,10 +189,14 @@ export function computeLiveChecklistValues(params: {
           id: spec.id,
           label: spec.label,
           type: spec.type,
+          description: spec.description ?? null,
+          options: spec.options,
+          required: spec.required,
           value: state.value,
           status: state.status,
           note: state.note,
           thumb: state.thumb,
+          fromAnswer: state.source === "answer",
         });
       }
     }
@@ -177,101 +206,4 @@ export function computeLiveChecklistValues(params: {
   }
 
   return { sections, summary: { filled, total } };
-}
-
-export function LiveChecklistPanel({
-  sections,
-  summary,
-  pendingCount,
-  onSelectPhotoSlot,
-}: {
-  sections: ReturnType<typeof computeLiveChecklistValues>["sections"];
-  summary: LiveChecklistSummary;
-  pendingCount: number;
-  onSelectPhotoSlot: (slotId: string) => void;
-}) {
-  return (
-    <section aria-label="Live checklist" className="space-y-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-3">
-        <div>
-          <p className="fp-label text-ink">Live Reonic checklist</p>
-          <p className="mt-1 text-sm text-ink-muted">
-            Updates automatically as photos finish analyzing.
-          </p>
-        </div>
-        <p className="font-mono text-sm tabular-nums text-ink">
-          {summary.filled}/{summary.total} filled
-          {pendingCount > 0 && <span className="ml-2 text-ink-muted">· {pendingCount} analyzing…</span>}
-        </p>
-      </div>
-
-      {sections.map((section) => (
-        <div key={section.blockTitle} className="space-y-2">
-          <p className="fp-micro text-ink-muted">{section.blockTitle}</p>
-          <ul className="divide-y divide-border-subtle border-y border-border-subtle">
-            {section.items.map((item) => (
-              <li key={item.id} className="flex items-center justify-between gap-3 py-3">
-                <div className="flex min-w-0 items-center gap-3">
-                  {item.thumb ? (
-                    <img src={item.thumb} alt={item.label} className="h-9 w-9 shrink-0 object-cover" />
-                  ) : (
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "w-4 shrink-0 text-center text-sm",
-                        item.status === "filled"
-                          ? "text-status-filled"
-                          : item.status === "conflict"
-                            ? "text-status-conflict"
-                            : "text-ink-muted"
-                      )}
-                    >
-                      {item.status === "filled" ? "■" : item.status === "analyzing" ? "◐" : "□"}
-                    </span>
-                  )}
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-ink">{item.label}</p>
-                    <p className="truncate text-xs text-ink-muted">
-                      {item.value ? `${item.value}${item.note ? ` · ${item.note}` : ""}` : item.note ?? "Open"}
-                    </p>
-                  </div>
-                </div>
-
-                {item.type === "Image" && item.status !== "filled" ? (
-                  <button
-                    type="button"
-                    onClick={() => onSelectPhotoSlot(item.id)}
-                    className="fp-label min-h-[36px] shrink-0 bg-surface-muted px-2.5 text-ink hover:bg-border-subtle"
-                  >
-                    Capture →
-                  </button>
-                ) : (
-                  <span
-                    className={cn(
-                      "fp-micro shrink-0",
-                      item.status === "filled"
-                        ? "text-status-filled"
-                        : item.status === "conflict"
-                          ? "text-status-conflict"
-                          : "text-ink-muted"
-                    )}
-                  >
-                    {item.status === "filled"
-                      ? "Filled"
-                      : item.status === "analyzing"
-                        ? "Analyzing…"
-                        : item.status === "conflict"
-                          ? "Conflict"
-                          : item.status === "needs_human"
-                            ? "Human"
-                            : "Open"}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-    </section>
-  );
 }

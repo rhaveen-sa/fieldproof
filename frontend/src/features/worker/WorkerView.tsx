@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { Images } from "lucide-react";
 import { CaptureButton, SurfaceShell } from "@/design-system";
-import { ReonicHqExportBar } from "@/features/shared/ReonicHqExportBar";
 import {
   finishVisitAndReconcile,
   isLoopbackApiBase,
@@ -18,6 +15,7 @@ import {
   type SyntheticSampleKind,
 } from "@/lib/canvasQuality";
 import { DEMO_VISITS } from "@/lib/mockData";
+import { MOCK_SCHEMA } from "@/lib/mockSchema";
 import {
   dataUrlToFile,
   enqueueCapture,
@@ -37,12 +35,9 @@ import type {
 import { cn } from "@/lib/utils";
 import { DeviceDictation, isDeviceDictationAvailable, type DictationLanguage } from "./deviceDictation";
 import { LiveCameraModal } from "./LiveCameraModal";
-import {
-  computeLiveChecklistValues,
-  LiveChecklistPanel,
-  type LivePhotoEntry,
-} from "./LiveChecklistPanel";
+import { computeLiveChecklistValues, type ChecklistAnswer, type LivePhotoEntry } from "./liveChecklist";
 import { LiveTranscriptionStream } from "./liveTranscription";
+import { SiteVisitForm } from "./SiteVisitForm";
 import { StartInspection } from "./StartInspection";
 import { useVoiceRecorder } from "./useVoiceRecorder";
 import { VisitReview, type ReviewIssue } from "./VisitReview";
@@ -114,6 +109,14 @@ interface QueuedAuditJob {
 
 const MAX_HISTORY_ENTRIES = 40;
 
+/** Every photo item in the schema. A required slot outside this set still gets its own form row. */
+const SCHEMA_IMAGE_IDS = new Set(
+  MOCK_SCHEMA.blocks.flatMap((b) => b.segments.flatMap((seg) => seg.items.filter((i) => i.type === "Image").map((i) => i.id)))
+);
+
+/** Where the submitted checklist waits for the planner page. */
+const SUBMISSION_STORAGE_KEY = "fieldproof_last_submission_v1";
+
 export interface WorkerViewProps {
   embedded?: boolean;
 }
@@ -122,10 +125,11 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const standaloneMobile = isStandaloneMobileMode();
-  const [activeTab, setActiveTab] = useState<"capture" | "checklist">("capture");
   const [cameraModalOpen, setCameraModalOpen] = useState(false);
   const [visitId, setVisitId] = useState("visit_01");
-  const [expectedSlot, setExpectedSlot] = useState<string>("");
+  /** The form row whose photo button was tapped last. The next photo is filed there. */
+  const photoTargetRef = useRef<string | undefined>(undefined);
+  const [answers, setAnswers] = useState<Record<string, ChecklistAnswer>>({});
   const [auditError, setAuditError] = useState<string | null>(null);
   const [keptAnywayIds, setKeptAnywayIds] = useState<string[]>([]);
   const [overriddenSlotByEntry, setOverriddenSlotByEntry] = useState<Record<string, string>>({});
@@ -133,7 +137,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   const [verifiedResult, setVerifiedResult] = useState<VisitAuditResult | null>(null);
   const [verifiedSource, setVerifiedSource] = useState<"live" | "mock_fallback" | null>(null);
   const [trades, setTrades] = useState<TradeType[]>(["PV", "HEAT_PUMP"]);
-  const [capturedSlots, setCapturedSlots] = useState<string[]>(["photos_roof_surfaces"]);
+  const [capturedSlots, setCapturedSlots] = useState<string[]>([]);
   const [fieldNote, setFieldNote] = useState("");
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
   const [history, setHistory] = useState<AuditLogEntry[]>([]);
@@ -154,9 +158,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   const visitIdRef = useRef(visitId);
   visitIdRef.current = visitId;
   const [phase, setPhase] = useState<"start" | "inspecting" | "review">("start");
-  const autoReviewDoneRef = useRef(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [returnToReview, setReturnToReview] = useState(false);
   const [starting, setStarting] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [recordingNotice, setRecordingNotice] = useState<string | null>(null);
@@ -199,11 +201,79 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
     };
   }, []);
 
+  const liveChecklist = useMemo(
+    () =>
+      computeLiveChecklistValues({
+        trades,
+        capturedSlots,
+        entries: history,
+        overriddenSlotByEntry,
+        keptAnywayIds,
+        resolvedConflicts,
+        fieldNote,
+        transcriptText: transcript?.text ?? "",
+        onSiteSigned,
+        answers,
+      }),
+    [
+      trades,
+      capturedSlots,
+      history,
+      overriddenSlotByEntry,
+      keptAnywayIds,
+      resolvedConflicts,
+      fieldNote,
+      transcript?.text,
+      onSiteSigned,
+      answers,
+    ]
+  );
+
+  const visibleItemIds = useMemo(
+    () => new Set(liveChecklist.sections.flatMap((sec) => sec.items.map((i) => i.id))),
+    [liveChecklist.sections]
+  );
+
+  /** Photos the trades need. A photo hidden by a form answer (show_if) is not required. */
   const requiredSlots = useMemo(() => {
     const set = new Set<string>();
     trades.forEach((t) => REQUIRED_SLOTS_BY_TRADE[t].forEach((s) => set.add(s)));
-    return Array.from(set);
-  }, [trades]);
+    return Array.from(set).filter((slot) => visibleItemIds.has(slot) || !SCHEMA_IMAGE_IDS.has(slot));
+  }, [trades, visibleItemIds]);
+
+  /** Form sections, plus a row for each required photo that is not in the schema. */
+  const formSections = useMemo(() => {
+    const extra = requiredSlots
+      .filter((slot) => !SCHEMA_IMAGE_IDS.has(slot))
+      .map((slot) => {
+        const entry = history.find((h) => (overriddenSlotByEntry[h.id] ?? h.envelope?.audit.assigned_slot) === slot);
+        const done = capturedSlots.includes(slot);
+        return {
+          id: slot,
+          label: humanizeSlot(slot),
+          type: "Image",
+          description: null,
+          options: [],
+          required: true,
+          value: done ? "Photo added" : null,
+          status: entry?.status === "analyzing" ? ("analyzing" as const) : done ? ("filled" as const) : ("missing" as const),
+          thumb: entry?.previewUrl,
+          fromAnswer: false,
+        };
+      });
+    return extra.length > 0
+      ? [...liveChecklist.sections, { blockTitle: "More photos", items: extra }]
+      : liveChecklist.sections;
+  }, [liveChecklist.sections, requiredSlots, history, overriddenSlotByEntry, capturedSlots]);
+
+  /** Questions (not photos, not the signature) that still have no value. */
+  const openQuestions = useMemo(
+    () =>
+      liveChecklist.sections.flatMap((sec) =>
+        sec.items.filter((i) => i.type !== "Image" && i.type !== "Signature" && i.status !== "filled")
+      ),
+    [liveChecklist.sections]
+  );
 
   const missingSlots = useMemo(
     () => requiredSlots.filter((s) => !capturedSlots.includes(s)),
@@ -240,32 +310,6 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
     });
     return Array.from(byCode.values());
   }, [history]);
-
-  const liveChecklist = useMemo(
-    () =>
-      computeLiveChecklistValues({
-        trades,
-        capturedSlots,
-        entries: history,
-        overriddenSlotByEntry,
-        keptAnywayIds,
-        resolvedConflicts,
-        fieldNote,
-        transcriptText: transcript?.text ?? "",
-        onSiteSigned,
-      }),
-    [
-      trades,
-      capturedSlots,
-      history,
-      overriddenSlotByEntry,
-      keptAnywayIds,
-      resolvedConflicts,
-      fieldNote,
-      transcript?.text,
-      onSiteSigned,
-    ]
-  );
 
   const buildOnSiteReonicPayload = useCallback(() => {
     const entryBySlot = new Map<string, AuditLogEntry>();
@@ -334,6 +378,17 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
             : [],
         };
       }),
+      question_answers: liveChecklist.sections.flatMap((sec) =>
+        sec.items
+          .filter((i) => i.type !== "Image" && i.type !== "Signature")
+          .map((i) => ({
+            item_id: i.id,
+            type: i.type,
+            status: i.status,
+            value: i.value,
+            source: i.value ? (i.fromAnswer ? "consultant" : "photo_or_note") : null,
+          }))
+      ),
       field_note: fieldNote || null,
       transcript: transcript?.mode === "gradium_live"
         ? { text: transcript.text, segments: transcript.segments ?? [], language: transcript.language }
@@ -359,29 +414,14 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
     fieldNote,
     collectedHazards,
     transcript,
+    liveChecklist.sections,
   ]);
 
-  /** Once every required photo is in and analysed, jump to the review screen (once per completion). */
-  useEffect(() => {
-    if (phase !== "inspecting") return;
-    if (missingSlots.length > 0) {
-      autoReviewDoneRef.current = false;
-      return;
-    }
-    if (history.length === 0 || pendingAnalysisCount > 0 || autoReviewDoneRef.current) return;
-    autoReviewDoneRef.current = true;
-    setPhase("review");
-  }, [phase, missingSlots.length, history.length, pendingAnalysisCount]);
-
-  /** From a review issue back to the capture screen, scrolled to the place where it can be fixed. */
+  /** From a review issue back to the form, scrolled to the place where it can be fixed. */
   const goFix = useCallback(
-    (target: { entryId?: string; slot?: string; anchor: "fp-latest-result" | "fp-progress" | "fp-signature" }) => {
+    (target: { entryId?: string; anchor: string }) => {
       setPhase("inspecting");
-      setActiveTab("capture");
-      setReturnToReview(true);
       if (target.entryId) setSelectedEntryId(target.entryId);
-      if (target.slot) setExpectedSlot(target.slot);
-      if (target.anchor === "fp-signature") setMoreOpen(true);
       window.setTimeout(() => {
         const el = document.getElementById(target.anchor);
         el?.scrollIntoView({ block: "center" });
@@ -420,7 +460,15 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         id: `missing-${slot}`,
         kind: "missing",
         title: `${humanizeSlot(slot)} photo missing`,
-        action: { label: "Take photo", onSelect: () => goFix({ slot, anchor: "fp-progress" }) },
+        action: { label: "Take photo", onSelect: () => goFix({ anchor: `fp-item-${slot}` }) },
+      });
+    });
+    openQuestions.forEach((q) => {
+      issues.push({
+        id: `question-${q.id}`,
+        kind: q.status === "conflict" ? "conflict" : q.required ? "missing" : "unanswered",
+        title: q.status === "conflict" ? `${q.label}: photo and notes disagree` : `${q.label} not answered`,
+        action: { label: "Answer", onSelect: () => goFix({ anchor: `fp-item-${q.id}` }) },
       });
     });
     history
@@ -441,11 +489,21 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         kind: "signature",
         title: "Customer has not signed yet",
         detail: "The customer can sign later by link.",
-        action: { label: "Sign now", onSelect: () => goFix({ anchor: "fp-signature" }) },
+        action: { label: "Sign now", onSelect: () => goFix({ anchor: "fp-item-customer_signature" }) },
       });
     }
     return issues;
-  }, [collectedHazards, activeConflicts, missingSlots, history, keptAnywayIds, overriddenSlotByEntry, onSiteSigned, goFix]);
+  }, [
+    collectedHazards,
+    activeConflicts,
+    missingSlots,
+    openQuestions,
+    history,
+    keptAnywayIds,
+    overriddenSlotByEntry,
+    onSiteSigned,
+    goFix,
+  ]);
 
   const toggleTrade = (trade: TradeType) => {
     setTrades((prev) => {
@@ -530,12 +588,12 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
     }
   }, [standaloneMobile]);
 
-  const enqueuePhotos = async (files: File[], noteOverride?: string, visualTag?: string) => {
+  const enqueuePhotos = async (files: File[], noteOverride?: string, visualTag?: string, targetSlot?: string) => {
     setAuditError(null);
     const spoken = transcript?.text ?? liveWordsRef.current.map((w) => w.text.trim()).join(" ");
     const liveNote = [fieldNote, spoken].filter(Boolean).join("; ");
     const effectiveNote = noteOverride ?? liveNote;
-    const chosenExpected = expectedSlot || undefined;
+    const chosenExpected = targetSlot || undefined;
 
     for (let idx = 0; idx < files.length; idx++) {
       const file = files[idx];
@@ -637,7 +695,26 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
     const files = Array.from(e.target.files ?? []);
     e.target.value = "";
     if (files.length === 0) return;
-    await enqueuePhotos(files);
+    await enqueuePhotos(files, undefined, undefined, photoTargetRef.current);
+  };
+
+  /** Photo button on a form row: remember the row, then open the camera or the library. */
+  const openPhotoFor = (itemId: string, source: "camera" | "library") => {
+    photoTargetRef.current = itemId;
+    if (source === "library") {
+      galleryInputRef.current?.click();
+      return;
+    }
+    const isMobileUa = typeof navigator !== "undefined" && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    if (!isMobileUa && typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia)) {
+      setCameraModalOpen(true);
+    } else {
+      fileInputRef.current?.click();
+    }
+  };
+
+  const setAnswer = (itemId: string, value: ChecklistAnswer) => {
+    setAnswers((prev) => ({ ...prev, [itemId]: value }));
   };
 
   const handleDemoSample = async (kind: SyntheticSampleKind) => {
@@ -646,7 +723,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
     await enqueuePhotos([file], suggestedNote, visualTag);
   };
 
-  const progressPct = Math.round((capturedCount / Math.max(1, requiredSlots.length)) * 100);
+  const progressPct = Math.round((liveChecklist.summary.filled / Math.max(1, liveChecklist.summary.total)) * 100);
   const firstMissing = missingSlots[0];
   const latestAudit = latest?.envelope?.audit ?? null;
   const qaIssues = latest
@@ -837,9 +914,16 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         filledCount={liveChecklist.summary.filled}
         totalCount={liveChecklist.summary.total}
         embedded={embedded}
-        onBack={() => {
-          setReturnToReview(false);
-          setPhase("inspecting");
+        onBack={() => setPhase("inspecting")}
+        onSent={() => {
+          try {
+            window.localStorage.setItem(
+              SUBMISSION_STORAGE_KEY,
+              JSON.stringify({ visit_id: visitId, ...buildOnSiteReonicPayload() })
+            );
+          } catch {
+            // Storage can be full or blocked. The send screen still shows.
+          }
         }}
       />
     );
@@ -852,7 +936,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   }
 
   const content = (
-    <div className={cn("flex flex-col gap-10", !embedded && (returnToReview ? "pb-44" : "pb-28"))}>
+    <div className={cn("flex flex-col gap-10", !embedded && "pb-36")}>
       {/* Recording state */}
       <div className="flex items-center justify-between gap-3">
         {recording ? (
@@ -877,117 +961,34 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
       </div>
       {recordingNotice && <p className="-mt-8 text-sm text-ink-muted">{recordingNotice}</p>}
 
-      {/* 1-Tap Capture | Live Checklist Switcher */}
-      <div role="tablist" aria-label="Inspection view" className="-mt-4 grid grid-cols-2 gap-1 bg-surface-muted p-1">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "capture"}
-          onClick={() => setActiveTab("capture")}
-          className={cn(
-            "fp-label min-h-[40px] px-2 transition-colors duration-150",
-            activeTab === "capture" ? "bg-ink text-surface" : "text-ink-muted hover:text-ink"
-          )}
-        >
-          Capture{history.length > 0 ? ` (${history.length})` : ""}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "checklist"}
-          onClick={() => setActiveTab("checklist")}
-          className={cn(
-            "fp-label min-h-[40px] px-2 transition-colors duration-150",
-            activeTab === "checklist" ? "bg-ink text-surface" : "text-ink-muted hover:text-ink"
-          )}
-        >
-          Live Checklist ({liveChecklist.summary.filled}/{liveChecklist.summary.total})
-        </button>
-      </div>
-
-      {activeTab === "checklist" ? (
-        <LiveChecklistPanel
-          sections={liveChecklist.sections}
-          summary={liveChecklist.summary}
-          pendingCount={pendingAnalysisCount}
-          onSelectPhotoSlot={(slotId) => {
-            setExpectedSlot(slotId);
-            setActiveTab("capture");
-          }}
-        />
-      ) : (
-        <>
-          {/* Progress */}
-          <section id="fp-progress" tabIndex={-1} aria-label="Photo progress" className="outline-none">
-            <p className="fp-display text-[5rem] text-ink">
-              {capturedCount}
-              <span className="text-ink-muted">/{requiredSlots.length}</span>
+      {/* Step 1: one form with every question and photo */}
+      <section id="fp-progress" tabIndex={-1} aria-label="Visit progress" className="-mt-4 outline-none">
+        <p className="fp-label text-ink-muted">Step 1 of 2 · Site details</p>
+        <p className="fp-display mt-2 text-[4rem] text-ink">
+          {liveChecklist.summary.filled}
+          <span className="text-ink-muted">/{liveChecklist.summary.total}</span>
+        </p>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+          <p className="fp-label text-ink-muted">
+            Answered · {capturedCount}/{requiredSlots.length} photos
+          </p>
+          {pendingAnalysisCount > 0 && (
+            <p role="status" className="fp-micro text-ink-muted">
+              Checking {pendingAnalysisCount} photo{pendingAnalysisCount === 1 ? "" : "s"}…
             </p>
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-              <p className="fp-label text-ink-muted">
-                Photos taken
-                {history.length > 0 && (
-                  <span className="ml-2 text-ink">· {history.length} captured</span>
-                )}
-              </p>
-              {pendingAnalysisCount > 0 && (
-                <p role="status" className="fp-micro text-ink-muted">
-                  Analyzing {pendingAnalysisCount} photo{pendingAnalysisCount === 1 ? "" : "s"} in background…
-                </p>
-              )}
-            </div>
-            <div
-              className="mt-4 h-1.5 w-full bg-surface-muted"
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={requiredSlots.length}
-              aria-valuenow={capturedCount}
-              aria-label="Required photos captured"
-            >
-              <div
-                className="h-full bg-ink transition-[width] duration-300"
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
-            <p className="mt-5 text-lg leading-snug text-ink">
-              {firstMissing ? (
-                <>
-                  <span className="text-ink-muted">Next: </span>
-                  {humanizeSlot(firstMissing)}
-                </>
-              ) : (
-                "All required slots covered."
-              )}
-            </p>
-            {!firstMissing && history.length > 0 && (
-              <button
-                type="button"
-                disabled={pendingAnalysisCount > 0}
-                onClick={() => setPhase("review")}
-                className="fp-label mt-2 min-h-[44px] text-ink underline underline-offset-4 disabled:text-ink-muted"
-              >
-                {pendingAnalysisCount > 0 ? "Finishing analysis…" : "Review & send →"}
-              </button>
-            )}
-
-            {/* Optional target photo slot (for CLIP smart auto-file / mismatch advisory) */}
-            <label className="mt-3 flex min-w-0 items-center gap-3 text-xs text-ink-muted">
-              <span className="fp-micro shrink-0">Target slot</span>
-              <select
-                aria-label="Target photo slot"
-                value={expectedSlot}
-                onChange={(e) => setExpectedSlot(e.target.value)}
-                className="min-w-0 flex-1 bg-surface-muted px-2.5 py-2 font-mono text-base sm:text-xs text-ink"
-              >
-                <option value="">Auto-detect slot</option>
-                {requiredSlots.map((slot) => (
-                  <option key={slot} value={slot}>
-                    {humanizeSlot(slot)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </section>
+          )}
+        </div>
+        <div
+          className="mt-3 h-1.5 w-full bg-surface-muted"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={liveChecklist.summary.total}
+          aria-valuenow={liveChecklist.summary.filled}
+          aria-label="Checklist items answered"
+        >
+          <div className="h-full bg-ink transition-[width] duration-300" style={{ width: `${progressPct}%` }} />
+        </div>
+      </section>
 
           {/* Latest result (renders immediately <50ms with Canvas QA while CLIP/SLM runs in background) */}
           {auditError && <p className="-mt-6 text-sm leading-snug text-status-conflict">{auditError}</p>}
@@ -1150,54 +1151,15 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
             </section>
           )}
 
-          {/* Captured photos filmstrip (retains up to 40 photos, tap any photo to inspect/reassign) */}
-          {history.length > 1 && (
-            <section aria-label="Captured photos" className="space-y-2">
-              <p className="fp-micro text-ink-muted">Captured photos ({history.length})</p>
-              <div className="flex gap-2 overflow-x-auto pb-1">
-                {history.map((item, idx) => {
-                  const selected = latest?.id === item.id;
-                  const slot = overriddenSlotByEntry[item.id] ?? item.envelope?.audit.assigned_slot;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setSelectedEntryId(item.id)}
-                      className={cn(
-                        "flex w-20 shrink-0 flex-col gap-1 text-left",
-                        selected ? "opacity-100" : "opacity-75 hover:opacity-100"
-                      )}
-                    >
-                      <div
-                        className={cn(
-                          "relative h-14 w-20 overflow-hidden bg-surface-muted",
-                          selected && "ring-2 ring-ink"
-                        )}
-                      >
-                        <img
-                          src={item.previewUrl}
-                          alt={slot && slot !== "unknown" ? humanizeSlot(slot) : `Photo ${history.length - idx}`}
-                          className="h-full w-full object-cover"
-                        />
-                        {item.status === "analyzing" && (
-                          <span className="absolute inset-x-0 bottom-0 bg-ink/80 px-1 py-0.5 text-center font-mono text-[9px] text-surface">
-                            Analyzing…
-                          </span>
-                        )}
-                      </div>
-                      <span className="truncate font-mono text-[10px] text-ink-muted">
-                        {slot && slot !== "unknown"
-                          ? humanizeSlot(slot)
-                          : formatPhotoCaption(item.filename, history.length - idx)}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-        </>
-      )}
+      <SiteVisitForm
+        sections={formSections}
+        answers={answers}
+        onAnswer={setAnswer}
+        onTakePhoto={(id) => openPhotoFor(id, "camera")}
+        onPickPhoto={(id) => openPhotoFor(id, "library")}
+        signed={onSiteSigned}
+        onSignedChange={setOnSiteSigned}
+      />
 
       {/* Transcript (after recording ends) */}
       {transcriptFailed && (
@@ -1327,25 +1289,52 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
             </div>
           </div>
 
-          <div>
-            <p className="fp-micro text-ink-muted">Checklist</p>
-            <ul className="mt-2 space-y-2">
-              {requiredSlots.map((slot) => {
-                const done = capturedSlots.includes(slot);
-                return (
-                  <li key={slot} className="flex items-center gap-3 text-sm">
-                    <span aria-hidden="true" className={done ? "text-status-filled" : "text-ink-muted"}>
-                      {done ? "■" : "□"}
-                    </span>
-                    <span className={done ? "text-ink-muted line-through" : "text-ink"}>
-                      {humanizeSlot(slot)}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-
+          {/* Captured photos filmstrip (retains up to 40 photos, tap any photo to inspect/reassign) */}
+          {history.length > 0 && (
+            <section aria-label="Captured photos" className="space-y-2">
+              <p className="fp-micro text-ink-muted">All photos ({history.length})</p>
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {history.map((item, idx) => {
+                  const selected = latest?.id === item.id;
+                  const slot = overriddenSlotByEntry[item.id] ?? item.envelope?.audit.assigned_slot;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setSelectedEntryId(item.id)}
+                      className={cn(
+                        "flex w-20 shrink-0 flex-col gap-1 text-left",
+                        selected ? "opacity-100" : "opacity-75 hover:opacity-100"
+                      )}
+                    >
+                      <div
+                        className={cn(
+                          "relative h-14 w-20 overflow-hidden bg-surface-muted",
+                          selected && "ring-2 ring-ink"
+                        )}
+                      >
+                        <img
+                          src={item.previewUrl}
+                          alt={slot && slot !== "unknown" ? humanizeSlot(slot) : `Photo ${history.length - idx}`}
+                          className="h-full w-full object-cover"
+                        />
+                        {item.status === "analyzing" && (
+                          <span className="absolute inset-x-0 bottom-0 bg-ink/80 px-1 py-0.5 text-center font-mono text-[9px] text-surface">
+                            Analyzing…
+                          </span>
+                        )}
+                      </div>
+                      <span className="truncate font-mono text-[10px] text-ink-muted">
+                        {slot && slot !== "unknown"
+                          ? humanizeSlot(slot)
+                          : formatPhotoCaption(item.filename, history.length - idx)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
           <div>
             <label htmlFor="fp-note" className="fp-micro block text-ink-muted">
               Field note
@@ -1406,20 +1395,6 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
             {syncNotice && <p className="text-sm text-ink-muted">{syncNotice}</p>}
           </div>
 
-          <label
-            id="fp-signature"
-            tabIndex={-1}
-            className="flex min-h-[48px] cursor-pointer items-start gap-3 text-base leading-snug text-ink outline-none"
-          >
-            <input
-              type="checkbox"
-              checked={onSiteSigned}
-              onChange={(e) => setOnSiteSigned(e.target.checked)}
-              className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--fp-accent)]"
-            />
-            <span>Customer checked the findings and signed.</span>
-          </label>
-
           <div className="space-y-3">
             <CaptureButton
               variant="secondary"
@@ -1435,30 +1410,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
                 {verifiedSource === "live" ? verifiedResult.pipeline_mode : "offline_preview"})
               </p>
             )}
-            <Link
-              to={`/planner?visit=${encodeURIComponent(visitId)}`}
-              className="fp-label inline-block text-ink underline-offset-4 hover:underline"
-            >
-              Checklist review ({visitId}) →
-            </Link>
           </div>
-
-          {!embedded && (
-            <ReonicHqExportBar
-              activeStep={1}
-              compact
-              missingCount={missingSlots.length}
-              conflictCount={activeConflicts.length}
-              signaturePendingCount={onSiteSigned ? 0 : 1}
-              reportFilename="fieldproof-onsite-reonic-report.json"
-              buildReportPayload={buildOnSiteReonicPayload}
-              optionalFollowUpAction={
-                <Link to="/verify/demo" className="fp-label text-ink underline-offset-4 hover:underline">
-                  Customer link →
-                </Link>
-              }
-            />
-          )}
         </div>
       </details>
 
@@ -1487,58 +1439,31 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
             : "fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 backdrop-blur"
         }
       >
-        {returnToReview && (
-          <div className={embedded ? "w-full" : "mx-auto w-full max-w-md px-4 pt-3"}>
-            <button
-              type="button"
-              onClick={() => {
-                setReturnToReview(false);
-                setPhase("review");
-              }}
-              className="fp-label flex min-h-[48px] w-full items-center justify-between border-2 border-ink px-3 text-ink active:bg-ink active:text-surface"
-            >
-              <span>← Back to review</span>
-              <span className="text-ink-muted">Fix, then return</span>
-            </button>
-          </div>
-        )}
         <div
           className={
             embedded
-              ? "flex w-full gap-2"
-              : "mx-auto flex w-full max-w-md gap-2 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+              ? "flex w-full flex-col gap-1"
+              : "mx-auto flex w-full max-w-md flex-col gap-1 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
           }
         >
           <CaptureButton
-            label="Take photo"
-            onClick={() => {
-              const isMobileUa =
-                typeof navigator !== "undefined" &&
-                /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-              if (!isMobileUa && typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia)) {
-                setCameraModalOpen(true);
-              } else {
-                fileInputRef.current?.click();
-              }
-            }}
-            className="min-h-[56px] flex-1 text-sm"
+            label={pendingAnalysisCount > 0 ? "Checking photos" : "Next: check flagged points"}
+            busy={pendingAnalysisCount > 0}
+            disabled={pendingAnalysisCount > 0}
+            onClick={() => setPhase("review")}
+            className="min-h-[56px] w-full text-sm"
           />
-          <button
-            type="button"
-            onClick={() => galleryInputRef.current?.click()}
-            aria-label="Choose photos from library"
-            title="Choose one or multiple photos from library / files"
-            className="fp-label inline-flex min-h-[56px] shrink-0 items-center justify-center gap-1.5 bg-surface-muted px-4 text-ink transition-colors duration-150 active:bg-ink active:text-surface"
-          >
-            <Images className="h-4 w-4" aria-hidden="true" />
-            <span>Library</span>
-          </button>
+          <p className="fp-micro text-center text-ink-muted">
+            {missingSlots.length + openQuestions.length > 0
+              ? `${missingSlots.length} photo${missingSlots.length === 1 ? "" : "s"} · ${openQuestions.length} question${openQuestions.length === 1 ? "" : "s"} open`
+              : "All questions and photos done"}
+          </p>
         </div>
       </div>
 
       {cameraModalOpen && (
         <LiveCameraModal
-          onCapture={(file) => void enqueuePhotos([file])}
+          onCapture={(file) => void enqueuePhotos([file], undefined, undefined, photoTargetRef.current)}
           onFallbackPicker={() => fileInputRef.current?.click()}
           onClose={() => setCameraModalOpen(false)}
         />

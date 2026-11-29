@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { CaptureButton } from "@/design-system";
 import { cn } from "@/lib/utils";
 
-export type ReviewIssueKind = "hazard" | "conflict" | "quality" | "signature" | "missing";
+export type ReviewIssueKind = "hazard" | "conflict" | "quality" | "signature" | "missing" | "unanswered";
 
 export interface ReviewIssue {
   id: string;
@@ -43,6 +43,7 @@ const KIND_ORDER: Record<ReviewIssueKind, number> = {
   missing: 2,
   quality: 3,
   signature: 4,
+  unanswered: 5,
 };
 
 const KIND_GLYPH: Record<ReviewIssueKind, string> = {
@@ -51,6 +52,7 @@ const KIND_GLYPH: Record<ReviewIssueKind, string> = {
   quality: "◐",
   signature: "",
   missing: "□",
+  unanswered: "?",
 };
 
 const KIND_LABEL: Record<ReviewIssueKind, string> = {
@@ -59,6 +61,7 @@ const KIND_LABEL: Record<ReviewIssueKind, string> = {
   quality: "Photo quality",
   signature: "Signature",
   missing: "Missing",
+  unanswered: "Not answered",
 };
 
 export function sortReviewIssues(issues: ReviewIssue[]): ReviewIssue[] {
@@ -119,7 +122,7 @@ export function VisitReview({
             ))}
           </div>
           <p className="fp-micro mt-3 text-ink-muted">
-            {filledCount}/{totalCount} items · {photoCount} photos
+            {filledCount}/{totalCount} items · {photoCount} photo{photoCount === 1 ? "" : "s"}
           </p>
         </div>
         <style>{SEND_KEYFRAMES}</style>
@@ -172,7 +175,7 @@ export function VisitReview({
 
   return (
     <div className={cn(shell, !embedded && "pb-28")} data-testid="visit-review">
-      <p className="fp-label text-ink-muted">All photos taken · Review</p>
+      <p className="fp-label text-ink-muted">Step 2 of 2 · Check flagged points</p>
       <h1 ref={headingRef} tabIndex={-1} className="fp-display mt-3 text-[3.5rem] text-ink outline-none">
         {critical.length > 0 ? (
           <>
@@ -229,7 +232,7 @@ export function VisitReview({
       )}
 
       <p className="fp-micro mt-4 text-ink-muted">
-        {filledCount}/{totalCount} items · {photoCount} photos · open points travel with the report
+        {filledCount}/{totalCount} items · {photoCount} photo{photoCount === 1 ? "" : "s"} · open points travel with the report
       </p>
 
       <div
