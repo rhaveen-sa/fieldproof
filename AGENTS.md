@@ -42,10 +42,10 @@ An open PR (draft or ready) is a claim. Two agents never work on the same scope 
 - **Secrets.** Never commit `.env` or keys. Never type keys into files or pages.
 - **Security.** Keep the Aikido fixes: JSON inserts in `clickhouse_store.py`, safe file names in `gradium_voice.py`, `persist-credentials: false` on checkout, pinned third-party actions, no `pull_request_target`.
 
-## 3. Live demo stack (until the pitch ends)
+## 3. Local demo stack
 
 - The backend runs from the main checkout on `127.0.0.1:8000`. The local model runs on `127.0.0.1:8080`. The demo app runs on `127.0.0.1:5173`.
-- **Do not restart the backend** and **do not call `?refresh=true`**. Reonic visits 1 to 3 are cached from live runs. A cold run takes about 2 minutes, and the app gives up after 12 s.
+- There is no demo freeze (owner decision, 2026-11-29). You may restart the backend and edit `backend/`. Reonic visits 1 to 3 load from `backend/data/reonic_cache/` after a restart. Keep that folder. `?refresh=true` forces a new Gemini run of about 2 minutes, and the app gives up after 12 s.
 - Never run two `llama-server` instances. Never merge or quantize a model while `llama-server` runs (16 GB Mac).
 - Steps before the pitch are in [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md).
 
