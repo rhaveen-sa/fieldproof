@@ -125,8 +125,8 @@ We tested every model on a held-out **135-row exam** scored by `zai.glm-5.3-low-
 | **Iter 2 `Qwen3.5-4B` (Champion)** | `0f07dac5` (`2,583 MiB` `Q4_K_M`) | **`0.8963` (`121/135`)** | **`127.3%`** (`+10.0` vs teacher) | **`100%` / `100%`** | **`100.0%` (`115/115`) / `100.0%`** | **`99.3%`** | **`100.0%` (`25/25`)** |
 
 Additional verification suites:
-- **End-to-end evals (`evals/run_evals.py`):** `10/10` synthetic ground-truth visits pass `100.00%` across `32` offline checks (`1,233.36 ms` avg live `Q6_K` M4 latency).
-- **Backend API & unit tests (`pytest`):** `59/59` tests pass across contracts, dynamic schema, deterministic CV, local SLM, Gemini, Gradium, Tavily, disk cache and all 6 partner integrations.
+- **End-to-end evals (`evals/run_evals.py`):** `10/10` synthetic ground-truth visits pass `100.00%` across `32` offline checks (`1,252 ms` avg live `Q6_K` M4 latency).
+- **Backend API & unit tests (`pytest`):** `60/60` tests pass across contracts, dynamic schema, deterministic CV, local SLM, Gemini, Gradium, Tavily, isolated disk cache and all 6 partner integrations.
 - **Mobile & desktop QA (`npm run test:mobile`):** `51/51` Playwright checks pass on `iPhone 15` WebKit, `Pixel 7` Android Chromium and `Desktop Chromium`. They cover all routes (including `/pitch`), uploads, Airplane Mode and Reonic `#1..#3` loading.
 - **5-judge expert panel ([docs/JUDGE_PANEL_EVALUATION.md](docs/JUDGE_PANEL_EVALUATION.md)):** Round 2 score rose from `78.0/100` to `94.4/100` across VDE/SHK, Edge AI, Swiss UX, Reonic VC and Security reviewers.
 

@@ -19,15 +19,15 @@
 
 This unified PR merges all final sprint tracks for review by `@rhaveen-sa` and `@simonlampertcreativellc`:
 1. **Architecture & Design Suggestions (`docs/architecture-decisions-roadmap`, `9ae0756`):** Added [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DESIGN_SUGGESTIONS_FOR_SIMON.md](docs/DESIGN_SUGGESTIONS_FOR_SIMON.md). Updated [docs/STACK.md](docs/STACK.md) and [docs/PLAN.md](docs/PLAN.md) to match shipped code.
-2. **Tavily Rules, Prompts & 10-Visit Evals (`feat/tavily-evals-prompts-distil`, `d3a71e9`):** Enriched `tavily_rules.py` across 6 German 2025/2026 rules. Updated `gemini_pipeline.py` and `PROMPT.md` (`v2.0`). Expanded `evals/synthetic_visits/` to `visit_01..10.json` (`10/10` pass across `32` offline checks, `1,233.36 ms` avg live `Q6_K`).
+2. **Tavily Rules, Prompts & 10-Visit Evals (`feat/tavily-evals-prompts-distil`, `d3a71e9`):** Enriched `tavily_rules.py` across 6 German 2025/2026 rules. Updated `gemini_pipeline.py` and `PROMPT.md` (`v2.0`). Expanded `evals/synthetic_visits/` to `visit_01..10.json` (`10/10` pass across `32` offline checks, `1,252 ms` avg live `Q6_K`).
 3. **Live Partner Proof & Reonic Disk Cache (`feat/partner-proof-live` `af27064` + `feat/reonic-visit-cache` `d1575c6`):** Fixed live Gradium `/speech/tts` and WAV chunking ([docs/PARTNER_PROOF.md](docs/PARTNER_PROOF.md)). Added memory and disk caching for Reonic `#1..#3` (`backend/tests/test_reonic_cache.py`).
 4. **Standalone PWA & 3-Device QA (`feat/standalone-pwa-android-ios`, `3ad59f3`):** Exported `1.0M` `frontend/public/demo-pack/` (78-item `schema.json`, `reonic-1..3.json`, 23 web JPEGs, `44` Workbox precache entries). Added `?api=` runtime override, `platformAdapter.ts`, `44 px` touch targets and `51/51` Playwright checks across iPhone 15 WebKit, Pixel 7 Android and Desktop Chromium.
 5. **Runbook Warm-Up, 5-Judge Panel & Demo Videos (`fix/pitch-accurate-numbers` `a5afe55` + `feat/judge-panel-pitch-video` `47274d4`):** Added pre-stage cache warm-up in [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md). Raised 5-judge panel score from `78.0/100` to `94.4/100` in [docs/JUDGE_PANEL_EVALUATION.md](docs/JUDGE_PANEL_EVALUATION.md). Updated [docs/PITCH_AND_SUBMISSION.md](docs/PITCH_AND_SUBMISSION.md), [docs/pitch.html](docs/pitch.html), `/pitch` and [docs/FieldProof_AI_Pitch_Deck.pptx](docs/FieldProof_AI_Pitch_Deck.pptx). Verified `5` demo MP4 clips in `/Users/rhaveen/Antigravity/demo-videos/`.
 
 **Verified suite totals on `feat/morning-all-in-one`:**
 - `ruff check`, `validate_dataset.py` and `verify_reonic_pack.py`: PASS (`78` items, `18` image slots, `48` photos, `3` transcripts).
-- `pytest -v`: `59/59` PASS.
-- `evals/run_evals.py`: `10/10` synthetic visits PASS (`32` checks, `100.00%` slot/hazard/conflict/JSON, `1,233.36 ms` avg live `Q6_K`).
+- `pytest -v`: `60/60` PASS.
+- `evals/run_evals.py`: `10/10` synthetic visits PASS (`32` checks, `100.00%` slot/hazard/conflict/JSON, `1,252 ms` avg live `Q6_K`).
 - `frontend`: `npm run typecheck`, `npm run build` (`44` Workbox entries) and `npm run test:mobile` (`51/51` PASS across iPhone 15 WebKit, Pixel 7 Android and Desktop Chromium).
 - Designer lane: `git diff origin/main -- frontend/src/design-system frontend/src/routes/DesignPreview.tsx` is empty.
 
