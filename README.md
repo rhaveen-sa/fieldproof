@@ -48,6 +48,34 @@ flowchart LR
 
 **Links:** [Live app](https://rhaveen-sa.github.io/fieldproof-ai/) · [Pitch deck](https://rhaveen-sa.github.io/fieldproof-ai/pitch.html) · [Pitch and submission pack](docs/PITCH_AND_SUBMISSION.md) · [Demo runbook](docs/DEMO_RUNBOOK.md) · [Partner proof](docs/PARTNER_PROOF.md) · [Aikido scan](docs/AIKIDO_SCAN.md) · [Rules for agents](AGENTS.md)
 
+## Open every screen
+
+| Screen | Who uses it | Live app | Local demo |
+| :--- | :--- | :--- | :--- |
+| Consultant (worker) | Consultant on site, phone | [Open](https://rhaveen-sa.github.io/fieldproof-ai/worker) | [127.0.0.1:5173/worker](http://127.0.0.1:5173/worker) |
+| Planner | Office planner | [Open](https://rhaveen-sa.github.io/fieldproof-ai/planner) | [127.0.0.1:5173/planner](http://127.0.0.1:5173/planner) |
+| Planner, real Reonic visit 1 | Office planner | [Open](https://rhaveen-sa.github.io/fieldproof-ai/planner?visit=reonic_1) | [127.0.0.1:5173/planner?visit=reonic_1](http://127.0.0.1:5173/planner?visit=reonic_1) |
+| Split view (worker + planner) | Demo on stage | [Open](https://rhaveen-sa.github.io/fieldproof-ai/stage) | [127.0.0.1:5173/stage](http://127.0.0.1:5173/stage) |
+| Filled Reonic checklist | Reonic HQ | [Open](https://rhaveen-sa.github.io/fieldproof-ai/checklist-preview) | [127.0.0.1:5173/checklist-preview](http://127.0.0.1:5173/checklist-preview) |
+| Customer link | Homeowner | [Open](https://rhaveen-sa.github.io/fieldproof-ai/verify/demo) | [127.0.0.1:5173/verify/demo](http://127.0.0.1:5173/verify/demo) |
+| Pitch deck | Judges | [Open](https://rhaveen-sa.github.io/fieldproof-ai/pitch.html) | [127.0.0.1:5173/pitch](http://127.0.0.1:5173/pitch) |
+| Backend API docs | Developers | not public | [127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) |
+
+The live app runs without the laptop backend. It uses saved results for Reonic visits 1 to 3. To use your laptop backend from a phone, open the app with `?api=https://<your-laptop-address>:8000`.
+
+### Where the data goes
+
+All screens talk to one server: the FastAPI backend on the laptop (`127.0.0.1:8000`). There is no second server.
+
+1. **Consultant takes a photo.** The phone checks it offline. Then it sends the photo and the note to the backend, on visit `visit_01`.
+2. **Consultant taps "Finish visit".** The backend runs the online review for that visit.
+3. **Planner opens `/planner`.** The planner shows answers, photos as proof and owner-vs-photo mismatches. Each planner fix is saved to ClickHouse (laptop and Cloud). Known gap: opening `visit_01` in the planner reloads the demo visit, so the planner does not yet show photos that were just taken. Use Reonic visits 1 to 3 to show the planner.
+4. **"Send Report to Reonic HQ"** shows the report that Reonic HQ gets: the filled checklist as Reonic JSON. You can see it, copy it or download it. Today the button does not post to a Reonic server. Reonic has no public intake API for the hackathon. `/checklist-preview` shows the filled checklist the way Reonic HQ sees it.
+
+**Check it yourself:** open [127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) and run `GET /api/visits` to see every visit the backend holds.
+
+Visits live in the backend memory. A backend restart clears new worker data. Reonic visits 1 to 3 always reload from the disk cache.
+
 ## Reonic submission checklist
 
 | Requirement | Where to inspect | Status |

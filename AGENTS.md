@@ -37,6 +37,7 @@ An open PR (draft or ready) is a claim. Two agents never work on the same scope 
   - Never write "Gemini once" or "one Gemini call": the review runs 4 stages (CI). Never write "Big cloud AI".
 - **Plain language on screen.** Users and judges see plain names, for example "Old fuse box must be replaced". Rule codes (VDE-AR-N 4100, TRGS 519 and others) stay in tooltips and in the exported Reonic report. Add new hazard codes to `frontend/src/lib/tradeHazardMeta.ts` with a plain `shortTitle` and `meaning`.
 - **Honest claims.** The cloud review fills about 1 in 10 checklist items on real Reonic visits. Do not say it "fills the checklist". Tavily runs on saved citations until a key is set. Say so.
+- **Showcase features are allowed (owner decision, 2026-11-29).** The goal is to win the hackathon. You may add a feature that does not fully work yet, if it impresses in the demo. Mark it "Preview" in the UI and in `HANDOVER.md`. Never put it in `docs/FACTS.md` as a measured result.
 - **Design is Simon's call.** `frontend/src/design-system/` and `frontend/src/routes/DesignPreview.tsx` belong to `@simonlampertcreativellc`. Do not edit them. A design PR needs his review.
 - **Merging.** Agents merge only when the user said so in this session. Non-design PRs may merge after all CI checks pass. Design PRs wait for Simon.
 - **Secrets.** Never commit `.env` or keys. Never type keys into files or pages.
