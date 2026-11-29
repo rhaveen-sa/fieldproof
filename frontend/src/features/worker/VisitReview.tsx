@@ -13,6 +13,13 @@ export interface ReviewIssue {
   riskEur?: number;
   /** Rule code for the tooltip only. Never shown as the title. */
   ruleHint?: string;
+  /** Jumps to the screen where the worker can fix this point. */
+  action?: { label: string; onSelect: () => void };
+}
+
+/** Critical points can change the price or the install. The rest can follow after sending. */
+export function isCritical(kind: ReviewIssueKind): boolean {
+  return kind === "hazard" || kind === "conflict" || kind === "missing";
 }
 
 export interface VisitReviewProps {
@@ -42,7 +49,7 @@ const KIND_GLYPH: Record<ReviewIssueKind, string> = {
   hazard: "▲",
   conflict: "≠",
   quality: "◐",
-  signature: "✎",
+  signature: "",
   missing: "□",
 };
 
@@ -160,21 +167,24 @@ export function VisitReview({
     );
   }
 
+  const critical = sorted.filter((i) => isCritical(i.kind));
+  const followUp = sorted.filter((i) => !isCritical(i.kind));
+
   return (
     <div className={cn(shell, !embedded && "pb-28")} data-testid="visit-review">
       <p className="fp-label text-ink-muted">All photos taken · Review</p>
       <h1 ref={headingRef} tabIndex={-1} className="fp-display mt-3 text-[3.5rem] text-ink outline-none">
-        {sorted.length === 0 ? (
+        {critical.length > 0 ? (
           <>
-            All
+            {critical.length} critical
             <br />
-            clear
+            to check
           </>
         ) : (
           <>
-            {sorted.length} need
+            Ready
             <br />
-            attention
+            to send
           </>
         )}
       </h1>
@@ -184,51 +194,39 @@ export function VisitReview({
         </p>
       )}
 
-      <ol aria-label="Issues that need attention" className="mt-8 border-t border-border">
-        {sorted.map((issue, idx) => (
-          <li
-            key={issue.id}
-            className="grid grid-cols-[2.5rem_1fr] gap-3 border-b border-border-subtle py-4"
-            title={issue.ruleHint}
-          >
-            <span className="fp-label pt-1 tabular-nums text-ink-muted">
-              {String(idx + 1).padStart(2, "0")}
-            </span>
-            <div className="min-w-0 flex gap-3">
-              {issue.kind === "hazard" && (
-                <span aria-hidden="true" className="fp-hazard-stripes w-1.5 shrink-0" />
-              )}
-              <div className="min-w-0">
-                <p className="fp-micro text-ink-muted">
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "mr-1",
-                      issue.kind === "hazard" && "text-status-hazard",
-                      issue.kind === "conflict" && "text-status-conflict"
-                    )}
-                  >
-                    {KIND_GLYPH[issue.kind]}
-                  </span>
-                  {KIND_LABEL[issue.kind]}
-                </p>
-                <p className="mt-1 text-base font-semibold leading-snug text-ink">{issue.title}</p>
-                {issue.detail && <p className="mt-0.5 text-sm leading-snug text-ink-muted">{issue.detail}</p>}
-                {issue.riskEur ? (
-                  <p className="mt-0.5 text-sm font-semibold text-accent-text">
-                    Extra cost if missed: about €{issue.riskEur.toLocaleString("en-US")}
-                  </p>
-                ) : null}
-              </div>
-            </div>
-          </li>
-        ))}
-        {sorted.length === 0 && (
-          <li className="border-b border-border-subtle py-4 text-base text-ink-muted">
-            <span className="mr-2 text-status-ok">✓</span>No risks, conflicts or open points found.
-          </li>
-        )}
-      </ol>
+      {critical.length > 0 && (
+        <section aria-label="Critical: check before sending" className="mt-8" data-testid="review-critical">
+          <h2 className="fp-label flex items-center justify-between border-b-2 border-ink pb-2 text-ink">
+            <span>▲ Critical · check before sending</span>
+            <span className="tabular-nums">{String(critical.length).padStart(2, "0")}</span>
+          </h2>
+          <ol>
+            {critical.map((issue, idx) => (
+              <IssueRow key={issue.id} issue={issue} index={idx + 1} tier="critical" />
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {followUp.length > 0 && (
+        <section aria-label="Can follow later" className="mt-8" data-testid="review-followup">
+          <h2 className="fp-label flex items-center justify-between border-b border-border-subtle pb-2 text-ink-muted">
+            <span>○ Can follow later</span>
+            <span className="tabular-nums">{String(followUp.length).padStart(2, "0")}</span>
+          </h2>
+          <ol>
+            {followUp.map((issue, idx) => (
+              <IssueRow key={issue.id} issue={issue} index={idx + 1} tier="followup" />
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {sorted.length === 0 && (
+        <p className="mt-8 border-y border-border-subtle py-4 text-base text-ink-muted">
+          <span className="mr-2 text-status-ok">✓</span>No risks, conflicts or open points found.
+        </p>
+      )}
 
       <p className="fp-micro mt-4 text-ink-muted">
         {filledCount}/{totalCount} items · {photoCount} photos · open points travel with the report
@@ -256,13 +254,90 @@ export function VisitReview({
             Back
           </button>
           <CaptureButton
-            label="Confirm & send to Reonic"
+            label={
+              critical.length > 0
+                ? `Send with ${critical.length} critical open`
+                : "Confirm & send to Reonic"
+            }
             onClick={() => setStage("sending")}
             className="min-h-[56px] flex-1 text-sm"
           />
         </div>
       </div>
     </div>
+  );
+}
+
+function IssueRow({
+  issue,
+  index,
+  tier,
+}: {
+  issue: ReviewIssue;
+  index: number;
+  tier: "critical" | "followup";
+}) {
+  const strong = tier === "critical";
+  return (
+    <li className="border-b border-border-subtle" title={issue.ruleHint}>
+      <div className="grid grid-cols-[2.5rem_1fr] gap-3 py-4">
+        <span className={cn("fp-label pt-1 tabular-nums", strong ? "text-ink" : "text-ink-muted")}>
+          {String(index).padStart(2, "0")}
+        </span>
+        <div className="flex min-w-0 gap-3">
+          {issue.kind === "hazard" && <span aria-hidden="true" className="fp-hazard-stripes w-1.5 shrink-0" />}
+          {issue.kind === "conflict" && <span aria-hidden="true" className="w-1.5 shrink-0 bg-status-conflict" />}
+          {issue.kind === "missing" && (
+            <span aria-hidden="true" className="w-1.5 shrink-0 border border-dashed border-ink" />
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="fp-micro text-ink-muted">
+              {KIND_GLYPH[issue.kind] && (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "mr-1",
+                    issue.kind === "hazard" && "text-status-hazard",
+                    issue.kind === "conflict" && "text-status-conflict"
+                  )}
+                >
+                  {KIND_GLYPH[issue.kind]}
+                </span>
+              )}
+              {KIND_LABEL[issue.kind]}
+            </p>
+            <p
+              className={cn(
+                "mt-1 leading-snug",
+                strong ? "text-base font-semibold text-ink" : "text-sm font-medium text-ink-muted"
+              )}
+            >
+              {issue.title}
+            </p>
+            {issue.detail && <p className="mt-0.5 text-sm leading-snug text-ink-muted">{issue.detail}</p>}
+            {issue.riskEur ? (
+              <p className="mt-0.5 text-sm font-semibold text-accent-text">
+                Extra cost if missed: about €{issue.riskEur.toLocaleString("en-US")}
+              </p>
+            ) : null}
+            {issue.action && (
+              <button
+                type="button"
+                onClick={issue.action.onSelect}
+                className={cn(
+                  "fp-label mt-3 inline-flex min-h-[44px] items-center gap-2 px-3 transition-colors duration-150",
+                  strong
+                    ? "border border-ink text-ink active:bg-ink active:text-surface"
+                    : "-ml-3 text-ink underline underline-offset-4"
+                )}
+              >
+                {issue.action.label} →
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </li>
   );
 }
 

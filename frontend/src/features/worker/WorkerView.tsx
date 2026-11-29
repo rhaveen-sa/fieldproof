@@ -155,6 +155,8 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   visitIdRef.current = visitId;
   const [phase, setPhase] = useState<"start" | "inspecting" | "review">("start");
   const autoReviewDoneRef = useRef(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [returnToReview, setReturnToReview] = useState(false);
   const [starting, setStarting] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [recordingNotice, setRecordingNotice] = useState<string | null>(null);
@@ -371,9 +373,28 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
     setPhase("review");
   }, [phase, missingSlots.length, history.length, pendingAnalysisCount]);
 
+  /** From a review issue back to the capture screen, scrolled to the place where it can be fixed. */
+  const goFix = useCallback(
+    (target: { entryId?: string; slot?: string; anchor: "fp-latest-result" | "fp-progress" | "fp-signature" }) => {
+      setPhase("inspecting");
+      setActiveTab("capture");
+      setReturnToReview(true);
+      if (target.entryId) setSelectedEntryId(target.entryId);
+      if (target.slot) setExpectedSlot(target.slot);
+      if (target.anchor === "fp-signature") setMoreOpen(true);
+      window.setTimeout(() => {
+        const el = document.getElementById(target.anchor);
+        el?.scrollIntoView({ block: "center" });
+        el?.focus({ preventScroll: true });
+      }, 60);
+    },
+    []
+  );
+
   const reviewIssues = useMemo<ReviewIssue[]>(() => {
     const issues: ReviewIssue[] = collectedHazards.map((h) => {
       const meta = getHazardMeta(h.code, h.rule);
+      const entry = history.find((e) => e.envelope?.audit.hazards.some((x) => x.code === h.code));
       return {
         id: `hazard-${h.code}`,
         kind: "hazard",
@@ -381,6 +402,9 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         detail: meta.meaning,
         riskEur: h.risk_eur || undefined,
         ruleHint: `${meta.ruleBadge} · ${h.code}`,
+        action: entry
+          ? { label: "Check photo", onSelect: () => goFix({ entryId: entry.id, anchor: "fp-latest-result" }) }
+          : undefined,
       };
     });
     activeConflicts.forEach((h) => {
@@ -388,10 +412,16 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         id: `conflict-${h.id}`,
         kind: "conflict",
         title: h.envelope?.audit.source_conflict.detail || "Owner said something different from the photo",
+        action: { label: "Resolve", onSelect: () => goFix({ entryId: h.id, anchor: "fp-latest-result" }) },
       });
     });
     missingSlots.forEach((slot) => {
-      issues.push({ id: `missing-${slot}`, kind: "missing", title: `${humanizeSlot(slot)} photo missing` });
+      issues.push({
+        id: `missing-${slot}`,
+        kind: "missing",
+        title: `${humanizeSlot(slot)} photo missing`,
+        action: { label: "Take photo", onSelect: () => goFix({ slot, anchor: "fp-progress" }) },
+      });
     });
     history
       .filter((h) => keptAnywayIds.includes(h.id))
@@ -402,6 +432,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           kind: "quality",
           title: `${slot && slot !== "unknown" ? humanizeSlot(slot) : "Photo"} kept with a quality warning`,
           detail: "Check it in the office or take a new one on the next visit.",
+          action: { label: "Retake photo", onSelect: () => goFix({ entryId: h.id, anchor: "fp-latest-result" }) },
         });
       });
     if (!onSiteSigned) {
@@ -410,10 +441,11 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         kind: "signature",
         title: "Customer has not signed yet",
         detail: "The customer can sign later by link.",
+        action: { label: "Sign now", onSelect: () => goFix({ anchor: "fp-signature" }) },
       });
     }
     return issues;
-  }, [collectedHazards, activeConflicts, missingSlots, history, keptAnywayIds, overriddenSlotByEntry, onSiteSigned]);
+  }, [collectedHazards, activeConflicts, missingSlots, history, keptAnywayIds, overriddenSlotByEntry, onSiteSigned, goFix]);
 
   const toggleTrade = (trade: TradeType) => {
     setTrades((prev) => {
@@ -808,7 +840,10 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         filledCount={liveChecklist.summary.filled}
         totalCount={liveChecklist.summary.total}
         embedded={embedded}
-        onBack={() => setPhase("inspecting")}
+        onBack={() => {
+          setReturnToReview(false);
+          setPhase("inspecting");
+        }}
       />
     );
     if (embedded) return review;
@@ -820,7 +855,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   }
 
   const content = (
-    <div className={cn("flex flex-col gap-10", !embedded && "pb-28")}>
+    <div className={cn("flex flex-col gap-10", !embedded && (returnToReview ? "pb-44" : "pb-28"))}>
       {/* Recording state */}
       <div className="flex items-center justify-between gap-3">
         {recording ? (
@@ -886,7 +921,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
       ) : (
         <>
           {/* Progress */}
-          <section aria-label="Photo progress">
+          <section id="fp-progress" tabIndex={-1} aria-label="Photo progress" className="outline-none">
             <p className="fp-display text-[5rem] text-ink">
               {capturedCount}
               <span className="text-ink-muted">/{requiredSlots.length}</span>
@@ -960,7 +995,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
           {/* Latest result (renders immediately <50ms with Canvas QA while CLIP/SLM runs in background) */}
           {auditError && <p className="-mt-6 text-sm leading-snug text-status-conflict">{auditError}</p>}
           {latest && (
-            <section aria-label="Latest photo result" className="space-y-4">
+            <section id="fp-latest-result" tabIndex={-1} aria-label="Latest photo result" className="space-y-4 outline-none">
               <div className="flex items-center gap-4">
                 <img
                   src={latest.previewUrl}
@@ -1242,7 +1277,11 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
       )}
 
       {/* Everything else, out of the way */}
-      <details className="group">
+      <details
+        className="group"
+        open={moreOpen}
+        onToggle={(e) => setMoreOpen(e.currentTarget.open)}
+      >
         <summary className="fp-label flex min-h-[44px] cursor-pointer list-none items-center text-ink-muted hover:text-ink">
           <span className="group-open:hidden">More options +</span>
           <span className="hidden group-open:inline">Fewer options −</span>
@@ -1370,7 +1409,11 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
             {syncNotice && <p className="text-sm text-ink-muted">{syncNotice}</p>}
           </div>
 
-          <label className="flex min-h-[48px] cursor-pointer items-start gap-3 text-base leading-snug text-ink">
+          <label
+            id="fp-signature"
+            tabIndex={-1}
+            className="flex min-h-[48px] cursor-pointer items-start gap-3 text-base leading-snug text-ink outline-none"
+          >
             <input
               type="checkbox"
               checked={onSiteSigned}
@@ -1443,10 +1486,25 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
       <div
         className={
           embedded
-            ? "flex gap-2 border-t border-border pt-3"
+            ? "flex flex-col gap-2 border-t border-border pt-3"
             : "fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 backdrop-blur"
         }
       >
+        {returnToReview && (
+          <div className={embedded ? "w-full" : "mx-auto w-full max-w-md px-4 pt-3"}>
+            <button
+              type="button"
+              onClick={() => {
+                setReturnToReview(false);
+                setPhase("review");
+              }}
+              className="fp-label flex min-h-[48px] w-full items-center justify-between border-2 border-ink px-3 text-ink active:bg-ink active:text-surface"
+            >
+              <span>← Back to review</span>
+              <span className="text-ink-muted">Fix, then return</span>
+            </button>
+          </div>
+        )}
         <div
           className={
             embedded
