@@ -93,7 +93,7 @@ The live app runs without the laptop backend. It uses saved results for Reonic v
 All screens talk to one server: the FastAPI backend on the laptop (`127.0.0.1:8000`). There is no second server.
 
 1. **Consultant takes a photo.** The phone checks it offline. Then it sends the photo and the note to the backend, on visit `visit_01`.
-2. **Consultant taps "Finish visit".** The backend runs the online review for that visit.
+2. **Consultant taps "Check flagged points", then "Confirm & send" (or "Send anyway").** The phone saves the checklist for the office. The online review (`POST /api/visits/{visit_id}/reconcile`) runs after the visit. The worker screen has no button for it today.
 3. **Planner opens `/planner`.** The planner shows answers, photos as proof and owner-vs-photo mismatches. Each planner fix is saved to ClickHouse (laptop and Cloud). Known gap: opening `visit_01` in the planner reloads the demo visit, so the planner does not yet show photos that were just taken. Use Reonic visits 1 to 3 to show the planner.
 4. **"Send Report to Reonic HQ"** shows the report that Reonic HQ gets: the filled checklist as Reonic JSON. You can see it, copy it or download it. Today the button does not post to a Reonic server. Reonic has no public intake API for the hackathon. `/checklist-preview` shows the filled checklist the way Reonic HQ sees it.
 
@@ -158,7 +158,7 @@ Rigid forms that lock the submit button force reps onto paper workarounds.
    |      Signature items remain needs_human
    |
 [Non-Blocking Report Export + Optional Customer Check Link] (/verify/:token)
-          Submit Reonic HQ JSON anytime ("Send Report to Reonic HQ" or "Keep photo anyway")
+          Worker sends anytime ("Check flagged points" -> "Send anyway"); planner exports via "Send Report to Reonic HQ"
           Optional 1-tap link lets homeowners send follow-up photos or draw their signature later
 ```
 
@@ -176,10 +176,11 @@ If any check fails, [local_slm.py](backend/app/services/local_slm.py) stops in `
 - **Distil Labs `Qwen3.5` on Apple Metal (`127.0.0.1:8080`):** Visual taggers (`CLIP` or fast pixel heuristics) pair photo tags with field notes for local `llama-server` inference (`serve_local_slm.sh`).
 - **Gradium voice pipeline:** [frontend/src/lib/voiceRecorder.ts](frontend/src/lib/voiceRecorder.ts) captures Chrome `.webm` and iOS Safari `.mp4` notes for [backend/app/services/gradium_voice.py](backend/app/services/gradium_voice.py) (`/api/voice/transcribe`), with Web Speech fallback. Hazard alerts speak via `/api/voice/speak` or browser speech.
 - **Offline IndexedDB queue ([offlineQueue.ts](frontend/src/lib/offlineQueue.ts)):** Basement captures queue locally in Airplane Mode and sync automatically when online.
-- **Advisory site progress:** Section `01` tracks required slots without locking controls. Reps can click **Keep photo anyway** on QA alerts or **Send Report to Reonic HQ** anytime to leave early.
+- **One-view form (Step 1 of 2):** Every checklist question and required photo is one form. A **Next** control opens the next open photo or question. Reps can tap **Keep photo anyway** on photo-check alerts.
+- **Review and send (Step 2 of 2):** **Check flagged points** lists critical points first (risks, mismatches, missing photos) and then **Can follow later** (photo quality, signature). Each point links back to the row where it is fixed. **Confirm & send** (or **Send anyway** with open points) plays a 1 s send and ends on **Checklist sent to the office**. Nothing is locked.
 
 ### 3. End-of-visit online review and Office Planner (`/planner`)
-- Instead of calling cloud vision per shot, **Finish visit & run online review** runs `POST /api/visits/{visit_id}/reconcile` **once** after the visit.
+- Instead of calling cloud vision per shot, `POST /api/visits/{visit_id}/reconcile` runs **once** after the visit. The planner loads the result (real Reonic visits 1 to 3 come from the cache). The worker screen has no button for this step.
 - **Model (Google Gemini `gemini-4-neon` today, see the partner table):** Concurrent Stage 1 and Stage 2 tasks extract evidence from all photos, transcripts and voice notes. Stage 3 surfaces `"Said != Shows"` conflicts. Stage 4 fills Reonic's dynamic `h360Offer` schema (`78` items, `18` `Image` slots, `48` photos, `3` transcripts).
 - **Human-only signatures:** `Signature` items always stay `needs_human`.
 - **Tavily & ClickHouse:** **Tavily** adds live compliance citations to hazards. Embedded **ClickHouse (`chdb`)** logs 5-visit evals, planner overrides and the 9-model Distil curve.

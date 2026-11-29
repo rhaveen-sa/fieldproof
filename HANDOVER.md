@@ -60,6 +60,7 @@ Merged at 13:00: #61 (freeze removed), #63 (Cloud copy script, 81 + 75 rows in C
 3. Tavily has no key. It uses saved citations.
 4. Aikido is clean: 0 open issues after the rescan (see docs/AIKIDO_SCAN.md).
 5. The online review (Gemini) fills only about 1 in 10 items. The offline warnings are the strong part. Say this honestly.
+6. The worker has no one-tap demo photo buttons and no shorthand chips since #62. Pick the sample photos from `data/sample-reonic-challenge/images/`. The old fuse box risk shows only when the field note names the old fuses (for example `Old fuse box, screw fuses on a wooden board`). The click steps are in [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md).
 
 ## Next steps
 
