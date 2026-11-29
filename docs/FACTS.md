@@ -3,13 +3,13 @@
 Use only these numbers in the deck, scripts, README, video and submission text.
 If you measure a new number, change it here first, in the same PR.
 
-**Last verified:** 2026-11-29, 11:00 CET, on `main`.
+**Last verified:** 2026-11-29, 13:05 CET, on `main` plus PR #65.
 
 ## Tests
 
 | Check | Result | How to rerun |
 | :--- | :--- | :--- |
-| Backend tests | 62/62 pass on `main` | `uv run pytest -q` |
+| Backend tests | 72/72 pass on `main` | `uv run pytest -q` |
 | Mobile browser tests | 56/56 pass on 4 device profiles: iPhone 15 WebKit, mobile Chromium, Android Pixel 7 and desktop Chrome | `cd frontend && npx playwright test` |
 | Synthetic visits | 10/10 pass: 100% hazard recall, 100% conflict recall, 100% valid JSON | `uv run python evals/run_evals.py` |
 
@@ -41,7 +41,7 @@ Live speed: about 1.3 to 1.5 s per photo on the M4 laptop (`Q6_K`, `llama-server
 | Distil Labs | Live, offline |
 | Google DeepMind (Gemini) | Live, partial: step 3/4 can drop and fall back |
 | Gradium | Live speech out and speech in |
-| ClickHouse | Live, embedded `chdb` only. No ClickHouse Cloud |
+| ClickHouse | Live. Embedded `chdb` on the laptop, mirrored to ClickHouse Cloud (GCP europe-west4). Cloud holds 81 eval runs and 75 planner corrections (synced 2026-11-29). New rows go to Cloud in the background |
 | Tavily | Code ready. Saved citations only, because `TAVILY_API_KEY` is empty |
 | Aikido | First scan: 7 findings. Fixed in PRs #46 and #47. Rescan at 10:52 CET: 0 open issues |
 

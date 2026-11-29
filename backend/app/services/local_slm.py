@@ -14,6 +14,9 @@ from pydantic import ValidationError
 
 from backend.app.config import REPO_ROOT, settings
 from backend.app.services.vision_tagger import UNRELATED_VISUAL_TAG, has_explicit_domain_note
+
+# Below this photo-model confidence, the slot that the worker picked wins over the model guess.
+LOW_VISION_CONFIDENCE = 0.5
 from contracts.schemas import (
     HazardFlag,
     OfflineAuditEnvelope,
@@ -511,6 +514,13 @@ def apply_slot_advisory(
         return envelope
 
     assigned = envelope.audit.assigned_slot
+    low_confidence = vision_confidence is not None and vision_confidence < LOW_VISION_CONFIDENCE
+    if cleaned_expected and low_confidence:
+        # The photo model is unsure. The worker chose the slot, so trust the worker.
+        envelope.audit.assigned_slot = cleaned_expected
+        envelope.slot_mismatch = False
+        envelope.auto_refiled_to = None
+        return envelope
     if cleaned_expected and assigned != "unknown" and assigned != cleaned_expected:
         envelope.slot_mismatch = True
         envelope.auto_refiled_to = assigned

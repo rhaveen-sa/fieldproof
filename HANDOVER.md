@@ -45,6 +45,9 @@ FieldProof AI helps a solar or heat-pump consultant during a site visit.
 | #43 | old bot branch | Closed. Replaced by #48 |
 | #60 | claude-code | Review issues: critical (risks, conflicts, missing) vs "can follow later" (quality, signature). Each issue links to the screen where it is fixed. "Back to review" in the bottom dock. Design PR: waits for Simon |
 | #57 | claude-code | Worker review screen after the last photo, 1 s send animation, "Checklist sent to Reonic" state. New Swiss favicon (orange block, ink F). Design PR: waits for Simon |
+| #65 | claude-code | Photo slot: when the photo model is under 50% sure, the slot the worker picked wins. Docs: 72/72 tests, ClickHouse Cloud live |
+
+Merged at 13:00: #61 (freeze removed), #63 (Cloud copy script, 81 + 75 rows in Cloud), #64 (backend writes new rows to Cloud).
 
 ## Open risks before the pitch
 
@@ -76,7 +79,7 @@ This lane is finished. No more development work is planned before the pitch.
 | Distil Labs | Live offline. About 1.5 s per photo. Flags the old fuse box |
 | Gradium | Live. Speech out (`/api/speech/tts`) and speech in both work (fixed in #40) |
 | Google Gemini | Live but slow: 80 to 137 s per real visit. Stage 3/4 sometimes drops the connection and falls back for that stage. The cache hides this on stage |
-| ClickHouse | Live, embedded `chdb` only. ClickHouse Cloud is not configured |
+| ClickHouse | Live. Local `chdb` plus a ClickHouse Cloud mirror (#63, #64). `cloud_sync: true` after the 13:00 restart |
 | Tavily | Not live. `TAVILY_API_KEY` is empty, so saved citations are used |
 | Aikido | Scanned and fixed (#46, #47). Screenshots in `docs/assets/` |
 

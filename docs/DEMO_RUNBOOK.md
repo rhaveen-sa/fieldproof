@@ -21,7 +21,7 @@ Buddy:         @simonlampertcreativellc (front row with cloned repo, deck.pdf an
 Owner:         @rhaveen-sa
 Repo & PWA:    https://github.com/rhaveen-sa/fieldproof-ai | https://rhaveen-sa.github.io/fieldproof-ai/
 Web Pitch:     https://rhaveen-sa.github.io/fieldproof-ai/pitch.html (F fullscreen, N notes, G grid, Cmd+P PDF; local docs/pitch.html or /pitch)
-Verified on:   main after PR #47: 62/62 pytest, 56/56 Playwright on 4 devices, 10/10 synthetic visits PASS
+Verified on:   main after PR #65: 72/72 pytest, 56/56 Playwright on 4 devices, 10/10 synthetic visits PASS
 Re-verify:     Sunday 2026-11-29 at 11:00 CET
 ```
 
@@ -46,7 +46,7 @@ Each beat starts from its own independent checkpoint. If any step stalls for 20 
 | **1. A visit happens** | `0:00-1:10` | Deterministic `<18 ms` pixel QA (`0 ms` pre-SLM gate) + `Keep photo anyway` + offline `Qwen3.5` hazard detection + Gradium voice note | `http://127.0.0.1:5173/worker` in Airplane Mode (`Wi-Fi OFF`) | Click **Photo: finger on lens** (returns `RETAKE_PHOTO` deterministically, `Lens: FINGER`; optional **Keep photo anyway** demo), tap **Photo: unreadable label** (`Text: BLURRY`), then tap `+ Old fuse box` (meter cabinet shorthand) + **Photo: old fuse box** (`distil_slm` flags `VDE-AR-N-4100`, `EUR 2,500`, speaks Gradium TTS alert) | Clip `01-worker-offline.mp4` |
 | **2. Checklist fills itself** | `1:10-2:25` | End-of-visit 4-stage `gemini-4-neon` verifier populates real 78-item Reonic `h360Offer` pack once at visit end | Toggle `Wi-Fi ON` -> Worker Section `04` -> `/planner` | Click **Finish visit & run online review** (offline keeps `deterministic_fallback` cleanly), click **Open /planner**, switch to **Reonic #1** to show filled slots, evidence cards, Tavily citations and `needs_human` `Signature` guard | Clip `02-planner-reonic.mp4` |
 | **3. Gaps & conflicts (Non-blocking)** | `2:25-3:45` | `Said != Shows` conflict resolution + advisory submit works with open items | `/planner` `visit_01` + `ReonicHqExportBar` | Open red `hot_water_supply` conflict card, click **Confirm photo fact**, click **Send Report to Reonic HQ (N warnings)** (enabled even when items remain open -> `Sent w/ Warnings`, `submitted_with_warnings`), click **Generate Optional Customer Check Link** -> `/verify/demo` sharp photo + signature pad | Clip `03-customer-verify.mp4` |
-| **4. Proof & failure bounds** | `3:45-5:00` | Measured quality (local model `0.74% -> 77.78%` vs big cloud model `79.63%`, `62/62` pytest, `56/56` mobile tests) + honest limits | Planner **ClickHouse Eval Lab** tab + Deck Slide 4 & 6 | Show `10/10` synthetic visit pass rate, the local model before and after training (`0.0074 -> 0.7778`), override log and Slide 6 failure bounds | Static Slide 4 + Slide 6 |
+| **4. Proof & failure bounds** | `3:45-5:00` | Measured quality (local model `0.74% -> 77.78%` vs big cloud model `79.63%`, `72/72` pytest, `56/56` mobile tests) + honest limits | Planner **ClickHouse Eval Lab** tab + Deck Slide 4 & 6 | Show `10/10` synthetic visit pass rate, the local model before and after training (`0.0074 -> 0.7778`), override log and Slide 6 failure bounds | Static Slide 4 + Slide 6 |
 
 ---
 
