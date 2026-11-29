@@ -50,16 +50,37 @@ flowchart LR
 
 ## Open every screen
 
-| Screen | Who uses it | Live app | Local demo |
+FieldProof has three apps for three people. Each link opens one of them.
+
+#### 1. Field App: for the consultant on site (phone, works offline)
+
+| Screen | What you do there | Live app | Local demo |
 | :--- | :--- | :--- | :--- |
-| Consultant (worker) | Consultant on site, phone | [Open](https://rhaveen-sa.github.io/fieldproof-ai/worker) | [127.0.0.1:5173/worker](http://127.0.0.1:5173/worker) |
-| Planner | Office planner | [Open](https://rhaveen-sa.github.io/fieldproof-ai/planner) | [127.0.0.1:5173/planner](http://127.0.0.1:5173/planner) |
-| Planner, real Reonic visit 1 | Office planner | [Open](https://rhaveen-sa.github.io/fieldproof-ai/planner?visit=reonic_1) | [127.0.0.1:5173/planner?visit=reonic_1](http://127.0.0.1:5173/planner?visit=reonic_1) |
-| Split view (worker + planner) | Demo on stage | [Open](https://rhaveen-sa.github.io/fieldproof-ai/stage) | [127.0.0.1:5173/stage](http://127.0.0.1:5173/stage) |
-| Filled Reonic checklist | Reonic HQ | [Open](https://rhaveen-sa.github.io/fieldproof-ai/checklist-preview) | [127.0.0.1:5173/checklist-preview](http://127.0.0.1:5173/checklist-preview) |
-| Customer link | Homeowner | [Open](https://rhaveen-sa.github.io/fieldproof-ai/verify/demo) | [127.0.0.1:5173/verify/demo](http://127.0.0.1:5173/verify/demo) |
-| Pitch deck | Judges | [Open](https://rhaveen-sa.github.io/fieldproof-ai/pitch.html) | [127.0.0.1:5173/pitch](http://127.0.0.1:5173/pitch) |
-| Backend API docs | Developers | not public | [127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) |
+| Site visit | Take photos, speak notes, get warnings, send the report | [Open](https://rhaveen-sa.github.io/fieldproof-ai/worker) | [127.0.0.1:5173/worker](http://127.0.0.1:5173/worker) |
+
+#### 2. Office Desk: for the planner and Reonic HQ (laptop, online)
+
+| Screen | What you do there | Live app | Local demo |
+| :--- | :--- | :--- | :--- |
+| Planner desk | Check each answer against its photo proof. Fix mismatches | [Open](https://rhaveen-sa.github.io/fieldproof-ai/planner) | [127.0.0.1:5173/planner](http://127.0.0.1:5173/planner) |
+| Planner desk, real Reonic visit 1 | See 5 risks worth EUR 8,100 and the asbestos mismatch | [Open](https://rhaveen-sa.github.io/fieldproof-ai/planner?visit=reonic_1) | [127.0.0.1:5173/planner?visit=reonic_1](http://127.0.0.1:5173/planner?visit=reonic_1) |
+| Reonic HQ report | See the filled Reonic checklist that HQ gets | [Open](https://rhaveen-sa.github.io/fieldproof-ai/checklist-preview) | [127.0.0.1:5173/checklist-preview](http://127.0.0.1:5173/checklist-preview) |
+
+#### 3. Homeowner Link: for the customer (any phone, no login)
+
+| Screen | What you do there | Live app | Local demo |
+| :--- | :--- | :--- | :--- |
+| Homeowner check | Send a missing photo and sign the visit | [Open](https://rhaveen-sa.github.io/fieldproof-ai/verify/demo) | [127.0.0.1:5173/verify/demo](http://127.0.0.1:5173/verify/demo) |
+
+The homeowner gets this link from the planner (**Generate Optional Customer Check Link**). It is a separate page. It shows only that one visit.
+
+#### For the demo and judges
+
+| Screen | What it shows | Live app | Local demo |
+| :--- | :--- | :--- | :--- |
+| Stage view | Field App and Office Desk side by side | [Open](https://rhaveen-sa.github.io/fieldproof-ai/stage) | [127.0.0.1:5173/stage](http://127.0.0.1:5173/stage) |
+| Pitch deck | The pitch | [Open](https://rhaveen-sa.github.io/fieldproof-ai/pitch.html) | [127.0.0.1:5173/pitch](http://127.0.0.1:5173/pitch) |
+| Backend API | Every visit the backend holds (developers) | not public | [127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) |
 
 The live app runs without the laptop backend. It uses saved results for Reonic visits 1 to 3. To use your laptop backend from a phone, open the app with `?api=https://<your-laptop-address>:8000`.
 
