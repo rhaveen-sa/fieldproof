@@ -4,18 +4,22 @@
 
 [![Live app](https://img.shields.io/badge/Live_app-open-ff5500)](https://rhaveen-sa.github.io/fieldproof-ai/)
 [![Pitch deck](https://img.shields.io/badge/Pitch_deck-open-111111)](https://rhaveen-sa.github.io/fieldproof-ai/pitch.html)
+[![Demo video](https://img.shields.io/badge/Demo_video-2_min-ff5500)](https://github.com/rhaveen-sa/fieldproof-ai/releases/download/demo-video-2026-11-29/fieldproof-demo-2min.mp4)
 ![Backend tests](https://img.shields.io/badge/backend_tests-72%2F72-2ea44f)
 ![Browser tests](https://img.shields.io/badge/browser_tests-56%2F56_on_4_devices-2ea44f)
 [![Aikido](https://img.shields.io/badge/Aikido-0_open_issues-2ea44f)](docs/AIKIDO_SCAN.md)
 ![Offline model](https://img.shields.io/badge/offline_model-0.7%25_%E2%86%92_77.8%25-ff5500)
 
 > **Judges, start here.**
+> **Watch:** [2-minute demo video](https://github.com/rhaveen-sa/fieldproof-ai/releases/download/demo-video-2026-11-29/fieldproof-demo-2min.mp4)
 > **Try it:** [Field App (consultant)](https://rhaveen-sa.github.io/fieldproof-ai/worker) · [Office Desk (planner, real Reonic visit 1)](https://rhaveen-sa.github.io/fieldproof-ai/planner?visit=reonic_1) · [Reonic HQ report](https://rhaveen-sa.github.io/fieldproof-ai/checklist-preview) · [Homeowner Link](https://rhaveen-sa.github.io/fieldproof-ai/verify/demo) · [Stage view](https://rhaveen-sa.github.io/fieldproof-ai/stage)
 > **Proof:** [Partner proof](docs/PARTNER_PROOF.md) · [Aikido security scan](docs/AIKIDO_SCAN.md) · [Verified numbers](docs/FACTS.md) · [Demo script](docs/DEMO_SCRIPT.md) · [Pitch deck](https://rhaveen-sa.github.io/fieldproof-ai/pitch.html)
 
 Built for the **Reonic: Site Visit Copilot** track at Big Berlin Hack 2026.
 
 ## Product tour: one real visit, every view (2 minutes, nothing to install)
+
+**Watch first:** [2-minute demo video](https://github.com/rhaveen-sa/fieldproof-ai/releases/download/demo-video-2026-11-29/fieldproof-demo-2min.mp4). A consultant photographs an old fuse box in a basement with no signal. FieldProof flags the EUR 2,500 risk on site and fills the Reonic checklist with proof for every answer. The planner then sees real Reonic visit 1: an asbestos roof the homeowner called clay tiles, and 5 risks worth EUR 8,100 found before install day.
 
 Real Reonic visit 1 is already filled in, with its photos and conversation. Open the links in order:
 
