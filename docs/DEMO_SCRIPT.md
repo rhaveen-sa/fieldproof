@@ -25,10 +25,10 @@ Numbers come from [FACTS.md](FACTS.md) only.
 | 0:50 | Field App | Upload the **roof** photo. Click **Next photo** | "If the photo model is unsure, the slot I picked wins." |
 | 0:58 | Field App, review | Click **Send to the office**. Show **Critical: check before sending**. Click **Confirm & send** | "I see the critical points first. I can always send. The app never blocks me." |
 | 1:10 | **Office Desk** `/planner?visit=reonic_1` | Open the red mismatch card | "In the office, the Gemini review compares what the owner said with the photos. This is real Reonic visit 1. The owner said clay tiles. The photos show fibre cement panels, which can contain asbestos." |
-| 1:28 | Office Desk | Point at the risk total | "One visit. 5 risks worth EUR 8,100. All found before install day." |
+| 1:28 | Office Desk, or pitch slide 8 (EUR 8,100) | Point at the risk total | "One visit. 5 risks worth EUR 8,100. All found before install day." |
 | 1:35 | Office Desk | Click **Send Report to Reonic HQ**. Click **Preview Reonic JSON** | "The planner exports the Reonic checklist for HQ. Every answer links to its photo." |
 | 1:43 | **Homeowner Link** `/verify/demo` | Show the signature box | "The homeowner sends a missing photo and signs later by link. The AI never signs." |
-| 1:50 | Pitch slide 4 | none | "Our offline model went from 0.7% to 77.8% after training. The big cloud model gets 79.6%. Aikido scanned the code: 0 open issues. ClickHouse stores every test run. Try it yourself: the links are at the top of our README." |
+| 1:50 | Pitch slide 5 (Results) | none | "Our offline model went from 0.7% to 77.8% after training. The big cloud model gets 79.6%. Aikido scanned the code: 0 open issues. ClickHouse stores every test run. Try it yourself: the links are at the top of our README." |
 
 ## Read-aloud version (lines only)
 
@@ -60,3 +60,19 @@ Numbers come from [FACTS.md](FACTS.md) only.
 - The online review fills about 1 in 10 checklist items. The offline warnings are the strong part.
 - "Send Report to Reonic HQ" shows the report. It does not post to a Reonic server yet.
 - Tavily uses saved citations, because there is no key.
+
+## Slide map (new 11-slide deck, PR #67)
+
+| Slide | Topic |
+| :--- | :--- |
+| 1 | Title: zero bars, zero return drives |
+| 2 | The problem: gaps cost money |
+| 3 | Advisory, never blocking |
+| 4 | How it works: 3 steps |
+| 5 | Results: 0.7% to 77.8% |
+| 6 | Tests: 72/72, 56/56, Aikido |
+| 7 | Real Reonic visit: clay tiles vs fibre cement |
+| 8 | One visit: 5 risks, EUR 8,100 |
+| 9 | Who it helps |
+| 10 | Honest limits |
+| 11 | Live demo link |
