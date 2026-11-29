@@ -12,7 +12,7 @@
 
 > **Judges, start here.**
 > **Watch:** [2-minute demo video](https://github.com/rhaveen-sa/fieldproof-ai/releases/download/demo-video-2026-11-29/fieldproof-demo-2min.mp4)
-> **Try it:** [Field App (consultant)](https://rhaveen-sa.github.io/fieldproof-ai/worker) · [Office Desk (planner, real Reonic visit 1)](https://rhaveen-sa.github.io/fieldproof-ai/planner?visit=reonic_1) · [Reonic HQ report](https://rhaveen-sa.github.io/fieldproof-ai/checklist-preview) · [Homeowner Link](https://rhaveen-sa.github.io/fieldproof-ai/verify/demo) · [Stage view](https://rhaveen-sa.github.io/fieldproof-ai/stage)
+> **Try it:** [Field App (consultant)](https://rhaveen-sa.github.io/fieldproof-ai/worker) · [Office Desk (planner, real Reonic visit 1)](https://rhaveen-sa.github.io/fieldproof-ai/planner?visit=reonic_1) · [Reonic HQ report](https://rhaveen-sa.github.io/fieldproof-ai/checklist-preview) · [Homeowner Link](https://rhaveen-sa.github.io/fieldproof-ai/verify/demo) · [Stage view](https://rhaveen-sa.github.io/fieldproof-ai/stage?visit=reonic_1)
 > **Proof:** [Partner proof](docs/PARTNER_PROOF.md) · [Aikido security scan](docs/AIKIDO_SCAN.md) · [Verified numbers](docs/FACTS.md) · [Demo script](docs/DEMO_SCRIPT.md) · [Pitch deck](https://rhaveen-sa.github.io/fieldproof-ai/pitch.html)
 
 Built for the **Reonic: Site Visit Copilot** track at Big Berlin Hack 2026.
@@ -29,7 +29,7 @@ Real Reonic visit 1 is already filled in, with its photos and conversation. Open
 | 2 | [Office Desk](https://rhaveen-sa.github.io/fieldproof-ai/planner?visit=reonic_1) | Planner | The filled checklist, the proof for every answer, the tile-vs-asbestos conflict and 5 risks worth EUR 8,100 |
 | 3 | [Reonic HQ report](https://rhaveen-sa.github.io/fieldproof-ai/checklist-preview) | Reonic HQ | A complete Reonic checklist, segment by segment |
 | 4 | [Homeowner check](https://rhaveen-sa.github.io/fieldproof-ai/verify/visit_01) | Homeowner | Add a missing photo and sign |
-| 5 | [Side by side](https://rhaveen-sa.github.io/fieldproof-ai/stage) | Everyone | Field App and Office Desk on one screen |
+| 5 | [Side by side](https://rhaveen-sa.github.io/fieldproof-ai/stage?visit=reonic_1) | Everyone | Field App and Office Desk on one screen |
 
 
 <table>
@@ -103,7 +103,7 @@ The homeowner gets this link from the planner (**Generate Optional Customer Chec
 | Screen | What it shows | Live app | On the laptop |
 | :--- | :--- | :--- | :--- |
 | Test results | Every test run, stored in ClickHouse | [Open](https://rhaveen-sa.github.io/fieldproof-ai/analytics) | [127.0.0.1:5173/analytics](http://127.0.0.1:5173/analytics) |
-| Stage view | Field App and Office Desk side by side | [Open](https://rhaveen-sa.github.io/fieldproof-ai/stage) | [127.0.0.1:5173/stage](http://127.0.0.1:5173/stage) |
+| Stage view | Field App and Office Desk side by side | [Open](https://rhaveen-sa.github.io/fieldproof-ai/stage?visit=reonic_1) | [127.0.0.1:5173/stage?visit=reonic_1](http://127.0.0.1:5173/stage?visit=reonic_1) |
 | Pitch deck | The pitch | [Open](https://rhaveen-sa.github.io/fieldproof-ai/pitch.html) | [127.0.0.1:5173/pitch](http://127.0.0.1:5173/pitch) |
 | Backend API | Every visit the backend holds (developers) | not public | [127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) |
 
