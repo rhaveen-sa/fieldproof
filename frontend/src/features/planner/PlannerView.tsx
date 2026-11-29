@@ -1,17 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import {
-  AlertTriangle,
-  BarChart3,
-  Check,
-  ClipboardCheck,
-  Copy,
-  ExternalLink,
-  Link2,
-  ShieldAlert,
-  Upload,
-} from "lucide-react";
-import { CaptureButton, EvidenceCard, StatusBadge, SurfaceShell } from "@/design-system";
+import { BarChart3, Check, Copy, ExternalLink, Link2, Upload } from "lucide-react";
+import { SurfaceShell } from "@/design-system";
 import { ReonicHqExportBar } from "@/features/shared/ReonicHqExportBar";
 import {
   createCustomerLink,
@@ -19,11 +9,12 @@ import {
   fetchSchema,
   loadDemoVisit,
   loadRealReonicVisit,
+  loadSampleVisit,
   patchVisitItem,
   resolveImageUrl,
+  SITE_PHOTO_FILES,
   uploadVisitPhoto,
 } from "@/lib/api";
-import { DEMO_VISITS, REAL_REONIC_VISITS } from "@/lib/mockData";
 import { MOCK_SCHEMA } from "@/lib/mockSchema";
 import { getHazardMeta, getTradeMeta } from "@/lib/tradeHazardMeta";
 import type {
@@ -33,8 +24,9 @@ import type {
   ItemPatchRequest,
   VisitAuditResult,
 } from "@/lib/types";
-import { ChecklistRenderer } from "./ChecklistRenderer";
-import { EvalLabPanel } from "./EvalLabPanel";
+import { ChecklistRenderer, getVisibleBlocks } from "./ChecklistRenderer";
+import { PhotoGallery, type GalleryPhoto } from "./PhotoGallery";
+import { StatusMark } from "./StatusMark";
 
 /** Show a clean visit label: saved visits from older runs carry an internal label. */
 function displayAddress(address: string): string {
@@ -48,9 +40,8 @@ export interface PlannerViewProps {
 export function PlannerView({ embedded = false }: PlannerViewProps) {
   const [searchParams] = useSearchParams();
   const fileRef = useRef<HTMLInputElement | null>(null);
-  const [tab, setTab] = useState<"cockpit" | "evals">("cockpit");
   const [schema, setSchema] = useState<ChecklistSchema>(MOCK_SCHEMA);
-  const [visitId, setVisitId] = useState(() => searchParams.get("visit") || "visit_01");
+  const [visitId, setVisitId] = useState(() => searchParams.get("visit") || "sample");
 
   useEffect(() => {
     const requested = searchParams.get("visit");
@@ -59,7 +50,7 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
     }
   }, [searchParams]);
   const [visit, setVisit] = useState<VisitAuditResult | null>(null);
-  const [source, setSource] = useState<"live" | "mock_fallback">("live");
+  const [, setSource] = useState<"live" | "mock_fallback">("live");
   const [loading, setLoading] = useState(true);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
@@ -68,6 +59,7 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
   const [uploading, setUploading] = useState(false);
   const [customerLink, setCustomerLink] = useState<CustomerCheckLinkResponse | null>(null);
   const [copied, setCopied] = useState(false);
+  const [openOnly, setOpenOnly] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -75,7 +67,9 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
     setCustomerLink(null);
     const isReonic = visitId.startsWith("reonic_");
     const run = async () => {
-      const [schemaRes, visitRes] = isReonic
+      const [schemaRes, visitRes] = visitId === "sample"
+        ? await Promise.all([fetchRealReonicSchema(), loadSampleVisit()])
+        : isReonic
         ? await Promise.all([
             fetchRealReonicSchema(),
             loadRealReonicVisit(Number(visitId.replace("reonic_", "")) || 1),
@@ -98,17 +92,44 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
 
   const isRealReonic = Boolean(visit?.visit_id.startsWith("reonic_"));
 
-  const attentionItems = useMemo(() => {
-    if (!visit) return [];
-    const order = { conflict: 0, missing: 1, needs_human: 2, untouched: 3, filled: 4 };
-    return Object.values(visit.items)
-      .filter((i) => i.type !== "Title" && i.type !== "Description" && i.status !== "filled")
-      .sort((a, b) => order[a.status] - order[b.status]);
-  }, [visit]);
+  const visibleBlocks = useMemo(
+    () => (visit ? getVisibleBlocks(schema, visit) : []),
+    [schema, visit]
+  );
+
+  /* Visit photos first, then the uploaded site photo set. One entry per file name, 10 at most. */
+  const galleryPhotos = useMemo<GalleryPhoto[]>(() => {
+    const site = SITE_PHOTO_FILES.map((name) => ({ name, src: resolveImageUrl(name) }));
+    if (!visit) return site;
+    const names = new Set<string>();
+    const own: GalleryPhoto[] = [];
+    const add = (name?: string | null) => {
+      if (!name || names.has(name)) return;
+      names.add(name);
+      own.push({ name, src: resolveImageUrl(name, isRealReonic) });
+    };
+    visit.photo_analyses.forEach((p) => add(p.filename));
+    Object.values(visit.items).forEach((it) => it.evidence.forEach((e) => e.type === "photo" && add(e.file)));
+    return [...own, ...site.filter((p) => !names.has(p.name))].slice(0, 10);
+  }, [visit, isRealReonic]);
+
+  const checklistTotals = useMemo(
+    () =>
+      visibleBlocks.reduce(
+        (acc, b) => ({ answered: acc.answered + b.answered, total: acc.total + b.total }),
+        { answered: 0, total: 0 }
+      ),
+    [visibleBlocks]
+  );
 
   const conflictItems = useMemo(
-    () => attentionItems.filter((i) => i.status === "conflict"),
-    [attentionItems]
+    () =>
+      visit
+        ? Object.values(visit.items).filter(
+            (i) => i.type !== "Title" && i.type !== "Description" && i.status === "conflict"
+          )
+        : [],
+    [visit]
   );
 
   const selectedItem: FilledChecklistItem | null =
@@ -253,426 +274,482 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
     window.setTimeout(() => setCopied(false), 1800);
   };
 
+  const scrollToBlock = (blockId: string) => {
+    document.getElementById(`block-${blockId}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const filterClass = (active: boolean) =>
+    `fp-micro transition-colors duration-150 ${
+      active ? "text-ink underline decoration-1 underline-offset-[6px]" : "text-ink-muted hover:text-ink"
+    }`;
+
+  const stats = visit
+    ? [
+        { label: "Readiness", value: `${visit.readiness_score}%`, tone: "text-ink" },
+        {
+          label: "Conflicts",
+          value: String(visit.conflict_count),
+          tone: visit.conflict_count > 0 ? "text-status-conflict" : "text-ink",
+        },
+        { label: "Missing", value: String(visit.missing_count), tone: "text-ink" },
+        { label: "Signatures", value: String(signaturePendingCount), tone: "text-ink" },
+        {
+          label: "Risk",
+          value: totalRiskEur > 0 ? `€${totalRiskEur.toLocaleString("en-US")}` : "€0",
+          tone: "text-ink",
+        },
+      ]
+    : [];
+
+  /* ─────────────────────────────────────────────────────────
+   * PAGE GRID (Müller-Brockmann)
+   *
+   *   12 columns, 24px gutter, 8px baseline. Every row uses the
+   *   same template, so all rows hang on the same column lines.
+   *
+   *   A  cols 1–3   labels, site visit, section index
+   *   B  cols 4–8   status numbers, conflicts, checklist
+   *   C  cols 9–12  report, proof, risks
+   *
+   *   Each column opens with the same mono head and hairline,
+   *   so the heads of one row sit on one line.
+   * ───────────────────────────────────────────────────────── */
+  const twoCol = !embedded;
+  const ROW = twoCol ? "grid min-w-0 gap-y-10 lg:grid-cols-12 lg:gap-x-6" : "grid min-w-0 gap-y-10";
+  const COL_A = twoCol ? "lg:col-span-3" : "";
+  const COL_AB = twoCol ? "lg:col-span-8" : "";
+  const COL_B = twoCol ? "lg:col-span-5" : "";
+  const COL_C = twoCol ? "lg:col-span-4" : "";
+  const HEAD = "fp-micro flex min-h-[24px] items-end justify-between gap-3 border-b border-border-subtle pb-2 text-ink-muted";
+
   const body = (
-    <div className="min-w-0 max-w-full overflow-x-hidden space-y-4">
-      {/* Top Toolbar: Tabs + Demo Visit Switcher + Customer Link */}
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-fp-lg border border-border bg-surface-elevated p-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-fp border border-border bg-surface-muted p-0.5">
-            <button
-              type="button"
-              onClick={() => setTab("cockpit")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium ${
-                tab === "cockpit" ? "bg-surface-elevated text-ink shadow-sm" : "text-ink-muted"
-              }`}
-            >
-              <ClipboardCheck className="h-3.5 w-3.5" />
-              <span>Planner Cockpit</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab("evals")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium ${
-                tab === "evals" ? "bg-surface-elevated text-ink shadow-sm" : "text-ink-muted"
-              }`}
-            >
-              <BarChart3 className="h-3.5 w-3.5" />
-              <span>ClickHouse Eval Lab</span>
-            </button>
+    <div className="min-w-0 max-w-full space-y-8 overflow-x-hidden">
+      {!embedded && (
+        <header className={ROW}>
+          <div className={`space-y-3 ${COL_AB}`}>
+            <h1 className="text-4xl font-bold leading-none tracking-[-0.03em] text-ink lg:text-5xl">
+              Checklist Review
+            </h1>
+            <p className="max-w-[32rem] text-sm text-ink-muted">
+              Check each answer against its photo or quote. Send the report to Reonic HQ at any time.
+            </p>
           </div>
-
-          {tab === "cockpit" && (
-            <div className="flex flex-wrap items-center gap-1">
-              {DEMO_VISITS.map((d) => (
-                <button
-                  key={d.id}
-                  type="button"
-                  title={d.summary}
-                  onClick={() => setVisitId(d.id)}
-                  className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
-                    visitId === d.id
-                      ? "border-accent bg-accent text-accent-foreground"
-                      : "border-border bg-surface text-ink-muted hover:text-ink"
-                  }`}
-                >
-                  {d.label}
-                </button>
-              ))}
-              <span className="mx-1 h-4 w-px bg-border" aria-hidden="true" />
-              {REAL_REONIC_VISITS.map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  title={r.summary}
-                  onClick={() => setVisitId(r.id)}
-                  className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
-                    visitId === r.id
-                      ? "border-status-live bg-status-live text-white"
-                      : "border-border bg-surface text-status-live hover:bg-surface-muted"
-                  }`}
-                >
-                  {r.label}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {tab === "cockpit" && visit && (
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge
-              status={visit.readiness_score >= 85 ? "ok" : "missing"}
-              label={`Readiness ${visit.readiness_score}%`}
-            />
-            {totalRiskEur > 0 && (
-              <StatusBadge status="hazard" label={`EUR ${totalRiskEur.toLocaleString()} Risk`} />
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Non-Blocking Advisory Bar -> Send Report to Reonic HQ */}
-      {tab === "cockpit" && visit && (
-        <ReonicHqExportBar
-          activeStep={2}
-          missingCount={visit.missing_count}
-          conflictCount={visit.conflict_count}
-          signaturePendingCount={signaturePendingCount}
-          reportFilename={`reonic-hq-${visit.visit_id}.json`}
-          buildReportPayload={buildReonicHqPayload}
-          optionalFollowUpAction={
-            <button
-              type="button"
-              onClick={() => void handleGenerateLink()}
-              className="inline-flex items-center gap-1.5 rounded-fp border border-border bg-surface-elevated px-2.5 py-1 text-xs font-medium text-ink hover:bg-surface-muted"
-            >
-              <Link2 className="h-3.5 w-3.5 text-status-live" />
-              <span>Generate Optional Customer Check Link</span>
-            </button>
-          }
-        />
+        </header>
       )}
 
-      {/* Customer Link Banner */}
-      {tab === "cockpit" && customerLink && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-fp border border-border bg-surface-elevated px-4 py-2.5 text-xs">
-          <div className="flex items-center gap-2 min-w-0">
-            <Link2 className="h-4 w-4 shrink-0 text-status-live" />
-            <span className="font-medium text-ink">Customer Check Link ready:</span>
-            <code className="truncate rounded bg-surface-muted px-2 py-0.5 font-mono text-ink">
-              /verify/{customerLink.token}
-            </code>
-            <span className="text-ink-muted">
-              ({customerLink.pending_items.length} open items
-              {customerLink.requires_signature ? " + human signature" : ""})
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={copyVerifyUrl}
-              className="inline-flex items-center gap-1 rounded border border-border bg-surface px-2.5 py-1 font-medium text-ink hover:bg-surface-muted"
-            >
-              {copied ? <Check className="h-3.5 w-3.5 text-status-ok" /> : <Copy className="h-3.5 w-3.5" />}
-              <span>{copied ? "Copied" : "Copy Link"}</span>
-            </button>
-            <Link
-              to={`/verify/${customerLink.token}`}
-              className="inline-flex items-center gap-1 rounded bg-accent px-2.5 py-1 font-medium text-accent-foreground no-underline hover:opacity-90"
-            >
-              <span>Open Pass</span>
-              <ExternalLink className="h-3 w-3" />
-            </Link>
-          </div>
-        </div>
-      )}
-
-      {tab === "evals" ? (
-        <EvalLabPanel />
-      ) : loading || !visit ? (
-        <div className="rounded-fp-lg border border-border bg-surface-elevated p-8 text-center text-sm text-ink-muted">
-          Reconciling {visitId}...
-        </div>
+      {loading || !visit ? (
+        <p className="py-12 text-sm text-ink-muted">Loading visit…</p>
       ) : (
-        <div className="grid min-w-0 gap-4 lg:grid-cols-12">
-          {/* Pane 1: Needs Attention Queue + Photo Uploader */}
-          <aside className="min-w-0 space-y-4 lg:col-span-3">
-            <section className="rounded-fp-lg border border-border bg-surface-elevated p-3.5 space-y-2.5">
-              <div>
-                <h2 className="text-sm font-semibold text-ink">{visit.customer_name}</h2>
-                <p className="text-xs text-ink-muted">{displayAddress(visit.address)}</p>
-                <div className="mt-1.5 flex flex-wrap gap-1">
-                  {visit.trades_in_scope.map((t) => {
-                    const meta = getTradeMeta(t);
-                    return (
-                      <span
-                        key={t}
-                        title={`${t}: ${meta.description}`}
-                        className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium ${
-                          meta.accent
-                            ? "border-accent/40 bg-accent/10 text-ink"
-                            : "border-transparent bg-surface-muted text-ink"
-                        }`}
-                      >
-                        {meta.label}
-                      </span>
-                    );
-                  })}
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-1.5 text-center font-mono text-[11px]">
-                <div className="rounded border border-border bg-surface p-1.5">
-                  <div className="text-status-conflict font-semibold">{visit.conflict_count}</div>
-                  <div className="text-ink-muted">Conflicts</div>
-                </div>
-                <div className="rounded border border-border bg-surface p-1.5">
-                  <div className="text-status-missing font-semibold">{visit.missing_count}</div>
-                  <div className="text-ink-muted">Missing</div>
-                </div>
-                <div className="rounded border border-border bg-surface p-1.5">
-                  <div className="text-status-human font-semibold">{visit.needs_human_count}</div>
-                  <div className="text-ink-muted">Human</div>
-                </div>
-              </div>
-            </section>
-
-            <section className="rounded-fp-lg border border-border bg-surface-elevated p-3.5 space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-                Needs Attention ({attentionItems.length})
-              </h3>
-              <div className="space-y-1.5">
-                {attentionItems.map((item) => (
-                  <button
-                    key={item.item_id}
-                    type="button"
-                    onClick={() => setSelectedItemId(item.item_id)}
-                    className={`flex w-full items-center justify-between gap-2 rounded-fp border px-2.5 py-2 text-left text-xs transition-colors ${
-                      selectedItemId === item.item_id
-                        ? "border-accent bg-surface-muted"
-                        : "border-border bg-surface hover:bg-surface-muted/50"
-                    }`}
-                  >
-                    <span className="truncate font-medium text-ink">{item.label}</span>
-                    <StatusBadge status={item.status === "untouched" ? "offline" : item.status} />
-                  </button>
-                ))}
-                {attentionItems.length === 0 && (
-                  <p className="text-xs text-status-ok">All checklist items resolved!</p>
-                )}
-              </div>
-            </section>
-
-            <section className="rounded-fp-lg border border-border bg-surface-elevated p-3.5 space-y-2.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-                Add Site Photo
-              </h3>
-              <input
-                type="text"
-                value={uploadNote}
-                onChange={(e) => setUploadNote(e.target.value)}
-                placeholder="Optional note (e.g. HAK close-up)"
-                className="w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-base sm:text-xs text-ink"
-              />
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                onChange={handlePhotoUpload}
-                className="hidden"
-              />
-              <button
-                type="button"
-                disabled={uploading}
-                onClick={() => {
-                  setUploadSlot(undefined);
-                  fileRef.current?.click();
-                }}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-fp border border-border bg-surface px-3 py-2 text-xs font-medium text-ink hover:bg-surface-muted disabled:opacity-50"
-              >
-                <Upload className="h-3.5 w-3.5" />
-                <span>{uploading ? "Uploading..." : "Upload Photo to Visit"}</span>
-              </button>
-            </section>
-          </aside>
-
-          {/* Pane 2: Conflict Resolution + Dynamic Reonic Checklist */}
-          <div className="min-w-0 space-y-4 lg:col-span-5">
-            {conflictItems.map((conflict) => {
-              const transcriptEv = conflict.evidence.find((e) => e.type === "transcript");
-              const photoEv = conflict.evidence.find((e) => e.type === "photo");
-              return (
-                <section
-                  key={conflict.item_id}
-                  className="rounded-fp-lg border border-status-conflict/50 bg-surface-elevated p-4 space-y-3"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <AlertTriangle className="h-4 w-4 text-status-conflict" />
-                      <h3 className="text-sm font-semibold text-ink">
-                        Homeowner Said vs Photo Shows — {conflict.label}
-                      </h3>
-                    </div>
-                    <StatusBadge status="conflict" />
-                  </div>
-
-                  <div className="grid min-w-0 gap-2.5 sm:grid-cols-2">
-                    <EvidenceCard
-                      sourceType="transcript"
-                      title={`Homeowner Said${transcriptEv?.segment ? ` (Seg #${transcriptEv.segment})` : ""}`}
-                      detail={
-                        transcriptEv?.quote
-                          ? `"${transcriptEv.quote}" (${conflict.conflict_homeowner_claim ?? "claim"})`
-                          : conflict.conflict_homeowner_claim ?? "Verbal claim"
-                      }
-                    />
-                    <EvidenceCard
-                      sourceType="photo"
-                      title={`Photo Shows${photoEv?.file ? ` (${photoEv.file})` : ""}`}
-                      detail={photoEv?.detail ?? conflict.conflict_photo_fact ?? "Visual observation"}
-                      confidence={conflict.confidence ?? undefined}
-                      thumbnailUrl={photoEv?.file ? resolveImageUrl(photoEv.file, isRealReonic) : undefined}
-                    />
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    <CaptureButton
-                      label={`Use Photo (${conflict.conflict_photo_fact ?? "Photo Fact"})`}
-                      variant="primary"
-                      busy={busyItemId === conflict.item_id}
-                      onClick={() => void handleResolveUsePhoto(conflict)}
-                      className="min-h-[36px] px-3 py-1.5 text-xs"
-                    />
-                    <CaptureButton
-                      label="Ask Owner"
-                      variant="secondary"
-                      busy={busyItemId === conflict.item_id}
-                      onClick={() => void handleResolveAskOwner(conflict)}
-                      className="min-h-[36px] px-3 py-1.5 text-xs"
-                    />
-                  </div>
-                </section>
-              );
-            })}
-
-            <ChecklistRenderer
-              schema={schema}
-              visit={visit}
-              selectedItemId={selectedItemId}
-              busyItemId={busyItemId}
-              onSelect={setSelectedItemId}
-              onPatch={handlePatch}
-              onUploadForSlot={(slotId) => {
-                setUploadSlot(slotId);
-                fileRef.current?.click();
-              }}
-            />
-          </div>
-
-          {/* Pane 3: Selected Evidence + Tavily Compliance Citations */}
-          <aside className="min-w-0 space-y-4 lg:col-span-4">
-            <section className="rounded-fp-lg border border-border bg-surface-elevated p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <ShieldAlert className="h-4 w-4 text-status-hazard" />
-                  <h3 className="text-sm font-semibold text-ink">
-                    Compliance Flags & Tavily Citations
-                  </h3>
-                </div>
-                <span className="font-mono text-xs text-ink-muted">{visit.flags.length} flags</span>
-              </div>
-
-              {visit.flags.length === 0 ? (
-                <p className="text-xs text-ink-muted">
-                  No VDE / TRGS / TA Laerm / DIN-18015 / EnWG §14a hazards flagged.
+        <>
+          {/* Row 1: site visit (A), five numbers (B), report (C) */}
+          <section className={ROW}>
+            <div className={`min-w-0 space-y-3 ${COL_A}`}>
+              <div className={HEAD}>Site visit</div>
+              <div className="space-y-1">
+                <h2 className="text-lg font-semibold leading-tight tracking-[-0.02em] text-ink">
+                  {visit.customer_name}
+                </h2>
+                <p className="text-sm text-ink-muted">{displayAddress(visit.address)}</p>
+                <p className="fp-micro pt-1 text-ink-muted">
+                  {visit.trades_in_scope.map((t, i) => (
+                    <span key={t} title={`${t}: ${getTradeMeta(t).description}`}>
+                      {i > 0 && " · "}
+                      {getTradeMeta(t).label}
+                    </span>
+                  ))}
                 </p>
-              ) : (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap gap-1.5">
-                    {visit.flags.map((flag) => {
-                      const meta = getHazardMeta(flag.code, flag.rule);
-                      return (
-                        <span
-                          key={`chip-${flag.code}`}
-                          title={`${meta.ruleBadge} · ${flag.code}`}
-                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${
-                            meta.isInfrastructure
-                              ? "border-status-hazard/50 bg-surface text-status-hazard"
-                              : "border-border bg-surface-muted text-ink"
-                          }`}
-                        >
-                          <span className="font-sans">{meta.shortTitle}</span>
-                        </span>
-                      );
-                    })}
-                  </div>
-                  {visit.flags.map((flag) => {
-                    const meta = getHazardMeta(flag.code, flag.rule);
-                    return (
-                      <div
-                        key={flag.code}
-                        className="space-y-2 rounded-fp border border-border bg-surface p-3"
+              </div>
+            </div>
+
+            <div className={`min-w-0 ${COL_B}`}>
+              <PhotoGallery photos={galleryPhotos} headClassName={HEAD} />
+            </div>
+
+            <div className={`min-w-0 space-y-3 ${COL_C}`}>
+              <div className={HEAD}>Report</div>
+            <ReonicHqExportBar
+              activeStep={2}
+              missingCount={visit.missing_count}
+              conflictCount={visit.conflict_count}
+              signaturePendingCount={signaturePendingCount}
+              reportFilename={`reonic-hq-${visit.visit_id}.json`}
+              buildReportPayload={buildReonicHqPayload}
+              compact
+              optionalFollowUpAction={
+                <button
+                  type="button"
+                  onClick={() => void handleGenerateLink()}
+                  title="Follow-up for the homeowner: confirm open answers or sign after the visit."
+                  className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-ink"
+                >
+                  <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Generate Optional Customer Check Link</span>
+                </button>
+              }
+            />
+
+            {customerLink && (
+              <div className="space-y-1 text-xs">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <Link2 className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
+                  <span className="text-ink">Customer Check Link ready</span>
+                  <code className="truncate font-mono text-ink-muted">/verify/{customerLink.token}</code>
+                  <span className="text-ink-muted">
+                    · {customerLink.pending_items.length} open items
+                    {customerLink.requires_signature ? " + signature" : ""}
+                  </span>
+                </div>
+                <div className="flex items-center gap-4">
+                  <button
+                    type="button"
+                    onClick={copyVerifyUrl}
+                    className="inline-flex min-h-[32px] items-center gap-1 font-medium text-ink-muted hover:text-ink"
+                  >
+                    {copied ? <Check className="h-3.5 w-3.5 text-status-ok" /> : <Copy className="h-3.5 w-3.5" />}
+                    <span>{copied ? "Copied" : "Copy Link"}</span>
+                  </button>
+                  <Link
+                    to={`/verify/${customerLink.token}`}
+                    className="inline-flex min-h-[32px] items-center gap-1 font-medium text-ink underline underline-offset-4"
+                  >
+                    <span>Open Pass</span>
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </Link>
+                </div>
+              </div>
+            )}
+            </div>
+          </section>
+
+          {/* Row 2: sections (A), conflicts and checklist (B), proof and risks (C) */}
+          <div className={ROW}>
+            {/* Pane 1: section index */}
+            {twoCol && (
+              <nav
+                aria-label="Checklist sections"
+                className={`hidden space-y-3 lg:sticky lg:top-20 lg:block lg:self-start ${COL_A}`}
+              >
+                <div className={HEAD}>Sections</div>
+                <ul className="space-y-1">
+                  {visibleBlocks.map(({ block, answered, total }) => (
+                    <li key={block.id}>
+                      <button
+                        type="button"
+                        onClick={() => scrollToBlock(block.id)}
+                        className="group w-full py-1.5 text-left"
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0 space-y-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="rounded bg-surface-muted px-1.5 py-0.5 text-[10px] font-medium text-ink-muted">
-                                {meta.category}
-                              </span>
-                            </div>
-                            <div className="text-xs font-semibold text-ink">
-                              {meta.shortTitle}
-                            </div>
-                            <div className="text-xs text-ink">{meta.meaning}</div>
-                          </div>
-                          <StatusBadge status="hazard" label={`Extra cost about €${flag.risk_eur.toLocaleString("en-US")}`} />
-                        </div>
-                        <p className="text-xs text-ink-muted">{flag.text}</p>
-                        {flag.citations.map((cit, i) => (
-                          <EvidenceCard
-                            key={`${flag.code}-${i}`}
-                            sourceType="rule"
-                            title={`Official rule ${cit.rule_code} (${cit.source_mode === "tavily_live" ? "found by live search" : "saved copy"})`}
-                            detail={cit.summary}
-                            citationUrl={cit.url ?? undefined}
+                        <span className="flex items-baseline justify-between gap-2">
+                          <span className="truncate text-sm text-ink-muted group-hover:text-ink">
+                            {block.title}
+                          </span>
+                          <span className="shrink-0 font-mono text-[11px] tabular-nums text-ink-muted">
+                            {answered}/{total}
+                          </span>
+                        </span>
+                        <span className="mt-1 block h-px w-full bg-border-subtle">
+                          <span
+                            className="block h-px bg-ink"
+                            style={{ width: `${total ? Math.round((answered / total) * 100) : 0}%` }}
                           />
-                        ))}
-                      </div>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            )}
+
+            {/* Pane 2: conflicts, then the checklist */}
+            <div
+              className={`min-w-0 space-y-10 ${COL_B}`}
+            >
+              <section className="space-y-3" aria-label="Status">
+                <div className={HEAD}>Status</div>
+                {/* 3 per row, 2 rows. Large number, small mono label. */}
+                <dl className="grid grid-cols-3 gap-x-6 gap-y-6 pt-1">
+                  {stats.map((s) => (
+                    <div key={s.label} className="min-w-0">
+                      <dd className={`text-4xl font-semibold leading-none tabular-nums tracking-[-0.03em] ${s.tone}`}>
+                        {s.value}
+                      </dd>
+                      <dt className="fp-micro mt-2 text-ink-muted">{s.label}</dt>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+
+              {conflictItems.length > 0 && (
+                <div>
+                  <div className={HEAD}>
+                    <span>Conflicts</span>
+                    <span className="tabular-nums">{conflictItems.length}</span>
+                  </div>
+                  {conflictItems.map((conflict) => {
+                    const transcriptEv = conflict.evidence.find((e) => e.type === "transcript");
+                    const photoEv = conflict.evidence.find((e) => e.type === "photo");
+                    const said = transcriptEv?.quote
+                      ? `“${transcriptEv.quote}”`
+                      : conflict.conflict_homeowner_claim ?? "Verbal claim";
+                    const shows = photoEv?.detail ?? conflict.conflict_photo_fact ?? "Visual observation";
+                    return (
+                      <section
+                        key={conflict.item_id}
+                        className="space-y-4 border-b border-border-subtle py-5"
+                        aria-label={`Conflict: ${conflict.label}`}
+                      >
+                        <header className="flex items-center justify-between gap-3">
+                          <h3 className="min-w-0 text-sm font-semibold text-ink">
+                            <span className="sr-only">Homeowner Said vs Photo Shows: </span>
+                            {conflict.label}
+                          </h3>
+                          <StatusMark status="conflict" />
+                        </header>
+                        <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+                          <div className="space-y-1.5">
+                            <div className="fp-micro text-ink-muted">
+                              Homeowner Said
+                              {transcriptEv?.segment ? ` · seg ${transcriptEv.segment}` : ""}
+                            </div>
+                            <p className="line-clamp-6 text-sm leading-relaxed text-ink [overflow-wrap:anywhere]">{said}</p>
+                          </div>
+                          <div className="space-y-1.5">
+                            <div className="fp-micro text-ink-muted">
+                              Photo Shows
+                              {typeof conflict.confidence === "number"
+                                ? ` · ${Math.round(conflict.confidence * 100)}% sure`
+                                : ""}
+                            </div>
+                            {photoEv?.file && (
+                              <img
+                                src={resolveImageUrl(photoEv.file, isRealReonic)}
+                                alt={photoEv.file}
+                                onError={(e) => {
+                                  e.currentTarget.style.display = "none";
+                                }}
+                                className="aspect-[4/3] w-full bg-surface-muted object-cover"
+                              />
+                            )}
+                            <p className="line-clamp-6 text-sm leading-relaxed text-ink [overflow-wrap:anywhere]">{shows}</p>
+                          </div>
+                        </div>
+                        <footer className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={busyItemId === conflict.item_id}
+                            onClick={() => void handleResolveUsePhoto(conflict)}
+                            title={conflict.conflict_photo_fact ?? undefined}
+                            className="inline-flex min-h-[36px] items-center bg-ink px-3 text-xs font-semibold text-surface transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
+                          >
+                            Use Photo
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyItemId === conflict.item_id}
+                            onClick={() => void handleResolveAskOwner(conflict)}
+                            className="inline-flex min-h-[36px] items-center border border-border-subtle px-3 text-xs font-medium text-ink transition-colors duration-150 hover:border-ink-muted disabled:opacity-50"
+                          >
+                            Ask Owner
+                          </button>
+                        </footer>
+                      </section>
                     );
                   })}
                 </div>
               )}
-            </section>
 
-            {selectedItem && (
-              <section className="rounded-fp-lg border border-border bg-surface-elevated p-4 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-ink">Evidence: {selectedItem.label}</h3>
-                  <StatusBadge
-                    status={selectedItem.status === "untouched" ? "offline" : selectedItem.status}
-                  />
-                </div>
-                {selectedItem.note && <p className="text-xs text-ink-muted">{selectedItem.note}</p>}
-                {selectedItem.evidence.length === 0 ? (
-                  <p className="text-xs text-ink-muted">No evidence captured for this field yet.</p>
-                ) : (
-                  <div className="space-y-2">
-                    {selectedItem.evidence.map((ev, idx) => (
-                      <EvidenceCard
-                        key={`${selectedItem.item_id}-ev-${idx}`}
-                        sourceType={ev.type === "photo" ? "photo" : "transcript"}
-                        title={ev.file ?? (ev.segment ? `Transcript Seg #${ev.segment}` : ev.type)}
-                        detail={ev.quote ?? ev.detail ?? "Recorded evidence"}
-                        confidence={selectedItem.confidence ?? undefined}
-                        thumbnailUrl={ev.file ? resolveImageUrl(ev.file, isRealReonic) : undefined}
-                      />
-                    ))}
+              <div className="space-y-4">
+                <div className={HEAD}>
+                  <h2>
+                    Checklist · {checklistTotals.answered}/{checklistTotals.total} answered
+                  </h2>
+                  <div className="flex items-center gap-3" role="group" aria-label="Filter">
+                    <button
+                      type="button"
+                      aria-pressed={!openOnly}
+                      onClick={() => setOpenOnly(false)}
+                      className={filterClass(!openOnly)}
+                    >
+                      All
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={openOnly}
+                      onClick={() => setOpenOnly(true)}
+                      className={filterClass(openOnly)}
+                    >
+                      Open only
+                    </button>
                   </div>
+                </div>
+                <ChecklistRenderer
+                  blocks={visibleBlocks}
+                  isRealReonic={isRealReonic}
+                  openOnly={openOnly}
+                  selectedItemId={selectedItemId}
+                  busyItemId={busyItemId}
+                  onSelect={setSelectedItemId}
+                  onPatch={handlePatch}
+                  onUploadForSlot={(slotId) => {
+                    setUploadSlot(slotId);
+                    fileRef.current?.click();
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Pane 3: proof for the selected answer, then risks */}
+            <aside
+              className={`min-w-0 space-y-10 ${COL_C} ${
+                twoCol
+                  ? "lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto"
+                  : ""
+              }`}
+            >
+              <section className="space-y-3">
+                <div className={HEAD}>Proof</div>
+                {selectedItem ? (
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <h3 className="text-base font-semibold tracking-[-0.01em] text-ink">
+                        {selectedItem.label}
+                      </h3>
+                      <StatusMark status={selectedItem.status} />
+                    </div>
+                    <p className="text-sm text-ink [overflow-wrap:anywhere]">{formatValue(selectedItem.value)}</p>
+                    {selectedItem.note && <p className="text-xs text-ink-muted">{selectedItem.note}</p>}
+                    {selectedItem.evidence.length === 0 ? (
+                      <p className="text-xs text-ink-muted">No photo or quote for this answer yet.</p>
+                    ) : (
+                      <ul className="divide-y divide-border-subtle border-y border-border-subtle">
+                        {selectedItem.evidence.map((ev, idx) => (
+                          <li key={`${selectedItem.item_id}-ev-${idx}`} className="flex gap-3 py-3">
+                            {ev.file && (
+                              <img
+                                src={resolveImageUrl(ev.file, isRealReonic)}
+                                alt={ev.file}
+                                onError={(e) => {
+                                  e.currentTarget.style.display = "none";
+                                }}
+                                className="h-16 w-20 shrink-0 bg-surface-muted object-cover"
+                              />
+                            )}
+                            <div className="min-w-0 space-y-1">
+                              <div className="fp-micro truncate text-ink-muted">
+                                {ev.type === "photo" ? "Photo" : "Transcript"}
+                                {ev.segment ? ` · seg ${ev.segment}` : ""}
+                                {ev.file ? ` · ${ev.file}` : ""}
+                              </div>
+                              <p className="text-xs leading-relaxed text-ink [overflow-wrap:anywhere]">
+                                {ev.quote ? `“${ev.quote}”` : ev.detail ?? "Recorded evidence"}
+                              </p>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-ink-muted">Select an answer to see its photo or quote.</p>
                 )}
               </section>
-            )}
-          </aside>
-        </div>
+
+              <section className="space-y-1">
+                <div className={HEAD}>
+                  <h3>Risks found</h3>
+                  {visit.flags.length > 0 && (
+                    <span className="tabular-nums">
+                      {visit.flags.length} · €{totalRiskEur.toLocaleString("en-US")}
+                    </span>
+                  )}
+                </div>
+                {visit.flags.length === 0 ? (
+                  <p className="py-3 text-xs text-ink-muted">No risks found for this visit.</p>
+                ) : (
+                  <ul className="divide-y divide-border-subtle">
+                    {visit.flags.map((flag) => {
+                      const meta = getHazardMeta(flag.code, flag.rule);
+                      return (
+                        <li key={flag.code} className="space-y-1.5 py-3">
+                          <div className="flex items-start justify-between gap-3">
+                            <p
+                              className="text-sm font-medium text-ink"
+                              title={`${meta.ruleBadge} · ${flag.code}`}
+                            >
+                              <span className="mr-1.5 text-status-hazard" aria-hidden="true">
+                                ▲
+                              </span>
+                              {meta.shortTitle}
+                            </p>
+                            <span className="shrink-0 font-mono text-xs tabular-nums text-ink">
+                              €{flag.risk_eur.toLocaleString("en-US")}
+                            </span>
+                          </div>
+                          <p className="text-xs leading-relaxed text-ink-muted">{meta.meaning}</p>
+                          <details className="group text-xs">
+                            <summary className="cursor-pointer list-none text-ink-muted hover:text-ink">
+                              <span className="group-open:hidden">Show rule and source</span>
+                              <span className="hidden group-open:inline">Hide rule and source</span>
+                            </summary>
+                            <div className="mt-2 space-y-2 border-l border-border-subtle pl-3">
+                              <p className="leading-relaxed text-ink-muted">{flag.text}</p>
+                              {flag.citations.map((cit, i) => (
+                                <div key={`${flag.code}-${i}`} className="space-y-0.5" title={cit.rule_code}>
+                                  <p className="leading-relaxed text-ink">{cit.summary}</p>
+                                  <p className="fp-micro text-ink-muted">
+                                    {cit.source_mode === "tavily_live" ? "Live search" : "Saved copy"}
+                                    {cit.url && (
+                                      <>
+                                        {" · "}
+                                        <a
+                                          href={cit.url}
+                                          target="_blank"
+                                          rel="noreferrer"
+                                          className="underline underline-offset-2 hover:text-ink"
+                                        >
+                                          Open source ↗
+                                        </a>
+                                      </>
+                                    )}
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
+                          </details>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+
+              <section className="space-y-2">
+                <div className={HEAD}>Add site photo</div>
+                <input
+                  type="text"
+                  value={uploadNote}
+                  onChange={(e) => setUploadNote(e.target.value)}
+                  placeholder="Optional note, e.g. meter close-up"
+                  className="min-h-[36px] w-full border border-border-subtle bg-surface px-2.5 text-base text-ink placeholder:text-ink-muted/70 focus:border-ink-muted focus:outline-none sm:text-xs"
+                />
+                <button
+                  type="button"
+                  disabled={uploading}
+                  onClick={() => {
+                    setUploadSlot(undefined);
+                    fileRef.current?.click();
+                  }}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-ink disabled:opacity-50"
+                >
+                  <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{uploading ? "Uploading…" : "Upload Photo to Visit"}</span>
+                </button>
+              </section>
+            </aside>
+          </div>
+        </>
       )}
+
+      <input ref={fileRef} type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
     </div>
   );
 
@@ -681,12 +758,29 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
   return (
     <SurfaceShell
       mode="planner"
-      title="Checklist Review & Send to Reonic HQ"
-      subtitle="Verify auto-filled Reonic checklist answers with per-item photo/transcript evidence, review open advisories, and export to Reonic HQ anytime."
-      status={source === "live" ? "live" : "offline"}
-      statusLabel={source === "live" ? "Live" : "Offline"}
+      headerActions={
+        <Link
+          to="/analytics"
+          className="fp-label inline-flex h-8 items-center gap-1.5 whitespace-nowrap border border-border-subtle px-3 text-ink no-underline transition-colors duration-150 hover:border-ink"
+        >
+          <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>
+            <span className="hidden sm:inline">ClickHouse </span>Eval Lab
+          </span>
+        </Link>
+      }
     >
       {body}
     </SurfaceShell>
   );
+}
+
+function formatValue(value: unknown): string {
+  if (value === null || value === undefined || value === "") return "No answer yet";
+  if (Array.isArray(value)) return value.length ? value.map(String).join(", ") : "No answer yet";
+  if (typeof value === "object") {
+    const sig = value as { signature_name?: string };
+    return sig.signature_name ? `Signed by ${sig.signature_name}` : "Recorded";
+  }
+  return String(value);
 }

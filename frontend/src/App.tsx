@@ -1,6 +1,7 @@
 import { Component, useEffect, type ErrorInfo, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { ChecklistPreview } from "@/features/checklist/ChecklistPreview";
+import { AnalyticsView } from "@/features/analytics/AnalyticsView";
 import { PlannerView } from "@/features/planner/PlannerView";
 import { SplitStageView } from "@/features/stage/SplitStageView";
 import { VerifyView } from "@/features/verify/VerifyView";
@@ -89,6 +90,7 @@ export function App() {
           <Route path="/" element={<WorkerView />} />
           <Route path="/worker" element={<WorkerView />} />
           <Route path="/planner" element={<PlannerView />} />
+          <Route path="/analytics" element={<AnalyticsView />} />
           <Route path="/verify/:token" element={<VerifyView />} />
           <Route path="/stage" element={<SplitStageView />} />
           <Route path="/checklist-preview" element={<ChecklistPreview />} />
