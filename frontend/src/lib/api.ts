@@ -578,27 +578,34 @@ export async function submitCustomerCheck(
   }
 }
 
-export async function transcribeVoiceNoteAudio(
-  audio: Blob,
-  filename: string,
-  fallbackText = ""
+/** Upload the recorded site-visit WAV for Gradium STT (backend chunks it under the 300 s cap). */
+export async function transcribeVoiceNote(
+  audio: Blob | null,
+  options: { language?: string; visitId?: string } = {}
 ): Promise<VoiceTranscribeResponse> {
   const form = new FormData();
-  form.append("file", audio, filename);
-  form.append("fallback_text", fallbackText);
+  if (audio && audio.size > 0) form.append("file", audio, "site-visit.wav");
+  form.append("language", options.language ?? "any");
+  if (options.visitId) form.append("visit_id", options.visitId);
   try {
+    // Long visits upload tens of MB and Gradium processes each 4-min chunk; allow up to 5 min.
     return await fetchJson<VoiceTranscribeResponse>(
       "/api/voice/transcribe",
       { method: "POST", body: form },
-      15000
+      300000
     );
-  } catch {
+  } catch (err) {
     return {
-      text:
-        fallbackText ||
-        "ZSK alt, Diazed Schraubsicherungen, kein SLS, HAK noch nicht fotografiert.",
+      text: "",
+      segments: [],
       mode: "offline_fallback",
-      provider: "browser-offline-fallback",
+      provider: "unreachable",
+      error:
+        typeof navigator !== "undefined" && !navigator.onLine
+          ? "no connection"
+          : err instanceof Error && err.name !== "TypeError"
+            ? err.message
+            : "server unreachable",
     };
   }
 }

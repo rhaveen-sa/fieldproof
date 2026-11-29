@@ -2,10 +2,20 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 from typing import Annotated, Any
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import (
+    FastAPI,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    UploadFile,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -13,7 +23,12 @@ from pydantic import BaseModel, Field
 from backend.app.config import REPO_ROOT, settings
 from backend.app.services import clickhouse_store
 from backend.app.services.checklist_engine import list_fillable_slot_ids
-from backend.app.services.gradium_voice import synthesize_spoken_prompt, transcribe_voice_note
+from backend.app.services.gradium_stream import LiveTranscriber
+from backend.app.services.gradium_voice import (
+    save_transcript,
+    synthesize_spoken_prompt,
+    transcribe_voice_note,
+)
 from backend.app.services.local_slm import run_offline_audit
 from backend.app.services.vision_tagger import inspect_photo_bytes
 from backend.app.services.visit_store import get_visit_store
@@ -37,12 +52,8 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
+    # Any local dev port (Vite picks 5174/5175… when 5173 is taken) plus the Capacitor WebView origins.
+    allow_origin_regex=r"^(https?://(localhost|127\.0\.0\.1)(:\d+)?|capacitor://localhost)$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -339,14 +350,73 @@ def submit_customer_verification(
 async def voice_transcribe(
     file: Annotated[UploadFile | None, File()] = None,
     fallback_text: Annotated[str, Form()] = "",
+    language: Annotated[str, Form()] = "any",
+    visit_id: Annotated[str, Form()] = "",
 ) -> dict[str, Any]:
     audio_bytes = await file.read() if file is not None else b""
-    filename = (file.filename or "note.webm") if file is not None else "note.webm"
+    filename = (file.filename or "note.wav") if file is not None else "note.wav"
     return await transcribe_voice_note(
         audio_bytes=audio_bytes,
         filename=filename,
         fallback_text=fallback_text,
+        language=language,
+        visit_id=visit_id or None,
     )
+
+
+@app.websocket("/api/voice/stream")
+async def voice_stream(websocket: WebSocket, language: str = "any", visit_id: str = "") -> None:
+    """Live site-visit STT.
+
+    Client sends binary frames of 24 kHz mono s16le PCM, then a text frame {"type": "stop"}.
+    Server sends {"type": "segment", ...} as Gradium transcribes, and finally
+    {"type": "final", ...transcript}. On any Gradium failure it sends {"type": "error"} and the
+    client falls back to uploading its locally kept WAV to /api/voice/transcribe.
+    """
+    await websocket.accept()
+    if not settings.gradium_api_key:
+        await websocket.send_json({"type": "error", "message": "GRADIUM_API_KEY not set"})
+        await websocket.close()
+        return
+
+    async def push_segment(seg: dict[str, Any]) -> None:
+        with contextlib.suppress(Exception):
+            await websocket.send_json({"type": "segment", **seg})
+
+    live = LiveTranscriber(language=language, on_segment=push_segment)
+    try:
+        await live.start()
+    except Exception as exc:  # noqa: BLE001
+        await websocket.send_json({"type": "error", "message": f"Could not reach Gradium: {exc}"})
+        await websocket.close()
+        return
+    await websocket.send_json({"type": "ready"})
+
+    error_sent = False
+    client_gone = False
+    try:
+        while True:
+            msg = await websocket.receive()
+            if msg["type"] == "websocket.disconnect":
+                client_gone = True
+                break
+            if msg.get("bytes"):
+                await live.send_audio(msg["bytes"])
+                if live.failed and not error_sent:
+                    await websocket.send_json({"type": "error", "message": live.error})
+                    error_sent = True
+            elif msg.get("text") and json.loads(msg["text"]).get("type") == "stop":
+                break
+    except WebSocketDisconnect:
+        client_gone = True
+
+    result = await live.finish()
+    if result["segments"]:
+        result["log_path"] = save_transcript({**result, "visit_id": visit_id or None})
+    if not client_gone:
+        with contextlib.suppress(Exception):
+            await websocket.send_json({"type": "final", **result})
+            await websocket.close()
 
 
 @app.post("/api/voice/speak")

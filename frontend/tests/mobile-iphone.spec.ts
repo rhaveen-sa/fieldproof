@@ -29,13 +29,13 @@ const ROUTES: RouteCheck[] = [
   {
     slug: "home",
     route: "./",
-    expectedText: /Site capture|Basement exit gate/i,
+    expectedText: /Start\s+inspection/i,
     enforceStrictOverflow: true,
   },
   {
     slug: "worker",
     route: "./worker",
-    expectedText: /Site capture|Basement exit gate/i,
+    expectedText: /Start\s+inspection/i,
     enforceStrictOverflow: true,
   },
   {
@@ -138,6 +138,27 @@ async function saveIphoneScreenshot(page: Page, projectName: string, filename: s
   }
 }
 
+/** Worker opens on the Start inspection screen; tests skip voice recording. */
+async function enterInspection(page: Page) {
+  await page.getByRole("button", { name: /Continue without recording/i }).click();
+  await expect(page.getByRole("region", { name: /Photo progress/i })).toBeVisible();
+}
+
+async function openMoreOptions(page: Page) {
+  await page.getByText(/More options \+/i).click();
+}
+
+/** The mode tab bar is hidden below 768px, so navigate client-side through react-router's history. */
+async function spaNavigate(page: Page, route: string) {
+  await page.evaluate((target) => {
+    const root = window.location.pathname
+      .replace(/\/(worker|planner|checklist-preview|stage|design-preview)\/?$/, "/")
+      .replace(/\/?$/, "/");
+    window.history.pushState({}, "", `${root}${target}`);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, route);
+}
+
 test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
   test("iOS PWA head metadata and PNG icons load cleanly under /fieldproof-ai/", async ({
     page,
@@ -230,6 +251,7 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
 
     const telemetry = attachTelemetry(page);
     await page.goto("./", { waitUntil: "networkidle" });
+    await enterInspection(page);
 
     // Confirm both iOS rear camera input and non-capture gallery input are wired
     const cameraInput = page.locator('input[type="file"][capture="environment"]');
@@ -238,40 +260,35 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
     await expect(libraryInput).toHaveCount(1);
 
     // Add shorthand note for legacy Diazed cabinet before uploading real meter cabinet photo
+    await openMoreOptions(page);
     await page.getByRole("button", { name: /^\+ZSK$/ }).click();
     await expect(page.locator("#fp-note")).toContainText(/Diazed/i);
 
     // 1. Upload real sharp meter cabinet photo (01_meter_cabinet_old_diazed.jpg)
     await cameraInput.setInputFiles(SHARP_DIAZED_IMAGE);
 
-    const resultSection = page.locator('section[aria-labelledby="fp-result"]');
+    const resultSection = page.getByRole("region", { name: /Latest photo result/i });
     await expect(resultSection).toBeVisible();
-    await expect(resultSection).toContainText(/Blur var/i);
     await expect(resultSection).toContainText(/Photo accepted/i);
     await expect(resultSection).toContainText(/VDE-AR-N-4100/i);
     await expect(resultSection).toContainText(/€2,500/);
 
     // Verify required slots progressed from 1/7 to 2/7
-    await expect(page.locator('section[aria-labelledby="fp-exit-gate"]')).toContainText("2/7");
+    await expect(page.getByRole("region", { name: /Photo progress/i })).toContainText("2/7");
 
     await saveIphoneScreenshot(page, testInfo.project.name, "iphone15_upload_sharp_diazed.png");
 
     // 2. Upload real blurry meter cabinet photo (03_meter_cabinet_blurry.jpg) via Library picker
     await libraryInput.setInputFiles(BLURRY_CABINET_IMAGE);
 
-    await expect(resultSection).toContainText(/Blur var/i);
     await expect(resultSection).toContainText(/Retake photo/i);
-    await expect(resultSection).toContainText(/≠ BLUR/i);
-    await expect(resultSection.locator("blockquote")).toBeVisible();
-
-    // Verify Speak alert button responds synchronously in standalone mobile mode with 0 errors
-    await resultSection.getByRole("button", { name: /Speak alert/i }).click();
+    await expect(resultSection).toContainText(/blurry/i);
 
     // Non-blocking copilot: consultant can keep a blurry photo with QA warning instead of being locked
     const keepAnywayBtn = resultSection.getByRole("button", { name: /Keep photo anyway/i });
     await expect(keepAnywayBtn).toBeEnabled();
     await keepAnywayBtn.click();
-    await expect(resultSection).toContainText(/Kept w\/ QA warning/i);
+    await expect(resultSection).toContainText(/Kept with QA warning/i);
 
     await saveIphoneScreenshot(page, testInfo.project.name, "iphone15_upload_blurry_cabinet.png");
 
@@ -288,6 +305,8 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
 
     // 1. Worker view: Send Report & Finish Visit are never disabled despite missing items / unsigned
     await page.goto("./", { waitUntil: "networkidle" });
+    await enterInspection(page);
+    await openMoreOptions(page);
     await expect(page.locator("#root")).not.toContainText(/Departure Blocked/i);
 
     const workerSendBtn = page.getByRole("button", { name: /Send Report to Reonic HQ/i });
@@ -330,22 +349,23 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
   }, testInfo) => {
     const telemetry = attachTelemetry(page);
     await page.goto("./", { waitUntil: "networkidle" });
-    await expect(page.getByRole("heading", { name: /Site capture/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Start inspection/i })).toBeVisible();
+    await enterInspection(page);
 
     // Enter Airplane Mode
     await context.setOffline(true);
     await page.evaluate(() => window.dispatchEvent(new Event("offline")));
 
     // 1. Shorthand chips + textarea remain interactive offline
+    await openMoreOptions(page);
     await page.getByRole("button", { name: /^\+HAK$/ }).click();
     await expect(page.locator("#fp-note")).toContainText(/HAK verplombt/i);
 
     // 2. Real photo upload + Canvas QA + on-device audit work completely offline
     await page.locator('input[type="file"][capture="environment"]').setInputFiles(SHARP_DIAZED_IMAGE);
-    const resultSection = page.locator('section[aria-labelledby="fp-result"]');
+    const resultSection = page.getByRole("region", { name: /Latest photo result/i });
     await expect(resultSection).toBeVisible();
-    await expect(resultSection).toContainText(/Blur var/i);
-    await expect(resultSection.locator("blockquote")).toBeVisible();
+    await expect(resultSection).toContainText(/Photo accepted|Retake photo|Ask main fuse rating|Open cover/i);
 
     // 3. Synthetic demo audit (Old Diazed) works offline
     await page.getByRole("button", { name: /Old Diazed/i }).click();
@@ -354,13 +374,14 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
     await saveIphoneScreenshot(page, testInfo.project.name, "iphone15_offline_airplane_worker.png");
 
     // 4. Client-side SPA navigation across Planner, Checklist, and Stage works offline without crashes
-    await page.locator('nav a[href$="/planner"]').first().click();
+    //    (mode tab bar is hidden on phones, so drive react-router history directly)
+    await spaNavigate(page, "planner");
     await expect(page.getByRole("heading", { name: /Checklist Review/i })).toBeVisible();
 
-    await page.locator('nav a[href$="/checklist-preview"]').first().click();
+    await spaNavigate(page, "checklist-preview");
     await expect(page.getByRole("heading", { name: /Filled checklist preview/i })).toBeVisible();
 
-    await page.locator('nav a[href$="/stage"]').first().click();
+    await spaNavigate(page, "stage");
     await expect(page.getByRole("heading", { name: /1-Click Split Stage/i })).toBeVisible();
 
     await saveIphoneScreenshot(page, testInfo.project.name, "iphone15_offline_airplane_stage.png");

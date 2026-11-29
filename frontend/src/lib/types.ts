@@ -265,10 +265,24 @@ export interface VoiceSpeakResponse {
   provider: string;
 }
 
+export interface TranscriptSegment {
+  text: string;
+  start_s: number;
+  stop_s: number | null;
+  /** "device" = phone-native offline dictation fallback; default/absent = Gradium. */
+  source?: "gradium" | "device";
+}
+
 export interface VoiceTranscribeResponse {
   text: string;
-  mode: "gradium_live" | "offline_fallback";
+  segments?: TranscriptSegment[];
+  words?: TranscriptSegment[];
+  language?: string;
+  detected_language?: { code: string; confidence: number; scores: Record<string, number> };
+  mode: "gradium_live" | "offline_fallback" | "device_dictation";
   provider: string;
+  log_path?: string | null;
+  error?: string | null;
 }
 
 export interface EvalModelSummary {
