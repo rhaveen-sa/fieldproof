@@ -1,6 +1,7 @@
 import type { CanvasQualityResult } from "./canvasQuality";
 import { getMockCustomerLink, getMockVisit, MOCK_EVAL_SUMMARY, MOCK_OVERRIDES } from "./mockData";
 import { MOCK_SCHEMA } from "./mockSchema";
+import { isStandaloneDisplayMode, detectRuntimePlatform } from "./platformAdapter";
 import type {
   ApiResult,
   ChecklistSchema,
@@ -67,6 +68,7 @@ function fetchDemoPack<T>(file: string): Promise<T | null> {
 if (typeof window !== "undefined" && typeof navigator !== "undefined" && navigator.onLine !== false) {
   void fetchDemoPack("schema.json");
   void fetchDemoPack("real-pack-schema.json");
+  for (const idx of [1, 2, 3]) void fetchDemoPack(`reonic-${idx}.json`);
 }
 
 export function isLoopbackApiBase(base = API_BASE): boolean {
@@ -85,6 +87,11 @@ export function isLoopbackApiBase(base = API_BASE): boolean {
 export function isStandaloneMobileMode(base = API_BASE): boolean {
   if (typeof window === "undefined") return false;
   if (!isLoopbackApiBase(base)) return false;
+  // Native iOS/Android app (Capacitor): localhost is the phone itself, not the laptop backend.
+  const platform = detectRuntimePlatform();
+  if ((platform === "capacitor-ios" || platform === "capacitor-android") && isStandaloneDisplayMode()) {
+    return true;
+  }
   const host = window.location.hostname;
   const pageIsLocal =
     host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]";
@@ -97,9 +104,22 @@ function buildInlineDemoThumb(label: string, accent = "#ff5500"): string {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
+/** Compressed copies of the real Reonic photos used by the saved visits in demo-pack/. */
+const DEMO_PACK_IMAGES = new Set([
+  "Gemini_Generated_Image_1l7ird1l7ird1l7i.jpeg",
+  "Gemini_Generated_Image_1q04fs1q04fs1q04.jpeg",
+  "Gemini_Generated_Image_299wuk299wuk299w.jpeg",
+  "Gemini_Generated_Image_2ev91n2ev91n2ev9.jpeg",
+  "Gemini_Generated_Image_2lwd9u2lwd9u2lwd.jpeg",
+  "Gemini_Generated_Image_3pcwxa3pcwxa3pcw.jpeg",
+]);
+
 export function resolveImageUrl(filename: string, isRealReonic = false): string {
   if (filename.startsWith("http") || filename.startsWith("data:")) return filename;
   if (isStandaloneMobileMode(API_BASE)) {
+    if (DEMO_PACK_IMAGES.has(filename)) {
+      return `${import.meta.env.BASE_URL}demo-pack/images/${encodeURIComponent(filename)}`;
+    }
     const low = filename.toLowerCase();
     if (low.includes("diazed") || low.includes("meter")) return buildInlineDemoThumb("ZSK DIAZED 1978");
     if (low.includes("boiler") || low.includes("tank")) return buildInlineDemoThumb("GAS BOILER + 160L", "#0f766e");
@@ -517,6 +537,11 @@ export async function loadRealReonicVisit(
     );
     return { data, source: "live" };
   } catch {
+    // Offline or on GitHub Pages: use the saved live Gemini run of the same real visit.
+    if (transcriptIdx >= 1 && transcriptIdx <= 3) {
+      const snapshot = await fetchDemoPack<VisitAuditResult>(`reonic-${transcriptIdx}.json`);
+      if (snapshot) return { data: snapshot, source: "mock_fallback" };
+    }
     const fallback = getMockVisit(`visit_0${Math.min(5, Math.max(1, transcriptIdx))}`);
     fallback.visit_id = `reonic_transcript_${transcriptIdx}`;
     fallback.customer_name = `Reonic Real Visit #${transcriptIdx} (Offline Fallback)`;
