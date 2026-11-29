@@ -31,6 +31,14 @@ BANNED = [
     (r"Champion\s*4B|4B\s*Champion|4B beats the teacher", "the 4B is a research build, not the shipped model"),
     (r"Gemini once|one Gemini call|Single Gemini Pass|Big cloud AI", "the Gemini review runs 4 stages; say 'the Gemini review'"),
     (r"fills the checklist itself|fills Reonic's 78-item", "the Gemini review fills about 1 in 10 items"),
+    (r"(?<!do not )(?<!not )(?<!never )restart the backend", "demo freeze: never tell anyone to restart the backend"),
+]
+
+# Demo freeze: these files must keep the no-restart rule so nobody removes it before the pitch.
+DEMO_FREEZE_FILES = ["AGENTS.md", "docs/DEMO_RUNBOOK.md"]
+DEMO_FREEZE_REQUIRED = [
+    (re.compile(r"do not restart the backend", re.IGNORECASE), "missing demo freeze rule: 'Do not restart the backend'"),
+    (re.compile(r"3 Reonic visits.*cached", re.IGNORECASE), "missing demo freeze note: the 3 Reonic visits are cached"),
 ]
 
 # Product surfaces stay vendor-neutral: "online review", not "Gemini review" (AGENTS.md, two audiences).
@@ -69,9 +77,18 @@ def check_files() -> list[str]:
     a, b = ROOT / "docs/pitch.html", ROOT / "frontend/public/pitch.html"
     if a.is_file() and b.is_file() and a.read_bytes() != b.read_bytes():
         errors.append("docs/pitch.html and frontend/public/pitch.html differ; copy one to the other")
-    for rel in ("AGENTS.md", "docs/FACTS.md", "CLAUDE.md"):
+    for rel in ("AGENTS.md", "docs/FACTS.md", "CLAUDE.md", "GEMINI.md"):
         if not (ROOT / rel).is_file():
             errors.append(f"{rel} is missing")
+    for rel in DEMO_FREEZE_FILES:
+        path = ROOT / rel
+        if not path.is_file():
+            errors.append(f"{rel} is missing (demo freeze rule)")
+            continue
+        text = path.read_text(encoding="utf-8")
+        for pattern, why in DEMO_FREEZE_REQUIRED:
+            if not pattern.search(text):
+                errors.append(f"{rel}: {why}")
     return errors
 
 

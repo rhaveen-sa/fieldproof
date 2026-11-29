@@ -195,6 +195,9 @@ fieldproof-ai/
 
 ## Quick start
 
+> [!IMPORTANT]
+> **Demo freeze (Simon and teammates):** Do not restart the backend or reset the running server before the presentation. The 3 Reonic visits are cached and open instantly. Do not call `?refresh=true` and do not clear `backend/data/reonic_cache/`. Run `./scripts/demo_reset.sh` for a safe read-only pre-flight check.
+
 ### 1. Environment setup
 ```bash
 cp .env.example .env
