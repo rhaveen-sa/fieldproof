@@ -52,7 +52,7 @@
   - Extended `frontend/tests/mobile-iphone.spec.ts` to **22/22 PASS** across iPhone 15 WebKit + Mobile Chromium (0 edits to `src/design-system/` or `DesignPreview.tsx`).
 - **GitHub Metadata, README, Pitch Pack, Deck & Reviewer Panel (`feat/advisory-copilot-and-pitch-pack`):**
   - Updated GitHub repository About description, homepage URL (`https://rhaveen-sa.github.io/fieldproof-ai/`) and 12 repository topics on `rhaveen-sa/fieldproof-ai`.
-  - Created [docs/PITCH_AND_SUBMISSION.md](docs/PITCH_AND_SUBMISSION.md) (scored via `/pitch-writer` + 4-reviewer panel from `85.00/100` to `96.00/100`) and generated validated 6-slide [docs/FieldProof_AI_Pitch_Deck.pptx](docs/FieldProof_AI_Pitch_Deck.pptx). Updated [README.md](README.md), [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md) and [scripts/demo_reset.sh](scripts/demo_reset.sh) (0 edits to `frontend/src/design-system/` or frontend components).
+  - Created [docs/PITCH_AND_SUBMISSION.md](docs/PITCH_AND_SUBMISSION.md) (scored via `/pitch-writer` + 4-reviewer panel from `85.00/100` to `97.25/100` plus Round-3 polish) and generated validated 6-slide [docs/FieldProof_AI_Pitch_Deck.pptx](docs/FieldProof_AI_Pitch_Deck.pptx). Updated [README.md](README.md), [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md) and [scripts/demo_reset.sh](scripts/demo_reset.sh) (0 edits to `frontend/src/design-system/` or frontend components).
 ---
 
 ## Active Branches & Ownership Split

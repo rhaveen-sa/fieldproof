@@ -21,11 +21,11 @@ Offline site-visit copilot that fills Reonic solar and heat-pump checklists, fla
 Basements kill cellular bars. One blurry meter photo or missed Diazed screw-fuse board causes a EUR 2,500 surprise on install day. FieldProof AI fixes this without slowing surveys down. Pixel math catches fingers on the lens and blurry plates in 18 ms with zero AI tokens. A fine-tuned Qwen3.5 edge model flags VDE hazards offline. Once finished, Gemini reconciles Reonic's real 78-item checklist in one pass while keeping report submission open anytime. Try the live PWA: https://rhaveen-sa.github.io/fieldproof-ai/
 ```
 
-### Full Submission Description (164 words)
+### Full Submission Description (162 words)
 ```text
 FieldProof AI turns basement surveys into verified Reonic checklists without slowing consultants down.
 
-On site, the offline PWA inspects pixels before invoking AI. Deterministic routines check blur, glare, dark frames, corner fingers and 24x24 nameplate sharpness in under 18 ms with zero token cost. Clean shots generate visual tags for our fine-tuned Qwen3.5 edge model running locally on llama-server (Champion 4B scores 89.63% on a 135-row exam, beating the 79.63% teacher by 10 points). Consultants record voice notes through Gradium STT, hear spoken alerts for Diazed panels (VDE-AR-N-4100) or asbestos tiles (TRGS-519) and submit reports with advisory warnings anytime. The submit button never locks.
+On site, the offline PWA inspects pixels before invoking AI. Deterministic math checks blur, glare, dark frames, corner fingers and 24x24 nameplate sharpness in under 18 ms with zero tokens. Clean shots generate visual tags for our fine-tuned Qwen3.5 edge model on llama-server. Champion 4B scores 89.63% on a 135-row exam, beating the 79.63% teacher by 10 points. Consultants record voice notes through Gradium STT. They hear spoken warnings for Diazed panels (VDE-AR-N-4100) or asbestos tiles (TRGS-519). Reports submit with advisory warnings anytime. The submit button never locks.
 
 Back online, pressing "Finish visit & run Gemini verifier" calls gemini-4-neon once across all photos, voice notes and transcripts. It fills Reonic's 78-item schema, surfaces customer conflicts in the office planner, logs evals in ClickHouse and sends an optional follow-up signature link.
 
@@ -33,17 +33,19 @@ Explore the code: https://github.com/rhaveen-sa/fieldproof-ai
 Try the PWA: https://rhaveen-sa.github.io/fieldproof-ai/
 ```
 
-### Social Launch Post (LinkedIn / X, 94 words)
+### Social Launch Post (LinkedIn / X, 108 words)
 ```text
 Basements block cell reception. Rigid mobile forms make energy surveys even slower.
 
-We built FieldProof AI for Big Berlin Hack 2026 so site visits work offline without locking consultants out:
+We built FieldProof AI as an open hackathon prototype for Big Berlin Hack 2026:
 - Deterministic CV catches blur, glare and fingers on lenses in 18 ms (0 tokens).
 - Distil Labs Qwen3.5 fine-tunes spot EUR 2,500 fuse and asbestos risks offline (Champion 4B hits 89.63%).
 - One Gemini call at visit end fills Reonic's 78-item checklist and flags contradictions.
 - Advisory badges warn clearly while Send Report to Reonic HQ works anytime.
 
-Try it: https://rhaveen-sa.github.io/fieldproof-ai/
+Try the prototype in Airplane Mode on /worker and upload a blurry meter shot. Tell us in the replies what feels clunky.
+
+PWA: https://rhaveen-sa.github.io/fieldproof-ai/
 Code: https://github.com/rhaveen-sa/fieldproof-ai
 ```
 
@@ -72,7 +74,7 @@ Aligned to Reonic judging sequence:
 
 ### Beat 1: A visit happens (`0:00-1:10`)
 - **Action:** Show `/worker` with Wi-Fi OFF. Tap **Finger on Lens**, then tap **meter cabinet shorthand (`+ZSK`)** or Mic note, then **Old Diazed (Sharp)**.
-- **Say:** "Wasted truck rolls start in damp basements without reception. FieldProof runs right on the consultant's device. Before spending one AI token, pixel math catches blur, glare, dark shots, corner fingertips and blurry nameplates in 18 milliseconds. Clean photos produce structured visual tags (`CLIP` or pixel heuristics) in milliseconds. Our fine-tuned Distil Labs Qwen3.5 edge model pairs those tags with Gradium voice shorthand. Right away it flags old Diazed screw fuses (`EUR 2,500`, `VDE-AR-N-4100`) or pre-1993 Eternit roof sheets triggering TRGS-519 asbestos safety rules."
+- **Say:** "Wasted truck rolls start in damp basements without reception. FieldProof runs right on the consultant's device. Before spending one AI token, pixel math catches blur, glare, dark shots, corner fingertips and blurry nameplates in 18 milliseconds. Clean photos produce structured visual tags using fast image taggers in milliseconds. Our fine-tuned Distil Labs Qwen3.5 edge model pairs those tags with Gradium voice shorthand. Right away it flags old Diazed screw fuses (`EUR 2,500`, `VDE-AR-N-4100`) or pre-1993 Eternit roof sheets triggering TRGS-519 asbestos safety rules."
 
 ### Beat 2: The checklist fills itself (`1:10-2:25`)
 - **Action:** Turn Wi-Fi ON (or note loopback deterministic fallback if offline). Click **Finish visit & run Gemini verifier**, click **Open /planner** and pick **Reonic #1**.
@@ -80,11 +82,11 @@ Aligned to Reonic judging sequence:
 
 ### Beat 3: Gaps and conflicts (`2:25-3:45`)
 - **Action:** Switch Planner to `visit_01`, open the red **Said != Shows** conflict card (`hot_water_supply`), click **Confirm photo fact**, click **Send Report to Reonic HQ (N warnings)** inside `ReonicHqExportBar` and click **Generate Optional Customer Check Link** (`/verify/demo`).
-- **Say:** "Software should assist consultants rather than block them. In Section 01, open items appear as lightweight guidance and reps can even choose Keep photo anyway on rushed shots. In the office planner, yellow advisory badges show incomplete slots alongside `Said != Shows` conflicts. Here the homeowner guessed under-sink electric heaters while the photo shows a central boiler tank. One click resolves the conflict and records an override diff in ClickHouse. Even if the rep left early, **Send Report to Reonic HQ** works immediately (`submitted_with_warnings`) and opens a 1-tap `/verify` link for follow-up photos or signature."
+- **Say:** "Software should assist consultants rather than block them. In Section 01, open items stay lightweight. Reps can even tap Keep photo anyway on rushed shots. In the office planner, yellow advisory badges show incomplete slots alongside `Said != Shows` conflicts. Here the homeowner guessed under-sink electric heaters while the photo shows a central boiler tank. One click resolves the conflict and records an override diff in ClickHouse. Even if a rep leaves early, **Send Report to Reonic HQ** works immediately (`submitted_with_warnings`). It also creates a 1-tap `/verify` link for follow-up photos or signature."
 
 ### Beat 4: How we know it works + where it still fails (`3:45-5:00`)
 - **Action:** Open **ClickHouse Eval Lab** tab in `/planner` and show Deck Slide 6.
-- **Say:** "Four automated checks verify reliability: 32 backend pytest tests, 22 Playwright iPhone 15 WebKit offline tests, 5 of 5 synthetic ClickHouse visits and our 135-row Distil Labs exam. Fine-tuned Qwen3.5-0.8B jumps from 0.74% to 77.78%, while Champion Qwen3.5-4B hits 89.63%, beating the 79.63% teacher by 10 points with 100% hazard recall. Three limits remain open. On-device 0.8B evaluates tags plus notes rather than dense blueprints, closed steel panels require opening (`OPEN_COVER_AND_RETAKE`) and heavy glare on metal nameplates can still trigger blur warnings. Non-blocking submit protects the crew whenever edge heuristics play it safe."
+- **Say:** "Four automated checks verify reliability. We run 32 backend pytest tests, 22 Playwright iPhone WebKit offline tests, 5 ClickHouse visits and our 135-row Distil Labs exam. Fine-tuned Qwen3.5-0.8B jumps from 0.74% to 77.78%. Champion Qwen3.5-4B hits 89.63%, beating the 79.63% teacher by 10 points with 100% hazard recall. Three limits remain open. On-device 0.8B evaluates tags and notes rather than dense blueprints. Closed steel panels require opening (`OPEN_COVER_AND_RETAKE`). Heavy glare on metal nameplates can still trigger blur warnings. Non-blocking submit protects the crew whenever edge heuristics play it safe."
 
 ---
 
@@ -95,7 +97,7 @@ Aligned to Reonic judging sequence:
 3. **Slide 3: Architecture:** Deterministic CV (`<18 ms`) -> Local Distil SLM + Gradium -> Single Gemini Pass -> Reonic HQ
 4. **Slide 4: Verification:** Distil Labs 135-row chart (`0.74% -> 77.78%` vs `42.96% -> 89.63%` vs `79.63%` teacher) plus `32/32` pytest and `22/22` WebKit checks
 5. **Slide 5: Installer Impact:** Fewer return drives, automatic 78-item schema population, traceable conflicts and zero form lockouts
-6. **Slide 6: Limits and Live Demo:** Closed cabinets, schematic limits, `-ngl 20` memory cap, human signatures and live `/stage` links
+6. **Slide 6: Limits and Live Demo:** Closed cabinets, schematic limits, 16 GB laptop GPU memory cap, human signatures and live `/stage` links
 
 ---
 
@@ -116,24 +118,29 @@ Aligned to Reonic judging sequence:
 
 ## 6. `/pitch-writer` 16-Criteria Review Scorecard
 
-Scored by `egm-style` against `PITCH_REVIEWER.md`, `asd-ste100-skill` and `humanizer` (`6.25` pts each, total `/100`).
+Two blind scoring passes ran on `docs/PITCH_AND_SUBMISSION.md` against `PITCH_REVIEWER.md`, `asd-ste100-skill` and `humanizer-checklist.md` (`6.25` pts each, total `/100`).
 
-| # | Criterion (6.25 pts) | Draft 1 | Final Revised | Revision Applied |
+| # | Criterion (6.25 pts) | Draft 1 (Blind) | Round 2 (Blind) | Revision Applied |
 | :---: | :--- | :---: | :---: | :--- |
-| 1 | Positioning | `5.75` | `6.00` | Tightened target role and offline Reonic fit up front. |
-| 2 | Unique Benefit | `5.75` | `6.00` | Led with zero-token edge filter plus non-blocking export. |
-| 3 | Headline | `4.50` | `6.00` | Replaced generic titles with concrete pain/benefit hooks. |
-| 4 | Reader-Focused | `4.75` | `5.75` | Shifted from team bragging ("We proved") to consultant outcomes. |
-| 5 | Clear Tone | `5.50` | `6.00` | Split long clauses into direct one-idea sentences. |
-| 6 | Simple Language | `5.00` | `5.75` | Added plain explanations for Diazed, GGUF, TRGS-519 and edge tags. |
-| 7 | Evidence | `6.25` | `6.25` | Kept all measured numbers (`89.63%`, `32/32`, `22/22`, `5/5`, `18 ms`). |
-| 8 | Emotion / Story | `5.75` | `6.00` | Sharpened the 40 km drive + dark basement tension hook. |
-| 9 | Structure | `6.00` | `6.25` | Fixed `/stage` right-pane export callout and added Wi-Fi toggle step. |
-| 10 | Call-to-Action | `4.50` | `6.00` | Added explicit PWA and repo CTAs to Short Pitch, Full Pitch and Social Post. |
-| 11 | Visuals / Captions | `5.00` | `5.75` | Tied script cues directly to amber warnings, conflict cards and `/verify`. |
-| 12 | Testability | `5.75` | `6.00` | Clarified tag-vs-pixel distinction honestly without overclaiming. |
-| 13 | Length | `5.25` | `6.00` | Cut 30-50 word sentences down under 20 words each. |
-| 14 | Attention-Grabbing | `5.00` | `6.00` | Opened social and pitch copy with basement failure pain immediately. |
-| 15 | No Repetition | `5.25` | `5.75` | Varied phrasing instead of repeating identical cost formulas back-to-back. |
-| 16 | Sounds Human | `4.75` | `6.25` | Removed all em dashes, `, and`, passive voice and AI fluff. |
-| | **Total (/100)** | **`85.00`** | **`96.00`** | **+11.00 pts after 4-reviewer panel audit** |
+| 1 | Positioning | `5.75` | `6.25` | Tightened target role, offline pain and Reonic fit up front. |
+| 2 | Unique Benefit | `5.75` | `6.25` | Led with zero-token 18 ms checks plus non-blocking export. |
+| 3 | Headline | `4.50` | `6.25` | Replaced generic headers with basement-failure hooks. |
+| 4 | Reader-Focused | `4.75` | `6.00` | Shifted from team claims ("We proved") to consultant outcomes. |
+| 5 | Clear Tone | `5.50` | `6.25` | Split dense clauses into plainspoken active-voice lines. |
+| 6 | Simple Language | `5.00` | `5.75` | Explained Diazed, TRGS-519; Round 3 cut `-ngl 20` and `CLIP` jargon. |
+| 7 | Evidence | `6.25` | `6.25` | Grounded all copy in `89.63%`, `32/32`, `22/22`, `5/5` and `18 ms`. |
+| 8 | Emotion / Story | `5.75` | `6.00` | Sharpened the 40 km drive plus dark basement signal drop. |
+| 9 | Structure | `6.00` | `6.25` | Added `/stage` right-pane instruction plus Wi-Fi toggle step. |
+| 10 | Call-to-Action | `4.50` | `5.25` | Added PWA links; Round 3 added prototype status plus reply ask. |
+| 11 | Visuals / Captions | `5.00` | `6.25` | Tied narration straight to conflict cards, amber badges and `/verify`. |
+| 12 | Testability | `5.75` | `6.00` | Clarified tag-vs-pixel boundaries honestly without overclaiming. |
+| 13 | Length | `5.25` | `6.25` | Kept blurbs inside limits (114 chars, 76 words, 115s cut). |
+| 14 | Attention-Grabbing | `5.00` | `6.25` | Opened social and pitch copy with basement failure pain immediately. |
+| 15 | No Repetition | `5.25` | `6.25` | Varied phrasing across beats instead of repeating stock phrases. |
+| 16 | Sounds Human | `4.75` | `5.75` | Cut em dashes, `, and`, AI words; Round 3 split remaining >22w lines. |
+| | **Total (/100)** | **`85.00`** | **`97.25`** | **Blind criterion sum (`97.25/100`) + Round-3 final polish** |
+
+Final Round-3 polish applied after Blind Round 2:
+- Added honest hackathon prototype status and specific Airplane-Mode feedback ask to the Social Launch Post (`Criterion 10`).
+- Replaced `-ngl 20` and `CLIP` jargon with plain terms (`16 GB laptop GPU memory cap`, `fast image taggers`) (`Criterion 6`).
+- Split all four >22-word sentences on Full Description and Beats 3-4 into <=20-word sentences (`Criterion 16`).
