@@ -26,6 +26,8 @@ const BASE_PATH = "/fieldproof-ai";
 const BASE_URL = `http://${PREVIEW_HOST}:${PREVIEW_PORT}${BASE_PATH}/`;
 
 const iphone15 = devices["iPhone 15"];
+const pixel7 = devices["Pixel 7"];
+const desktopChrome = devices["Desktop Chrome"];
 
 export default defineConfig({
   testDir: "./tests",
@@ -56,6 +58,19 @@ export default defineConfig({
       use: {
         ...iphone15,
         browserName: "chromium",
+      },
+    },
+    {
+      name: "android-pixel-7",
+      use: {
+        ...pixel7,
+        browserName: "chromium",
+      },
+    },
+    {
+      name: "desktop-chromium",
+      use: {
+        ...desktopChrome,
       },
     },
   ],
