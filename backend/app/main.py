@@ -278,9 +278,12 @@ def reconcile_visit_endpoint(payload: VisitReconcileRequest) -> VisitAuditResult
 
 
 @app.post("/api/visits/demo/{visit_id}")
-def load_demo_visit(visit_id: str) -> VisitAuditResult:
+def load_demo_visit(
+    visit_id: str,
+    reset: Annotated[bool, Query()] = False,
+) -> VisitAuditResult:
     try:
-        return get_visit_store().load_and_reconcile_demo_visit(visit_id)
+        return get_visit_store().load_and_reconcile_demo_visit(visit_id, reset=reset)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 

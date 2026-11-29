@@ -273,7 +273,10 @@ class VisitStore:
             raise KeyError(f"Demo visit '{visit_id}' not found")
         return json.loads(path.read_text(encoding="utf-8"))
 
-    def load_and_reconcile_demo_visit(self, visit_id: str) -> VisitAuditResult:
+    def load_and_reconcile_demo_visit(self, visit_id: str, reset: bool = False) -> VisitAuditResult:
+        # Keep a visit that is already live, so the planner sees new consultant photos and fixes.
+        if not reset and visit_id in self._visits:
+            return self._visits[visit_id]
         fixture = self.load_demo_fixture(visit_id)
         req_data = fixture.get("request") or fixture
         request = VisitReconcileRequest.model_validate(req_data)
