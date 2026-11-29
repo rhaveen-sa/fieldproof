@@ -30,9 +30,9 @@ export function EvalLabPanel() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-fp-lg border border-border bg-surface-elevated p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-fp-lg border border-border-subtle bg-surface-elevated p-4">
         <div className="flex items-center gap-2.5">
-          <Database className="h-5 w-5 text-status-live" />
+          <Database className="h-5 w-5 text-ink-muted" />
           <div>
             <h2 className="text-base font-semibold text-ink">ClickHouse / chDB Eval Lab</h2>
             <p className="text-xs text-ink-muted">
@@ -50,7 +50,7 @@ export function EvalLabPanel() {
             type="button"
             disabled={loading}
             onClick={() => void load()}
-            className="inline-flex items-center gap-1.5 rounded-fp border border-border bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface-muted disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-fp border border-border-subtle bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface-muted disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             <span>Refresh</span>
@@ -58,7 +58,7 @@ export function EvalLabPanel() {
         </div>
       </div>
 
-      <section className="rounded-fp-lg border border-border bg-surface-elevated p-4 space-y-3">
+      <section className="rounded-fp-lg border border-border-subtle bg-surface-elevated p-4 space-y-3">
         <div className="flex items-center gap-2">
           <BarChart3 className="h-4 w-4 text-ink-muted" />
           <h3 className="text-sm font-semibold text-ink">Model Benchmark Comparison</h3>
@@ -66,7 +66,7 @@ export function EvalLabPanel() {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-border text-[11px] uppercase text-ink-muted">
+              <tr className="border-b border-border-subtle text-[11px] uppercase text-ink-muted">
                 <th className="py-2 pr-3">Model</th>
                 <th className="py-2 pr-3">Variant</th>
                 <th className="py-2 pr-3">Runs</th>
@@ -104,14 +104,14 @@ export function EvalLabPanel() {
         </div>
       </section>
 
-      <section className="rounded-fp-lg border border-border bg-surface-elevated p-4 space-y-3">
+      <section className="rounded-fp-lg border border-border-subtle bg-surface-elevated p-4 space-y-3">
         <h3 className="text-sm font-semibold text-ink">
           Planner & Homeowner Override Diffs ({overrides.length})
         </h3>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-border text-[11px] uppercase text-ink-muted">
+              <tr className="border-b border-border-subtle text-[11px] uppercase text-ink-muted">
                 <th className="py-2 pr-3">Visit</th>
                 <th className="py-2 pr-3">Item</th>
                 <th className="py-2 pr-3">Before</th>

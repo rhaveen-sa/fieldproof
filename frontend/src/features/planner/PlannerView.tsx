@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Check, Copy, ExternalLink, Link2, Upload } from "lucide-react";
+import { BarChart3, Check, Copy, ExternalLink, Link2, Upload } from "lucide-react";
 import { SurfaceShell } from "@/design-system";
 import { ReonicHqExportBar } from "@/features/shared/ReonicHqExportBar";
 import {
@@ -13,7 +13,6 @@ import {
   resolveImageUrl,
   uploadVisitPhoto,
 } from "@/lib/api";
-import { DEMO_VISITS, REAL_REONIC_VISITS } from "@/lib/mockData";
 import { MOCK_SCHEMA } from "@/lib/mockSchema";
 import { getHazardMeta, getTradeMeta } from "@/lib/tradeHazardMeta";
 import type {
@@ -24,7 +23,6 @@ import type {
   VisitAuditResult,
 } from "@/lib/types";
 import { ChecklistRenderer, getVisibleBlocks } from "./ChecklistRenderer";
-import { EvalLabPanel } from "./EvalLabPanel";
 import { StatusMark } from "./StatusMark";
 
 /** Show a clean visit label: saved visits from older runs carry an internal label. */
@@ -39,7 +37,6 @@ export interface PlannerViewProps {
 export function PlannerView({ embedded = false }: PlannerViewProps) {
   const [searchParams] = useSearchParams();
   const fileRef = useRef<HTMLInputElement | null>(null);
-  const [tab, setTab] = useState<"cockpit" | "evals">("cockpit");
   const [schema, setSchema] = useState<ChecklistSchema>(MOCK_SCHEMA);
   const [visitId, setVisitId] = useState(() => searchParams.get("visit") || "visit_01");
 
@@ -50,7 +47,7 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
     }
   }, [searchParams]);
   const [visit, setVisit] = useState<VisitAuditResult | null>(null);
-  const [source, setSource] = useState<"live" | "mock_fallback">("live");
+  const [, setSource] = useState<"live" | "mock_fallback">("live");
   const [loading, setLoading] = useState(true);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
@@ -260,19 +257,9 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
     document.getElementById(`block-${blockId}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  const tabClass = (active: boolean) =>
-    `-mb-px inline-flex min-h-[44px] items-center gap-1.5 border-b-2 px-1 text-sm transition-colors duration-150 ${
-      active ? "border-ink font-medium text-ink" : "border-transparent text-ink-muted hover:text-ink"
-    }`;
-
-  const visitClass = (active: boolean) =>
-    `min-h-[32px] px-2 text-xs transition-colors duration-150 ${
-      active ? "bg-ink font-medium text-surface" : "text-ink-muted hover:text-ink"
-    }`;
-
   const filterClass = (active: boolean) =>
-    `min-h-[28px] px-2.5 text-xs transition-colors duration-150 ${
-      active ? "bg-ink text-surface" : "text-ink-muted hover:text-ink"
+    `fp-micro transition-colors duration-150 ${
+      active ? "text-ink underline decoration-1 underline-offset-[6px]" : "text-ink-muted hover:text-ink"
     }`;
 
   const stats = visit
@@ -293,118 +280,83 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
       ]
     : [];
 
+  /* ─────────────────────────────────────────────────────────
+   * PAGE GRID (Müller-Brockmann)
+   *
+   *   12 columns, 24px gutter, 8px baseline. Every row uses the
+   *   same template, so all rows hang on the same column lines.
+   *
+   *   A  cols 1–3   labels, site visit, section index
+   *   B  cols 4–8   status numbers, conflicts, checklist
+   *   C  cols 9–12  report, proof, risks
+   *
+   *   Each column opens with the same mono head and hairline,
+   *   so the heads of one row sit on one line.
+   * ───────────────────────────────────────────────────────── */
   const twoCol = !embedded;
+  const ROW = twoCol ? "grid min-w-0 gap-y-10 lg:grid-cols-12 lg:gap-x-6" : "grid min-w-0 gap-y-10";
+  const COL_A = twoCol ? "lg:col-span-3" : "";
+  const COL_AB = twoCol ? "lg:col-span-8" : "";
+  const COL_B = twoCol ? "lg:col-span-5" : "";
+  const COL_C = twoCol ? "lg:col-span-4" : "";
+  const HEAD = "fp-micro flex min-h-[24px] items-end justify-between gap-3 border-b border-border-subtle pb-2 text-ink-muted";
 
   const body = (
     <div className="min-w-0 max-w-full space-y-8 overflow-x-hidden">
       {!embedded && (
-        <header className="space-y-2">
-          <h1 className="text-3xl font-bold tracking-[-0.03em] text-ink sm:text-4xl">
-            Checklist Review
-          </h1>
-          <p className="max-w-prose text-sm text-ink-muted">
-            Check each answer against its photo or quote. Send the report to Reonic HQ at any time.
-          </p>
+        <header className={ROW}>
+          <div className={`space-y-3 ${COL_AB}`}>
+            <h1 className="text-4xl font-bold leading-none tracking-[-0.03em] text-ink lg:text-5xl">
+              Checklist Review
+            </h1>
+            <p className="max-w-[32rem] text-sm text-ink-muted">
+              Check each answer against its photo or quote. Send the report to Reonic HQ at any time.
+            </p>
+          </div>
         </header>
       )}
 
-      {/* Tabs left, visit picker right. One hairline. */}
-      <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-border-subtle">
-        <div className="flex items-end gap-5" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "cockpit"}
-            onClick={() => setTab("cockpit")}
-            className={tabClass(tab === "cockpit")}
-          >
-            Checklist
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "evals"}
-            onClick={() => setTab("evals")}
-            className={tabClass(tab === "evals")}
-          >
-            ClickHouse Eval Lab
-          </button>
-        </div>
-
-        {tab === "cockpit" && (
-          <div className="flex flex-wrap items-center gap-1 pb-2">
-            <span className="fp-micro mr-1 text-ink-muted">Visit</span>
-            {DEMO_VISITS.map((d) => (
-              <button
-                key={d.id}
-                type="button"
-                title={d.summary}
-                onClick={() => setVisitId(d.id)}
-                className={visitClass(visitId === d.id)}
-              >
-                {d.label.replace("Visit ", "")}
-              </button>
-            ))}
-            <span className="mx-1.5 h-4 w-px bg-border-subtle" aria-hidden="true" />
-            {REAL_REONIC_VISITS.map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                title={r.summary}
-                onClick={() => setVisitId(r.id)}
-                className={visitClass(visitId === r.id)}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {tab === "evals" ? (
-        <EvalLabPanel />
-      ) : loading || !visit ? (
+      {loading || !visit ? (
         <p className="py-12 text-sm text-ink-muted">Loading visit…</p>
       ) : (
         <>
-          {/* Visit summary: who, where, and five numbers */}
-          <section className="grid min-w-0 gap-6 lg:grid-cols-12 lg:items-end">
-            <div className="min-w-0 space-y-1 lg:col-span-5">
-              <h2 className="text-xl font-semibold tracking-[-0.02em] text-ink">{visit.customer_name}</h2>
-              <p className="text-sm text-ink-muted">{displayAddress(visit.address)}</p>
-              <p className="fp-micro pt-1 text-ink-muted">
-                {visit.trades_in_scope.map((t, i) => (
-                  <span key={t} title={`${t}: ${getTradeMeta(t).description}`}>
-                    {i > 0 && " · "}
-                    {getTradeMeta(t).label}
-                  </span>
-                ))}
-              </p>
+          {/* Row 1: site visit (A), five numbers (B), report (C) */}
+          <section className={ROW}>
+            <div className={`min-w-0 space-y-3 ${COL_A}`}>
+              <div className={HEAD}>Site visit</div>
+              <div className="space-y-1">
+                <h2 className="text-lg font-semibold leading-tight tracking-[-0.02em] text-ink">
+                  {visit.customer_name}
+                </h2>
+                <p className="text-sm text-ink-muted">{displayAddress(visit.address)}</p>
+                <p className="fp-micro pt-1 text-ink-muted">
+                  {visit.trades_in_scope.map((t, i) => (
+                    <span key={t} title={`${t}: ${getTradeMeta(t).description}`}>
+                      {i > 0 && " · "}
+                      {getTradeMeta(t).label}
+                    </span>
+                  ))}
+                </p>
+              </div>
             </div>
-            <dl className="grid grid-cols-3 gap-x-6 gap-y-4 sm:grid-cols-5 lg:col-span-7">
-              {stats.map((s) => (
-                <div key={s.label}>
-                  <dt className="fp-micro text-ink-muted">{s.label}</dt>
-                  <dd className={`text-2xl font-semibold tabular-nums tracking-[-0.02em] ${s.tone}`}>
-                    {s.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </section>
 
-          <div
-            className={`grid min-w-0 gap-10 ${
-              twoCol ? "lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:gap-x-8 lg:gap-y-10" : ""
-            }`}
-          >
-            {/* Report: right column on desktop, right under the summary on phones */}
-            <section
-              className={`min-w-0 space-y-3 ${
-                twoCol ? "lg:col-span-4 lg:col-start-9 lg:row-start-1" : ""
-              }`}
-            >
-              <div className="fp-micro border-b border-border-subtle pb-2 text-ink-muted">Report</div>
+            <div className={`min-w-0 space-y-3 ${COL_B}`}>
+              <div className={HEAD}>Status</div>
+              {/* 5 numbers on the 5 columns of B: same gutter, same lines */}
+              <dl className="grid grid-cols-3 gap-x-6 gap-y-4 sm:grid-cols-5">
+                {stats.map((s) => (
+                  <div key={s.label} className="min-w-0">
+                    <dd className={`text-2xl font-semibold leading-none tabular-nums tracking-[-0.03em] ${s.tone}`}>
+                      {s.value}
+                    </dd>
+                    <dt className="fp-micro mt-2 text-ink-muted">{s.label}</dt>
+                  </div>
+                ))}
+              </dl>
+            </div>
+
+            <div className={`min-w-0 space-y-3 ${COL_C}`}>
+              <div className={HEAD}>Report</div>
             <ReonicHqExportBar
               activeStep={2}
               missingCount={visit.missing_count}
@@ -456,16 +408,19 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
                 </div>
               </div>
             )}
-            </section>
+            </div>
+          </section>
 
+          {/* Row 2: sections (A), conflicts and checklist (B), proof and risks (C) */}
+          <div className={ROW}>
             {/* Pane 1: section index */}
             {twoCol && (
               <nav
                 aria-label="Checklist sections"
-                className="hidden lg:sticky lg:top-20 lg:col-span-3 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:block lg:self-start"
+                className={`hidden space-y-3 lg:sticky lg:top-20 lg:block lg:self-start ${COL_A}`}
               >
-                <div className="fp-micro pb-2 text-ink-muted">Sections</div>
-                <ul className="space-y-0.5">
+                <div className={HEAD}>Sections</div>
+                <ul className="space-y-1">
                   {visibleBlocks.map(({ block, answered, total }) => (
                     <li key={block.id}>
                       <button
@@ -496,12 +451,14 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
 
             {/* Pane 2: conflicts, then the checklist */}
             <div
-              className={`min-w-0 space-y-10 ${
-                twoCol ? "lg:col-span-5 lg:col-start-4 lg:row-span-2 lg:row-start-1" : ""
-              }`}
+              className={`min-w-0 space-y-10 ${COL_B}`}
             >
               {conflictItems.length > 0 && (
-                <div className="space-y-4">
+                <div>
+                  <div className={HEAD}>
+                    <span>Conflicts</span>
+                    <span className="tabular-nums">{conflictItems.length}</span>
+                  </div>
                   {conflictItems.map((conflict) => {
                     const transcriptEv = conflict.evidence.find((e) => e.type === "transcript");
                     const photoEv = conflict.evidence.find((e) => e.type === "photo");
@@ -512,25 +469,25 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
                     return (
                       <section
                         key={conflict.item_id}
-                        className="border border-border-subtle"
+                        className="space-y-4 border-b border-border-subtle py-5"
                         aria-label={`Conflict: ${conflict.label}`}
                       >
-                        <header className="flex items-center justify-between gap-3 px-4 pt-4">
+                        <header className="flex items-center justify-between gap-3">
                           <h3 className="min-w-0 text-sm font-semibold text-ink">
                             <span className="sr-only">Homeowner Said vs Photo Shows: </span>
                             {conflict.label}
                           </h3>
                           <StatusMark status="conflict" />
                         </header>
-                        <div className="grid sm:grid-cols-2 sm:divide-x sm:divide-border-subtle">
-                          <div className="space-y-1.5 p-4">
+                        <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+                          <div className="space-y-1.5">
                             <div className="fp-micro text-ink-muted">
                               Homeowner Said
                               {transcriptEv?.segment ? ` · seg ${transcriptEv.segment}` : ""}
                             </div>
                             <p className="line-clamp-6 text-sm leading-relaxed text-ink [overflow-wrap:anywhere]">{said}</p>
                           </div>
-                          <div className="space-y-1.5 border-t border-border-subtle p-4 sm:border-t-0">
+                          <div className="space-y-1.5">
                             <div className="fp-micro text-ink-muted">
                               Photo Shows
                               {typeof conflict.confidence === "number"
@@ -550,7 +507,7 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
                             <p className="line-clamp-6 text-sm leading-relaxed text-ink [overflow-wrap:anywhere]">{shows}</p>
                           </div>
                         </div>
-                        <footer className="flex flex-wrap items-center gap-2 px-4 pb-4">
+                        <footer className="flex flex-wrap items-center gap-2">
                           <button
                             type="button"
                             disabled={busyItemId === conflict.item_id}
@@ -576,11 +533,11 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
               )}
 
               <div className="space-y-4">
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="fp-micro text-ink-muted">
+                <div className={HEAD}>
+                  <h2>
                     Checklist · {checklistTotals.answered}/{checklistTotals.total} answered
                   </h2>
-                  <div className="inline-flex border border-border-subtle" role="group" aria-label="Filter">
+                  <div className="flex items-center gap-3" role="group" aria-label="Filter">
                     <button
                       type="button"
                       aria-pressed={!openOnly}
@@ -617,14 +574,14 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
 
             {/* Pane 3: proof for the selected answer, then risks */}
             <aside
-              className={`min-w-0 space-y-10 ${
+              className={`min-w-0 space-y-10 ${COL_C} ${
                 twoCol
-                  ? "lg:sticky lg:top-20 lg:col-span-4 lg:col-start-9 lg:row-start-2 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto lg:pr-1"
+                  ? "lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto"
                   : ""
               }`}
             >
               <section className="space-y-3">
-                <div className="fp-micro border-b border-border-subtle pb-2 text-ink-muted">Proof</div>
+                <div className={HEAD}>Proof</div>
                 {selectedItem ? (
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-3">
@@ -672,10 +629,10 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
               </section>
 
               <section className="space-y-1">
-                <div className="flex items-baseline justify-between gap-3 border-b border-border-subtle pb-2">
-                  <h3 className="fp-micro text-ink-muted">Risks found</h3>
+                <div className={HEAD}>
+                  <h3>Risks found</h3>
                   {visit.flags.length > 0 && (
-                    <span className="font-mono text-[11px] tabular-nums text-ink-muted">
+                    <span className="tabular-nums">
                       {visit.flags.length} · €{totalRiskEur.toLocaleString("en-US")}
                     </span>
                   )}
@@ -741,7 +698,7 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
               </section>
 
               <section className="space-y-2">
-                <div className="fp-micro border-b border-border-subtle pb-2 text-ink-muted">Add site photo</div>
+                <div className={HEAD}>Add site photo</div>
                 <input
                   type="text"
                   value={uploadNote}
@@ -776,8 +733,17 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
   return (
     <SurfaceShell
       mode="planner"
-      status={source === "live" ? "live" : "offline"}
-      statusLabel={source === "live" ? "Live" : "Offline"}
+      headerActions={
+        <Link
+          to="/analytics"
+          className="fp-label inline-flex h-8 items-center gap-1.5 whitespace-nowrap border border-border-subtle px-3 text-ink no-underline transition-colors duration-150 hover:border-ink"
+        >
+          <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>
+            <span className="hidden sm:inline">ClickHouse </span>Eval Lab
+          </span>
+        </Link>
+      }
     >
       {body}
     </SurfaceShell>
