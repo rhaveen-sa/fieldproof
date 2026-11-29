@@ -47,7 +47,7 @@ Each beat starts from its own independent checkpoint. If any step stalls for 20 
 | **1. A visit happens** | `0:00-1:10` | Pixel check before any AI (blur, glare, dark) + **Keep photo anyway** + offline Distil Labs `Qwen3.5-0.8B` risk warning | `http://127.0.0.1:5173/worker` with `Wi-Fi OFF` | Tap **Continue without recording**. In **Field notes**, type `Old fuse box, screw fuses on a wooden board`. On the **Photos of Meter Cabinet** row, tap the library button and pick `data/sample-reonic-challenge/images/03_meter_cabinet_blurry.jpg`: the result says **Retake photo** and `blurry`. Tap **Keep photo anyway**. Pick `01_meter_cabinet_old_diazed.jpg` on the same row: **Risk found: Old fuse box must be replaced**, `Extra cost if missed: about €2,500`. If the photo is auto-filed to **House connection box**, tap **Keep in Meter cabinet anyway**. Tap **Check flagged points**: Step 2 shows the critical points and **Can follow later**. Tap **Send anyway (N critical open)**: the 1 s send ends on **Checklist sent to the office** | Clip `01-worker-offline.mp4` (old build) |
 | **2. Checklist fills itself** | `1:10-2:25` | The 4-stage Gemini review (`gemini-4-neon`) drafts the real 78-item Reonic `h360Offer` checklist after the visit | `Wi-Fi ON` -> `http://127.0.0.1:5173/planner?visit=reonic_1` | Open the planner link, or click **Reonic #1** in the planner. It loads the cached Gemini result at once. Show filled slots, evidence cards, **Compliance Flags & Tavily Citations** and the `needs_human` signature guard | Clip `02-planner-reonic.mp4` (old build) |
 | **3. Gaps & conflicts (Non-blocking)** | `2:25-3:45` | `Said != Shows` conflict + send works with open items | `/planner` **Visit 01** or **Reonic #1** + `ReonicHqExportBar` | On the card **Homeowner Said vs Photo Shows**, click **Use Photo (...)** (or **Ask Owner**). Click **Send Report to Reonic HQ (N warnings)**: it works with open items and shows `Sent w/ Warnings`. Click **Generate Optional Customer Check Link**, then **Open Pass** -> `/verify/demo` (**Test Sharp Photo**, signature pad) | Clip `03-customer-verify.mp4` (old build) |
-| **4. Proof & failure bounds** | `3:45-5:00` | Measured quality (local model `0.74% -> 77.78%` vs big cloud model `79.63%`, `72/72` pytest, `56/56` mobile tests) + honest limits | Planner **ClickHouse Eval Lab** tab + Deck Slide 4 & 6 | Click **ClickHouse Eval Lab**. Show the `10/10` synthetic visit pass rate, the local model before and after training (`0.0074 -> 0.7778`), the override log and Slide 6 failure bounds | Static Slide 4 + Slide 6 |
+| **4. Proof & failure bounds** | `3:45-5:00` | Measured quality (local model `0.74% -> 77.78%` vs big cloud model `79.63%`, `72/72` pytest, `56/56` mobile tests) + honest limits | Planner **ClickHouse Eval Lab** tab + Deck slide 5 (Results) and slide 10 (Honest limits) | Click **ClickHouse Eval Lab**. Show the `10/10` synthetic visit pass rate, the local model before and after training (`0.0074 -> 0.7778`), the override log and slide 10 limits | Static slide 5 + slide 10 |
 
 ---
 
@@ -57,7 +57,7 @@ Note: In `/stage`, the worker is the **left pane** and the planner is the **righ
 1. `0:00-0:20` Hook + why a non-blocking copilot beats rigid forms (`EUR 2,500` hidden old fuse box risk).
 2. `0:20-0:55` `/stage` **left pane (`Worker`)** with Wi-Fi OFF: tap **Continue without recording**. Type `Old fuse box, screw fuses on a wooden board` in **Field notes**. On **Photos of Meter Cabinet**, tap the library button and pick `01_meter_cabinet_old_diazed.jpg`. Show **Risk found: Old fuse box must be replaced** (`about €2,500`). Tap **Check flagged points**, then **Send anyway (N critical open)** to show **Checklist sent to the office**.
 3. `0:55-1:35` Toggle Wi-Fi ON. In the **right pane (`Planner`)**, click **Reonic #1** (cached Gemini result). Show the **Homeowner Said vs Photo Shows** card for the tile type and click **Use Photo (...)**. Click **Send Report to Reonic HQ (N warnings)** to show `Sent w/ Warnings` and zero lockouts.
-4. `1:35-1:55` Click the **ClickHouse Eval Lab** tab: show `10/10` evals and the local model at `77.78%` vs `79.63%` for the big cloud model. Drop live Eval Lab click at `1:35` and quote Slide 4 numbers if short on time.
+4. `1:35-1:55` Click the **ClickHouse Eval Lab** tab: show `10/10` evals and the local model at `77.78%` vs `79.63%` for the big cloud model. Drop live Eval Lab click at `1:35` and quote slide 5 numbers if short on time.
 
 ---
 
@@ -103,7 +103,7 @@ Rule: **Try one quick reload (max 20 seconds), then drop one tier and keep narra
 - **Live browser glitch (drop to Tier 3 clip):**
   *"Rather than debug live, here is the recorded run from our pre-flight Airplane-Mode test earlier today."*
 - **Clock overrun before Beat 4:**
-  *"Our numbers are on slide 4: 10 of 10 test visits pass, 56 phone tests pass, and our local model is almost as good as the big cloud model, with no internet."*
+  *"Our numbers are on slides 5 and 6: 10 of 10 test visits pass, 56 phone tests pass, and our local model is almost as good as the big cloud model, with no internet."*
 - **Projector adapter fails:**
   Buddy (`@simonlampertcreativellc`) mirrors backup laptop holding `docs/pitch.html`, PDF export and MP4 clips.
 
