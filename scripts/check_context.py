@@ -1,0 +1,89 @@
+"""Context guard: fail CI when a change brings back stale or false claims.
+
+Rules come from AGENTS.md. Run locally with:
+    python3 scripts/check_context.py            # file checks
+    python3 scripts/check_context.py --commits BASE..HEAD   # also check commit messages
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+# Files that judges, users or the video read. AGENTS.md and docs/FACTS.md are not scanned:
+# they name the banned claims on purpose.
+PUBLIC_FILES = [
+    "README.md",
+    "HANDOVER.md",
+    "docs/pitch.html",
+    "frontend/public/pitch.html",
+    "docs/PITCH_AND_SUBMISSION.md",
+    "docs/DEMO_RUNBOOK.md",
+]
+
+BANNED = [
+    (r"\b(?:46|32|24|57|51|60)\s?/\s?(?:46|32|24|57|51|60)\b", "stale test count; use docs/FACTS.md"),
+    (r"\b51 of 51\b", "unverified test count"),
+    (r"Champion\s*4B|4B\s*Champion|4B beats the teacher", "the 4B is a research build, not the shipped model"),
+    (r"Gemini once|one Gemini call|Single Gemini Pass|Big cloud AI", "use 'one online review'"),
+    (r"fills the checklist itself|fills Reonic's 78-item", "the online review fills about 1 in 10 items"),
+]
+
+# The 4B may appear in the README as a research build only.
+README_ALLOW = re.compile(r"research build|research result", re.I)
+
+ATTRIBUTION = re.compile(r"Co-Authored-By:\s*(Claude|.*anthropic)|Generated with \[?Claude Code", re.I)
+
+
+def check_files() -> list[str]:
+    errors: list[str] = []
+    for rel in PUBLIC_FILES:
+        path = ROOT / rel
+        if not path.is_file():
+            continue
+        for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            for pattern, why in BANNED:
+                if re.search(pattern, line, re.I):
+                    if rel == "README.md" and "4B" in pattern and README_ALLOW.search(line):
+                        continue
+                    errors.append(f"{rel}:{lineno}: {why}: {line.strip()[:120]}")
+    a, b = ROOT / "docs/pitch.html", ROOT / "frontend/public/pitch.html"
+    if a.is_file() and b.is_file() and a.read_bytes() != b.read_bytes():
+        errors.append("docs/pitch.html and frontend/public/pitch.html differ; copy one to the other")
+    for rel in ("AGENTS.md", "docs/FACTS.md", "CLAUDE.md"):
+        if not (ROOT / rel).is_file():
+            errors.append(f"{rel} is missing")
+    return errors
+
+
+def check_commits(rev_range: str) -> list[str]:
+    out = subprocess.run(
+        ["git", "log", "--format=%H%n%B%n--END--", rev_range],
+        cwd=ROOT, capture_output=True, text=True, check=True,
+    ).stdout
+    errors = []
+    for block in out.split("--END--"):
+        lines = block.strip().splitlines()
+        if lines and ATTRIBUTION.search("\n".join(lines[1:])):
+            errors.append(f"commit {lines[0][:10]}: AI attribution line; remove it (AGENTS.md)")
+    return errors
+
+
+def main() -> int:
+    errors = check_files()
+    if "--commits" in sys.argv:
+        errors += check_commits(sys.argv[sys.argv.index("--commits") + 1])
+    if errors:
+        print("Context guard failed. See AGENTS.md and docs/FACTS.md.\n")
+        print("\n".join(errors))
+        return 1
+    print("Context guard passed.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

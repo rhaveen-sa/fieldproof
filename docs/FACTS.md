@@ -1,0 +1,53 @@
+# FACTS.md: the only verified numbers
+
+Use only these numbers in the deck, scripts, README, video and submission text.
+If you measure a new number, change it here first, in the same PR.
+
+**Last verified:** 2026-11-29, 11:00 CET, on `main`.
+
+## Tests
+
+| Check | Result | How to rerun |
+| :--- | :--- | :--- |
+| Backend tests | 62/62 pass on `main` | `uv run pytest -q` |
+| Mobile browser tests | 28/28 pass on 2 browsers: iPhone 15 WebKit and mobile Chromium | `cd frontend && npx playwright test` |
+| Synthetic visits | 10/10 pass: 100% hazard recall, 100% conflict recall, 100% valid JSON | `uv run python evals/run_evals.py` |
+
+If a PR adds browser projects (for example Pixel 7 or desktop), update the mobile test row here.
+
+## Local model (Distil Labs, shipped)
+
+| Model | Score on 135 unseen test cases |
+| :--- | :--- |
+| `Qwen3.5-0.8B` before training | 0.74% |
+| `Qwen3.5-0.8B` after training (**ships, runs on the laptop**) | 77.78%, 100% hazard recall |
+| Big cloud teacher model | 79.63% |
+| `Qwen3.5-4B` after training (research build, **not on the deck**) | 89.63%, too big for a 16 GB laptop by default |
+
+Live speed: about 1.3 to 1.5 s per photo on the M4 laptop (`Q6_K`, `llama-server`).
+
+## Online review (Gemini today)
+
+- Real Reonic visits 1 to 3, cached from live runs: filled 7, 9 and 6 of 64 items. Say "about 1 in 10 items".
+- A cold run takes about 2 to 3 minutes.
+- Reonic visit 1 found 5 risks worth EUR 8,100: old fuse box 2,500, possible asbestos 3,500, wall drilling 1,200, existing solar 900 and one owner-vs-photo mismatch (0).
+- Visit 1 mismatch: the owner said clay beaver-tail tiles. The photos show fibre cement panels (possible asbestos).
+
+## Partners
+
+| Partner | Status |
+| :--- | :--- |
+| Reonic | Real `schema.json`, 78 items, 3 real transcripts |
+| Distil Labs | Live, offline |
+| Google DeepMind (Gemini) | Live, partial: step 3/4 can drop and fall back |
+| Gradium | Live speech out and speech in |
+| ClickHouse | Live, embedded `chdb` only. No ClickHouse Cloud |
+| Tavily | Code ready. Saved citations only, because `TAVILY_API_KEY` is empty |
+| Aikido | First scan: 7 findings. Fixed in PRs #46 and #47. Rescan at 10:52 CET: 0 open issues |
+
+## Not true, do not claim
+
+- "51/51 tests", "Pixel 7" or "desktop" tests (not on `main` yet).
+- "The cloud review fills the checklist".
+- "Live Tavily search".
+- "The 4B model runs in the demo".
