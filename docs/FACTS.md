@@ -26,6 +26,17 @@ If a PR adds browser projects (for example Pixel 7 or desktop), update the mobil
 
 Live speed: about 1.3 to 1.5 s per photo on the M4 laptop (`Q6_K`, `llama-server`).
 
+## Photo model (CLIP, offline)
+
+Measured 2026-11-29 on 40 Reonic photos that a person labelled by hand (8 photos with no matching slot left out):
+
+| Model | Correct slot | Warm speed per photo |
+| :--- | :--- | :--- |
+| `clip-vit-base-patch32` (**ships today**) | 34/40 | about 31 ms |
+| `clip-vit-large-patch14` | 38/40 | about 102 ms |
+
+Both models still label the 2 sample roof photos in `data/sample-reonic-challenge/` wrong. Since PR #65, the slot the worker picked wins when the model is under 50% sure.
+
 ## Gemini review (online, after the visit)
 
 - Real Reonic visits 1 to 3, cached from live runs: filled 7, 9 and 6 of 64 items. Say "about 1 in 10 items".

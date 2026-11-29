@@ -31,6 +31,7 @@ Measured on 2026-11-29 at 09:55 CET: Gemini on real Reonic visit 1 takes about *
 
 1. Merge PR #41 (visit cache). Run `git checkout main && git pull` in the main checkout. The backend runs from that folder.
 2. Restart the backend: stop the old `uvicorn`, then run `.venv/bin/uvicorn backend.app.main:app --host 127.0.0.1 --port 8000`. Start `llama-server` if it is not up. Check `curl -s 127.0.0.1:8000/health`.
+   - After a dependency change, run `uv sync --extra vision`. A plain `uv sync` removes `torch`, and the photo model then falls back to file-name guessing. Check that a photo check returns `"vision_mode": "clip"`.
 3. At least 10 minutes before the pitch, run `curl -s -m 280 -X POST "127.0.0.1:8000/api/visits/reonic/1?max_photos=6" > /dev/null`. The first call takes about 2 minutes. The result is cached in memory and in `backend/data/reonic_cache/`, so later calls and restarts are instant. Use `?refresh=true` only to force a rerun.
 4. On stage, open `/planner` and pick **Reonic #1**. It loads the stored result at once.
 5. Run `curl -s -X POST 127.0.0.1:8000/api/voice/speak -H 'content-type: application/json' -d '{"text":"Test"}'` and check `"mode": "gradium_live"`. If it says `browser_speech_fallback`, restart the backend.
