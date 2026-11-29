@@ -28,9 +28,9 @@ Basements kill cellular bars. One blurry meter photo or missed Diazed screw-fuse
 ```text
 FieldProof AI turns basement surveys into verified Reonic checklists without slowing consultants down.
 
-On site, the offline PWA inspects pixels before invoking AI. Deterministic math checks blur, glare, dark frames, corner fingers and 24x24 nameplate sharpness in under 18 ms with zero tokens. Clean shots generate visual tags for our fine-tuned Qwen3.5 edge model on llama-server. Champion 4B scores 89.63% on a 135-row exam, beating the 79.63% teacher by 10 points. Consultants record voice notes through Gradium STT. They hear spoken warnings for Diazed panels (VDE-AR-N-4100), Eternit asbestos (TRGS-519), R290 heat pumps (TA-LAERM), Weisse Wanne conduits (DIN-18015), Steuerbox dead zones (ENWG-14A) and existing PV (VDE-AR-N-4105). Reports submit with advisory warnings anytime. The submit button never locks.
+On site, the offline PWA inspects pixels before invoking AI. Deterministic math checks blur, glare, dark frames, corner fingers and 24x24 nameplate sharpness in under 18 ms with zero tokens. Clean shots generate visual tags for our fine-tuned Qwen3.5 edge model on llama-server. After training, the small local model scores 77.78% on 135 unseen test cases, close to the 79.63% of the big cloud teacher model, and it runs with no internet. Consultants record voice notes through Gradium STT. They hear spoken warnings for Diazed panels (VDE-AR-N-4100), Eternit asbestos (TRGS-519), R290 heat pumps (TA-LAERM), Weisse Wanne conduits (DIN-18015), Steuerbox dead zones (ENWG-14A) and existing PV (VDE-AR-N-4105). Reports submit with advisory warnings anytime. The submit button never locks.
 
-Back online, Finish visit & run Gemini verifier calls gemini-4-neon once across all photos and notes. It fills Reonic's 78-item schema across 6 trades, logs evals across 6 partner APIs in ClickHouse chdb and creates an optional human-signature link.
+Back online, Finish visit & run online review calls gemini-4-neon once across all photos and notes. It fills Reonic's 78-item schema across 6 trades, logs evals across 6 partner APIs in ClickHouse chdb and creates an optional human-signature link.
 
 Explore the code: https://github.com/rhaveen-sa/fieldproof-ai
 Try the PWA: https://rhaveen-sa.github.io/fieldproof-ai/
@@ -42,7 +42,7 @@ Basements block cell reception. Rigid mobile forms make energy surveys even slow
 
 We built FieldProof AI as an open hackathon prototype for Big Berlin Hack 2026:
 - Deterministic CV catches blur, glare and fingers on lenses in 18 ms (0 tokens).
-- Distil Labs Qwen3.5 fine-tunes spot EUR 2,500 fuse and TRGS-519 asbestos risks offline (Champion 4B hits 89.63%).
+- Distil Labs Qwen3.5 fine-tunes spot EUR 2,500 fuse and TRGS-519 asbestos risks offline (the local model goes from 0.74% to 77.78% after training).
 - One Gemini call at visit end fills Reonic's 78-item checklist across 6 trades with Tavily rule citations.
 - Advisory badges warn clearly while Send Report to Reonic HQ works anytime.
 
@@ -60,10 +60,10 @@ Note: In `/stage`, the advisory export bar renders inside the **right pane (`Pla
 
 | Time | Segment | Screen / Click | Spoken Script |
 | :--- | :--- | :--- | :--- |
-| `0:00-0:20` | Hook & Problem | Slide 1 -> `/stage` | "A solar consultant drives 40 kilometers to inspect a basement. Cell bars drop to zero. One blurry fuse photo or missed Diazed board adds EUR 2,500 on install day. FieldProof AI prevents second truck rolls without trapping reps inside a strict form." |
-| `0:20-0:55` | Deterministic + Edge SLM | `/stage` left pane (`Worker`), click `Finger on Lens`, then `+ZSK` + `Old Diazed (Sharp)` | "First we use zero AI where math works faster. A finger on the lens fails in 18 milliseconds at zero SLM cost. Yet the rep can tap Keep photo anyway if rushed. Next I tap meter-cabinet shorthand (`+ZSK`) plus sharp Diazed in Airplane Mode. Pixel tags plus voice notes run locally on Distil Labs Qwen3.5. It flags VDE-AR-N-4100 for EUR 2,500 and speaks the alert via Gradium." |
-| `0:55-1:35` | Gemini Reconcile & Non-Blocking Submit | Turn Wi-Fi ON -> click `Finish visit & run Gemini verifier` -> `/stage` right pane (`Planner`: `Reonic #1` + `visit_01` + `Send Report to Reonic HQ`) | "When back online, one end-of-visit Gemini call reconciles photos, transcripts and voice notes into Reonic's 78-item schema. Here it catches the homeowner claiming electric hot water while photos show a gas tank. Notice the planner lets consultants click Send Report to Reonic HQ anytime (`Sent w/ Warnings`). Open gaps show cleanly in HQ instead of blocking the rep." |
-| `1:35-1:55` | Eval Proof & Close | Click `ClickHouse Eval Lab` tab | "We proved this across 57 backend tests, 10 of 10 ClickHouse ground-truth visits, 6 partners and 28 of 28 Playwright checks on iPhone and Android browsers. Champion Qwen3.5-4B reaches 89.63% on our 135-row held-out exam. Faster visits with zero wasted drives." |
+| `0:00-0:20` | Hook & Problem | Slide 1 -> `/stage` | "A solar consultant drives 40 kilometres to a house and goes into the basement. There is no signal. One blurry photo or one missed old fuse box means €2,500 extra on install day, or a second drive. FieldProof catches that while the consultant is still in the basement." |
+| `0:20-0:55` | Offline check | `/stage` left pane (`Worker`), Wi-Fi OFF. Click `Photo: finger on lens`, then `+ Old fuse box` and `Photo: old fuse box` | "We are offline now. First a simple check: a finger on the lens, so the app asks for a new photo. The worker can still keep it. Now the old fuse box. A small AI that we trained runs right here on the laptop, with no internet. It says: this fuse box must be replaced, about €2,500 extra if missed. Then it says which photo is still missing, out loud." |
+| `0:55-1:35` | Office view and open items | Wi-Fi ON -> `/stage` right pane (`Planner`), pick the pre-loaded `Reonic #1`, then `visit_01` and `Send Report to Reonic HQ` | "Back online, one online review drafts the Reonic checklist and links each answer to its photo. Here the homeowner said they have small electric heaters, but the photo shows a gas tank. The office fixes that in one click. The report can always be sent, with the open items listed, so nobody gets stuck." |
+| `1:35-1:55` | Proof & Close | Click `ClickHouse Eval Lab` tab | "Does it work? Before training, the small model got 0.7% of our 135 test cases right. After training: 77.8%, and it caught every hazard. 57 backend tests and 28 phone tests pass. The online review is still early: on real Reonic visits it filled about 1 in 10 items. The offline warnings are what we are proud of." |
 
 ---
 
@@ -76,12 +76,12 @@ Aligned to Reonic judging sequence:
 4. **How we know it works + where it still fails** (`3:45-5:00`)
 
 ### Beat 1: A visit happens (`0:00-1:10`)
-- **Action:** Show `/worker` with Wi-Fi OFF. Tap **Finger on Lens**, then tap **meter cabinet shorthand (`+ZSK`)** or Mic note, then **Old Diazed (Sharp)**.
+- **Action:** Show `/worker` with Wi-Fi OFF. Tap **Photo: finger on lens**, then tap **meter cabinet shorthand (`+ Old fuse box`)** or Mic note, then **Photo: old fuse box**.
 - **Say:** "Wasted truck rolls start in damp basements without reception. FieldProof runs right on the consultant's device. Before spending one AI token, pixel math catches blur, glare, dark shots, corner fingertips and blurry nameplates in 18 milliseconds. Clean photos produce structured visual tags using fast image taggers in milliseconds. Our fine-tuned Distil Labs Qwen3.5 edge model pairs those tags with Gradium voice shorthand across all 6 trades. Right away it flags old Diazed screw fuses (`EUR 2,500`, `VDE-AR-N-4100`) or pre-1993 Eternit roof sheets (`TRGS-519`)."
 
 ### Beat 2: The checklist fills itself (`1:10-2:25`)
-- **Action:** Turn Wi-Fi ON (or note loopback deterministic fallback if offline). Click **Finish visit & run Gemini verifier**, click **Open /planner** and pick **Reonic #1**.
-- **Say:** "By handling shots locally, we only run cloud AI once at the end. Back online, Gemini (`gemini-4-neon`) inspects all photos, voice notes and transcripts in one pass. It fills Reonic's live `h360Offer` `schema.json` across 78 items and 18 image slots. Every answer links to its source photo and Tavily rule citation (`VDE-AR-N-4100`, `VDE-AR-N-4105`, `TRGS-519`, `TA-LAERM`, `ENWG-14A`, `DIN-18015`). `Signature` fields stay locked as `needs_human` because AI never signs for a customer."
+- **Action:** Turn Wi-Fi ON (or note loopback deterministic fallback if offline). Click **Finish visit & run online review**, click **Open /planner** and pick **Reonic #1**.
+- **Say:** "By checking photos offline, we need only one online review at the end. Back online, the review (today on Gemini) inspects all photos, voice notes and transcripts in one pass. It fills Reonic's live `h360Offer` `schema.json` across 78 items and 18 image slots. Every answer links to its source photo and Tavily rule citation (`VDE-AR-N-4100`, `VDE-AR-N-4105`, `TRGS-519`, `TA-LAERM`, `ENWG-14A`, `DIN-18015`). `Signature` fields stay locked as `needs_human` because AI never signs for a customer."
 
 ### Beat 3: Gaps and conflicts (`2:25-3:45`)
 - **Action:** Switch Planner to `visit_01`, open the red **Said != Shows** conflict card (`hot_water_supply`), click **Use Photo**, click **Send Report to Reonic HQ (N warnings)** inside `ReonicHqExportBar` and click **Generate Optional Customer Check Link** (`/verify/demo`).
@@ -89,7 +89,7 @@ Aligned to Reonic judging sequence:
 
 ### Beat 4: How we know it works + where it still fails (`3:45-5:00`)
 - **Action:** Open **ClickHouse Eval Lab** tab in `/planner` and show Deck Slide 6.
-- **Say:** "Automated checks verify every layer across all 6 partner integrations. We run 57 backend pytest tests, 28 Playwright checks (iPhone 15 WebKit and mobile Chromium), 10 of 10 ClickHouse ground-truth visits (`32` offline checks) and our 135-row Distil Labs exam. Fine-tuned Qwen3.5-0.8B jumps from 0.74% to 77.78%. Champion Qwen3.5-4B hits 89.63%, beating the 79.63% teacher by 10 points. The 16 GB demo laptop runs the 0.8B with 100% hazard recall. Four honest limits remain open. On-device 0.8B evaluates tags and notes rather than dense blueprints. Closed steel panels require opening (`OPEN_COVER_AND_RETAKE`), while sealed `verplombt` HAK boxes ask the fuse rating instead. Heavy glare on metal nameplates can trigger blur warnings. Non-blocking submit protects the crew whenever edge heuristics play it safe."
+- **Say:** "We test every part we ship. We run 57 backend pytest tests, 28 Playwright checks (iPhone 15 WebKit and mobile Chromium), 10 of 10 ClickHouse ground-truth visits (`32` offline checks) and our 135-row Distil Labs exam. Our local model goes from 0.74% to 77.78% after training. The big cloud model gets 79.63%, so we are almost as good, with no internet. It caught every hazard in the test set. Four honest limits remain open. On-device 0.8B evaluates tags and notes rather than dense blueprints. Closed steel panels require opening (`OPEN_COVER_AND_RETAKE`), while sealed `verplombt` HAK boxes ask the fuse rating instead. Heavy glare on metal nameplates can trigger blur warnings. Non-blocking submit protects the crew whenever edge heuristics play it safe."
 
 ---
 
@@ -99,8 +99,8 @@ Open the live web deck at https://rhaveen-sa.github.io/fieldproof-ai/pitch.html 
 
 1. **Slide 1: Title:** FieldProof AI: Non-blocking Site-Visit Copilot for Reonic
 2. **Slide 2: Problem and UX Principle:** Why basements break cloud forms and rigid gates slow crews
-3. **Slide 3: Architecture:** Deterministic CV (`<18 ms`) -> Local Distil SLM + Gradium -> Single Gemini Pass -> Reonic HQ
-4. **Slide 4: Verification:** Distil Labs 135-row chart (`0.74% -> 77.78%` vs `42.96% -> 89.63%` vs `79.63%` teacher) plus `57/57` pytest, `28/28` Playwright checks and `10/10` ClickHouse visits (`1,104 ms` avg Q6_K M4)
+3. **Slide 3: Architecture:** Deterministic CV (`<18 ms`) -> Local Distil SLM + Gradium -> One online review -> Reonic HQ
+4. **Slide 4: Verification:** Distil Labs 135-row chart (local model `0.74% -> 77.78%` vs big cloud model `79.63%`) plus `57/57` pytest, `28/28` Playwright checks and `10/10` ClickHouse visits (`1,104 ms` avg Q6_K M4)
 5. **Slide 5: Installer Impact:** Fewer return drives, automatic 78-item schema population, traceable conflicts and zero form lockouts
 6. **Slide 6: Limits and Live Demo:** Closed cabinets, schematic limits, 16 GB laptop GPU memory cap, human signatures and live `/stage` links
 

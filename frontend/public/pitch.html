@@ -98,18 +98,18 @@ td{padding:9px 10px;border-bottom:1px solid var(--fp-border-subtle);font-size:14
         <div class="col-12">
           <p class="mono" style="color:var(--fp-accent)">[BIG BERLIN HACK 2026] · [REONIC TRACK FINALS]</p>
           <h1 style="margin-top:10px">FIELDPROOF AI</h1>
-          <p class="lead" style="margin-top:16px">Non-blocking offline site-visit copilot that fills 78-item Reonic checklists, catches hidden VDE hazards and keeps crews moving.</p>
+          <p class="lead" style="margin-top:16px">A phone helper for solar and heat-pump site visits. It works in basements with no signal, spots costly problems before install day and drafts the Reonic checklist.</p>
           <div style="margin-top:24px;display:flex;flex-wrap:wrap;gap:12px;align-items:center">
             <a class="btn btn-cta js-demo" href="./stage">Open Live Split Stage -></a>
-            <span class="badge b-ok">✓ Zero hard blocks on submit</span>
+            <span class="badge b-ok">✓ The report can always be sent</span>
           </div>
         </div>
       </div>
       <div class="rule-row">
-        <div class="rule-cell"><div class="kpi" style="color:var(--fp-accent)">&lt; 18 ms</div><div class="micro">Deterministic pixel QA</div></div>
-        <div class="rule-cell"><div class="kpi">89.63%</div><div class="micro">Champion 4B offline</div></div>
-        <div class="rule-cell"><div class="kpi">78 items</div><div class="micro">Native Reonic schema</div></div>
-        <div class="rule-cell"><div class="kpi">0 locks</div><div class="micro">Advisory HQ export</div></div>
+        <div class="rule-cell"><div class="kpi" style="color:var(--fp-accent)">Instant</div><div class="micro">Bad-photo check</div></div>
+        <div class="rule-cell"><div class="kpi">0.7% → 77.8%</div><div class="micro">Offline model, before and after training</div></div>
+        <div class="rule-cell"><div class="kpi">78</div><div class="micro">Reonic checklist items</div></div>
+        <div class="rule-cell"><div class="kpi">€2,500</div><div class="micro">Typical surprise it helps avoid</div></div>
       </div>
     </section>
 
@@ -117,29 +117,29 @@ td{padding:9px 10px;border-bottom:1px solid var(--fp-border-subtle);font-size:14
     <section class="slide" data-dark="0" data-note="Rigid forms force field reps onto paper when rooms are locked or shots glare. Our copilot automates manual checks and leaves Send Report unlocked anytime.">
       <div>
         <p class="mono" style="color:var(--fp-accent-text)">[02 · PROBLEM &amp; ADVISORY UX]</p>
-        <h2>Basements kill signal. Locked forms stall crews.</h2>
+        <h2>Basements have no signal. Missed photos cost money.</h2>
       </div>
       <div class="grid-12">
         <div class="col-4 panel-muted">
           <div class="micro">WHY VISITS FAIL ON SITE</div>
-          <p style="margin:8px 0">Zero cellular bars block cloud forms inside concrete basements.</p>
-          <p style="margin:8px 0">One blurry meter photo or missed Diazed panel adds EUR 2,500 on install day.</p>
-          <p style="margin:8px 0">Locking submit behind incomplete items forces paper workarounds.</p>
+          <p style="margin:8px 0">Cloud apps stop working in a concrete basement.</p>
+          <p style="margin:8px 0">One blurry photo or one missed old fuse box can mean €2,500 extra on install day.</p>
+          <p style="margin:8px 0">Forms that block you until every field is done push crews back to paper.</p>
         </div>
         <div class="col-8" style="display:flex;flex-direction:column;gap:12px">
           <div class="crop">
             <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
               <span class="mono">SLOT: METER_CABINET</span>
-              <span class="badge b-hz">▲ BLUR 24.1 · FINGER · RETAKE</span>
+              <span class="badge b-hz">▲ Blurry · finger on lens · take again</span>
             </div>
-            <p style="margin:8px 0 10px;font-size:14px">Deterministic pixel math flags the bad shot in 18 ms. Rep stays in control: tap Retake or <strong>Keep photo anyway</strong>.</p>
+            <p style="margin:8px 0 10px;font-size:14px">A quick check spots the bad photo at once. The worker decides: take it again or <strong>keep photo anyway</strong>.</p>
             <div style="display:flex;flex-wrap:wrap;gap:8px">
               <span class="badge b-inv">Retake recommended</span>
               <span class="badge">Keep photo anyway -> logged</span>
             </div>
           </div>
           <div class="panel" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center">
-            <div><strong class="mono">REONIC HQ EXPORT</strong><br><span style="font-size:13px;color:var(--fp-ink-muted)">Open items saved in open_warnings. Follow-up via /verify link.</span></div>
+            <div><strong class="mono">REONIC HQ EXPORT</strong><br><span style="font-size:13px;color:var(--fp-ink-muted)">Open items are listed in the report. The customer can send missing photos later by link.</span></div>
             <span class="btn btn-cta" style="min-height:40px;cursor:default">Send Report to Reonic HQ</span>
           </div>
         </div>
@@ -147,65 +147,63 @@ td{padding:9px 10px;border-bottom:1px solid var(--fp-border-subtle);font-size:14
     </section>
 
     <!-- SLIDE 03 -->
-    <section class="slide" data-dark="0" data-note="Do not waste LLM tokens on blurry photos. Run pixel math at Tier 0, run local Distil SLM per clean shot at Tier 1 and invoke Gemini once at visit end.">
+    <section class="slide" data-dark="0" data-note="Simple photo checks cost nothing. Our trained offline AI checks every good photo. One online review at the end drafts the checklist. Today that review runs on Gemini, and the step works with any model.">
       <div>
         <p class="mono" style="color:var(--fp-accent-text)">[03 · HYBRID 3-TIER PIPELINE]</p>
-        <h2>Deterministic math first. Local SLM per shot. Gemini once.</h2>
+        <h2>Simple checks first. Offline AI on every photo. One online review at the end.</h2>
       </div>
       <table>
-        <thead><tr><th>Stage</th><th>Runs Where</th><th>Core Action</th><th>Token Cost</th></tr></thead>
+        <thead><tr><th>Step</th><th>Where it runs</th><th>What it does</th><th>Needs internet</th></tr></thead>
         <tbody>
           <tr>
-            <td><strong>TIER 00 · &lt; 18 MS</strong><br><span class="micro">Pixel QA</span></td>
-            <td>Browser Canvas + NumPy</td>
-            <td>Laplacian blur, highlight glare, luminance, 4-corner YCbCr finger check &amp; 24x24 nameplate sharpness. Returns RETAKE_PHOTO in 0 ms on fail.</td>
-            <td><strong>0 AI tokens</strong></td>
+            <td><strong>1 · Instant</strong><br><span class="micro">Photo check</span></td>
+            <td>On the phone</td>
+            <td>Finds blurry, dark or glary photos, a finger on the lens and labels you cannot read. Asks for a new photo.</td>
+            <td><strong>No</strong></td>
           </tr>
           <tr>
-            <td><strong>TIER 01 · OFFLINE</strong><br><span class="micro">Edge Copilot</span></td>
-            <td>Apple Metal GGUF (`Q6_K`/`Q8_0`) + IndexedDB</td>
-            <td>Pairs image tags with Gradium voice notes. Flags VDE-AR-N-4100 (`EUR 2,500`), TRGS-519 asbestos, TA-LAERM, DIN-18015 &amp; ENWG-14A offline.</td>
-            <td><strong>0 cloud tokens / shot</strong></td>
+            <td><strong>2 · Offline</strong><br><span class="micro">Small trained AI</span></td>
+            <td>On the laptop or phone, no internet</td>
+            <td>Reads the photo and the voice note. Warns about an old fuse box, an asbestos roof, a loud heat pump, wall drilling or no internet. Says which photo is still missing.</td>
+            <td><strong>No</strong></td>
           </tr>
           <tr>
-            <td><strong>TIER 02 · VISIT END</strong><br><span class="micro">Cloud Verifier</span></td>
-            <td>`gemini-4-neon` + Tavily + ClickHouse</td>
-            <td>One `POST /reconcile` call populates 78-item Reonic `schema.json`, catches customer conflicts &amp; keeps `Signature` strictly `needs_human`.</td>
-            <td><strong>1 Gemini call / visit</strong></td>
+            <td><strong>3 · After the visit</strong><br><span class="micro">Online review</span></td>
+            <td>Online, once per visit</td>
+            <td>Drafts the Reonic checklist, links each answer to its photo and finds where the customer said something different. Only a person can sign.</td>
+            <td><strong>Yes, once</strong></td>
           </tr>
         </tbody>
       </table>
     </section>
 
     <!-- SLIDE 04 -->
-    <section class="slide" data-dark="0" data-note="The laptop demo runs the fine-tuned Qwen3.5-0.8B offline: base model 0.74%, fine-tuned 77.78% on 135 held-out rows, 100% hazard recall. The 4B variant reaches 89.63%, 10 points above the teacher, but needs more RAM than the 16 GB demo laptop. 57 backend tests, 28 mobile browser tests and 10 of 10 synthetic visits pass.">
+    <section class="slide" data-dark="0" data-note="We ship one small model that runs on the laptop with no internet. Before training it got 0.74% of 135 unseen test cases right. After training with Distil Labs it gets 77.78%, almost the 79.63% of the big cloud teacher model, and it caught every hazard in the test set. Bigger trained models need more memory than a phone or a 16 GB laptop, so we do not ship them.">
       <div>
         <p class="mono" style="color:var(--fp-accent-text)">[04 · HOW WE TESTED IT]</p>
-        <h2>Offline 0.8B: 0.7% to 77.8%. The 4B beats the teacher.</h2>
+        <h2>Our local model: almost as good as the big cloud model, with no internet.</h2>
       </div>
       <div class="grid-12">
         <div class="col-4 panel">
-          <div class="micro">HELD-OUT 135-ROW CHAMPION</div>
-          <div class="kpi" style="font-size:clamp(3rem,6vw,4.5rem);margin-top:6px">89.6%</div>
+          <div class="micro">LOCAL MODEL · 135 UNSEEN TEST CASES</div>
+          <div class="kpi" style="font-size:clamp(3rem,6vw,4.5rem);margin-top:6px">77.8%</div>
           <div class="segbar" aria-hidden="true">
             <span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span>
-            <span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg next"></span>
+            <span class="seg"></span><span class="seg"></span><span class="seg next"></span><span class="seg next"></span><span class="seg next"></span>
           </div>
-          <p class="mono" style="margin:6px 0 0;color:var(--fp-ok)">✓ 100% Hazard &amp; Conflict Recall</p>
+          <p class="mono" style="margin:6px 0 0;color:var(--fp-ok)">✓ Caught every hazard in the test set</p>
         </div>
         <div class="col-8 panel">
-          <div class="bar-row"><span class="mono">Base 0.8B</span><div class="bar-track"><div class="bar-fill" style="width:1%"></div></div><span class="mono">0.74%</span></div>
-          <div class="bar-row"><span class="mono"><strong>Iter2 0.8B (live demo)</strong></span><div class="bar-track"><div class="bar-fill" style="width:78%"></div></div><span class="mono">77.78%</span></div>
-          <div class="bar-row"><span class="mono">Iter2 2B</span><div class="bar-track"><div class="bar-fill" style="width:69%"></div></div><span class="mono">68.89%</span></div>
-          <div class="bar-row"><span class="mono">Teacher GLM-5.3</span><div class="bar-track"><div class="bar-fill" style="width:80%"></div></div><span class="mono">79.63%</span></div>
-          <div class="bar-row" style="border-bottom:none"><span class="mono"><strong>Iter2 4B Champion</strong></span><div class="bar-track"><div class="bar-fill champ" style="width:90%"></div></div><span class="mono" style="color:var(--fp-accent-text)"><strong>89.63%</strong></span></div>
+          <div class="bar-row"><span class="mono">Local model before training</span><div class="bar-track"><div class="bar-fill" style="width:1%"></div></div><span class="mono">0.7%</span></div>
+          <div class="bar-row"><span class="mono"><strong>Local model after training (runs on the laptop)</strong></span><div class="bar-track"><div class="bar-fill champ" style="width:78%"></div></div><span class="mono" style="color:var(--fp-accent-text)"><strong>77.8%</strong></span></div>
+          <div class="bar-row" style="border-bottom:none"><span class="mono">Big cloud model (needs internet)</span><div class="bar-track"><div class="bar-fill" style="width:80%"></div></div><span class="mono">79.6%</span></div>
         </div>
       </div>
       <div class="rule-row">
         <div class="rule-cell"><div class="kpi">57 / 57</div><div class="micro">Backend pytest passing</div></div>
         <div class="rule-cell"><div class="kpi">28 / 28</div><div class="micro">iPhone WebKit &amp; Chromium</div></div>
         <div class="rule-cell"><div class="kpi">10 / 10</div><div class="micro">Synthetic visits in ClickHouse</div></div>
-        <div class="rule-cell"><div class="kpi">-47%</div><div class="micro">M4 audit latency (Q6_K)</div></div>
+        <div class="rule-cell"><div class="kpi">~1.5 s</div><div class="micro">Offline warning per photo</div></div>
       </div>
     </section>
 
@@ -213,7 +211,7 @@ td{padding:9px 10px;border-bottom:1px solid var(--fp-border-subtle);font-size:14
     <section class="slide" data-dark="0" data-note="Show Said vs Shows conflict resolution in PlannerView plus optional post-visit /verify link so HQ receives clean data without extra site drives.">
       <div>
         <p class="mono" style="color:var(--fp-accent-text)">[05 · VALUE FOR INSTALLERS &amp; REONIC]</p>
-        <h2>Clear gaps before installation day. Zero wasted truck rolls.</h2>
+        <h2>Find the gaps before install day, not on it.</h2>
       </div>
       <div class="conflict">
         <div style="padding:16px">
@@ -224,14 +222,14 @@ td{padding:9px 10px;border-bottom:1px solid var(--fp-border-subtle);font-size:14
         <div class="conflict-div"><div class="conflict-neq" aria-hidden="true">≠</div></div>
         <div style="padding:16px">
           <div class="micro">BASEMENT PHOTO SHOWS</div>
-          <p class="h3" style="margin-top:6px">Central gas boiler tank + Diazed ZSK</p>
-          <p style="margin:0;font-size:13px;color:var(--fp-conflict)">1-click planner override logged to ClickHouse · EUR 2,500 risk</p>
+          <p class="h3" style="margin-top:6px">A gas boiler tank and an old fuse box</p>
+          <p style="margin:0;font-size:13px;color:var(--fp-conflict)">The office fixes it in 1 click · €2,500 risk caught</p>
         </div>
       </div>
       <div class="rule-row" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-        <div class="rule-cell"><span class="badge b-inv">CONSULTANT</span><p style="margin:8px 0 0;font-size:14px">Gradium mic notes pre-fill slots offline. Send Report stays open even when rushing.</p></div>
-        <div class="rule-cell"><span class="badge b-inv">OFFICE PLANNER</span><p style="margin:8px 0 0;font-size:14px">Real 78-item `h360Offer` schema fills with evidence cards and Tavily VDE citations.</p></div>
-        <div class="rule-cell"><span class="badge b-inv">HOMEOWNER / HQ</span><p style="margin:8px 0 0;font-size:14px">`reonic-h360-site-visit-report-v1` JSON records `open_warnings`. `/verify` gathers signatures later.</p></div>
+        <div class="rule-cell"><span class="badge b-inv">CONSULTANT</span><p style="margin:8px 0 0;font-size:14px">Speaks notes instead of typing, even offline. Can always send the report.</p></div>
+        <div class="rule-cell"><span class="badge b-inv">OFFICE PLANNER</span><p style="margin:8px 0 0;font-size:14px">Sees the Reonic checklist with a photo as proof for each answer and the rule behind each warning.</p></div>
+        <div class="rule-cell"><span class="badge b-inv">HOMEOWNER / HQ</span><p style="margin:8px 0 0;font-size:14px">Gets one report with the open items listed. The customer signs later by link.</p></div>
       </div>
     </section>
 
@@ -242,10 +240,10 @@ td{padding:9px 10px;border-bottom:1px solid var(--fp-border-subtle);font-size:14
         <h2>Honest failure boundaries.</h2>
       </div>
       <div class="grid-12">
-        <div class="col-6 panel"><div class="mono" style="color:var(--fp-accent)">01 · CLOSED STEEL DOORS</div><p style="margin:8px 0 0;font-size:14px">Cameras cannot read sealed panels. Copilot triggers `OPEN_COVER_AND_RETAKE` instead of guessing fuse ratings.</p></div>
-        <div class="col-6 panel"><div class="mono" style="color:var(--fp-accent)">02 · LOCAL TAG VS FULL SCENE</div><p style="margin:8px 0 0;font-size:14px">On-device `Qwen3.5` evaluates visual tags + notes (`~1.4s` on Q6_K); full-scene verification runs online once via Gemini.</p></div>
-        <div class="col-6 panel"><div class="mono" style="color:var(--fp-accent)">03 · CONSERVATIVE GLARE CHECKS</div><p style="margin:8px 0 0;font-size:14px">Curved shiny type plates can false-trigger blur checks. Non-blocking submit prevents workflow dead ends.</p></div>
-        <div class="col-6 panel"><div class="mono" style="color:var(--fp-accent)">04 · HUMAN-ONLY SIGNATURES</div><p style="margin:8px 0 0;font-size:14px">AI never signs customer checklists. `Signature` rows stay `needs_human` until signed on site or via `/verify`.</p></div>
+        <div class="col-6 panel"><div class="mono" style="color:var(--fp-accent)">01 · CLOSED STEEL DOORS</div><p style="margin:8px 0 0;font-size:14px">A camera cannot see inside a closed cabinet. The app asks the worker to open it and take the photo again. It does not guess.</p></div>
+        <div class="col-6 panel"><div class="mono" style="color:var(--fp-accent)">02 · THE ONLINE REVIEW IS EARLY</div><p style="margin:8px 0 0;font-size:14px">On real Reonic visits, the online review filled about 1 in 10 checklist items and took about 2 to 3 minutes. The office still fills the rest. The offline warnings are the strong part today.</p></div>
+        <div class="col-6 panel"><div class="mono" style="color:var(--fp-accent)">03 · SHINY LABELS</div><p style="margin:8px 0 0;font-size:14px">Shiny metal labels can look blurry to the check. The worker can keep the photo anyway, so the visit never gets stuck.</p></div>
+        <div class="col-6 panel"><div class="mono" style="color:var(--fp-accent)">04 · HUMAN-ONLY SIGNATURES</div><p style="margin:8px 0 0;font-size:14px">The AI never signs for the customer. A person signs on site or later by link.</p></div>
       </div>
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center;border-top:1px solid var(--fp-border);padding-top:14px">
         <span class="mono">github.com/rhaveen-sa/fieldproof-ai · rhaveen-sa.github.io/fieldproof-ai/pitch.html</span>
