@@ -214,7 +214,7 @@ class VisitStore:
         request = VisitReconcileRequest(
             visit_id=f"reonic_transcript_{transcript_idx}",
             customer_name=meeting_name,
-            address="Reonic Hackathon Real Site Visit",
+            address="Reonic site visit",
             trades_in_scope=trades,
             checklist_schema=schema,
             photos=photo_inputs,

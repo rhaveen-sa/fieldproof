@@ -539,7 +539,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         setAuditError(
           err instanceof Error
             ? `Could not read ${file.name}: ${err.message}`
-            : `Could not read ${file.name}. Try another photo or one of the test samples.`
+            : `Could not read ${file.name}. Please try another photo.`
         );
       }
     }

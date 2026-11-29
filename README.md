@@ -1,6 +1,6 @@
 # FieldProof AI
 
-**A site-visit helper for solar and heat-pump installers. It works in a basement with no signal and catches costly problems before install day.**
+**A site-visit copilot for Reonic. It fills the Reonic checklist from the visit photos and the conversation, shows the proof for every answer and flags what is missing or does not match. Before install day.**
 
 [![Live app](https://img.shields.io/badge/Live_app-open-ff5500)](https://rhaveen-sa.github.io/fieldproof-ai/)
 [![Pitch deck](https://img.shields.io/badge/Pitch_deck-open-111111)](https://rhaveen-sa.github.io/fieldproof-ai/pitch.html)
@@ -15,6 +15,19 @@
 
 Built for the **Reonic: Site Visit Copilot** track at Big Berlin Hack 2026.
 
+## Product tour: one real visit, every view (2 minutes, nothing to install)
+
+Real Reonic visit 1 is already filled in, with its photos and conversation. Open the links in order:
+
+| # | View | Who | What to look at |
+| :--- | :--- | :--- | :--- |
+| 1 | [Field App](https://rhaveen-sa.github.io/fieldproof-ai/worker) | Consultant on site | Start the visit, take photos, see the instant warnings |
+| 2 | [Office Desk](https://rhaveen-sa.github.io/fieldproof-ai/planner?visit=reonic_1) | Planner | The filled checklist, the proof for every answer, the tile-vs-asbestos conflict and 5 risks worth EUR 8,100 |
+| 3 | [Reonic HQ report](https://rhaveen-sa.github.io/fieldproof-ai/checklist-preview) | Reonic HQ | A complete Reonic checklist, segment by segment |
+| 4 | [Homeowner check](https://rhaveen-sa.github.io/fieldproof-ai/verify/visit_01) | Homeowner | Add a missing photo and sign |
+| 5 | [Side by side](https://rhaveen-sa.github.io/fieldproof-ai/stage) | Everyone | Field App and Office Desk on one screen |
+
+
 <table>
   <tr>
     <td align="center" width="33%"><img src="docs/assets/screenshots/worker-start.png" width="260" alt="Start screen of the worker app"><br><sub><b>1. Start the visit</b><br>On the phone, also offline.</sub></td>
@@ -26,14 +39,18 @@ Built for the **Reonic: Site Visit Copilot** track at Big Berlin Hack 2026.
 <p align="center"><img src="docs/assets/screenshots/planner.png" width="900" alt="Office planner with real Reonic visit 1: five risks worth 8,100 euros and an owner-versus-photo mismatch"><br>
 <sub><b>4. Office planner, real Reonic visit 1.</b> The owner said clay tiles. The photos show fibre cement panels (possible asbestos). 5 risks worth €8,100 on one visit.</sub></p>
 
+## The problem
+
+After every site visit, someone fills out the Reonic checklist by hand. It is slow, and costly things get missed: an old meter cabinet, an asbestos roof, a photo nobody took. On real Reonic visit 1, FieldProof found 5 risks worth EUR 8,100 before install day.
+
 ## What it does
 
-| Step | Where | What happens |
+| Step | Who | What happens |
 | :--- | :--- | :--- |
-| 1. Photo check | On the phone | Finds blurry, dark or glary photos, a finger on the lens and labels you cannot read. Asks for a new photo at once. |
-| 2. Offline warning | On the phone or laptop, no internet | Our small model, trained with Distil Labs, reads the photo and the voice note. It warns about an old fuse box, an asbestos roof, a loud heat pump, wall drilling or no internet for the control box. It says which photo is still missing, out loud. |
-| 3. Online review | Once, after the visit | Drafts the Reonic checklist, links each answer it fills to its photo and finds where the owner said something different from the photos. |
-| 4. Report | Office and customer | The report can always be sent, with open items listed. The customer sends missing photos and signs later by link. The AI never signs. |
+| 1. A visit happens | Consultant, **Field App** | Takes photos and talks to the homeowner, as always. Each photo is checked at once for blur, glare or a finger on the lens. Works with no signal. |
+| 2. The checklist fills itself | Planner, **Office Desk** | The online review reads the photos and the conversation and fills the Reonic checklist. Every answer links to its photo or its line in the conversation. Photos go to the right slots. |
+| 3. Gaps and conflicts | Planner, **Office Desk** | Flags missing photos, missing answers and owner-vs-photo mismatches, for example "clay tiles" said but fibre cement seen. The planner fixes it in one click and the checklist updates. |
+| 4. Report and sign-off | Reonic HQ and homeowner | The planner exports the filled checklist for Reonic HQ. The homeowner sends a missing photo and signs by link. The AI never signs. |
 
 ```mermaid
 flowchart LR
@@ -48,7 +65,7 @@ flowchart LR
   F -. results .-> J[("ClickHouse<br/>test results")]
 ```
 
-**Why a trained small model and not a plain image classifier?** A classifier gives one label per photo. Our model reads the photo tag, the worker's spoken note in German or English and the checklist that is still open. It returns the hazard, the cost risk and the next missing photo as strict JSON, all offline. On 135 unseen test cases it went from 0.7% before training to 77.8% after training. The big cloud teacher model scores 79.6%. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/FACTS.md](docs/FACTS.md).
+**On site, with no signal:** a small model trained with Distil Labs warns about an old fuse box or an asbestos roof in about 1.5 seconds. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/FACTS.md](docs/FACTS.md).
 
 **Links:** [Live app](https://rhaveen-sa.github.io/fieldproof-ai/) · [Pitch deck](https://rhaveen-sa.github.io/fieldproof-ai/pitch.html) · [Pitch and submission pack](docs/PITCH_AND_SUBMISSION.md) · [Demo runbook](docs/DEMO_RUNBOOK.md) · [Partner proof](docs/PARTNER_PROOF.md) · [Aikido scan](docs/AIKIDO_SCAN.md) · [Rules for agents](AGENTS.md)
 
@@ -58,13 +75,13 @@ FieldProof has three apps for three people. Each link opens one of them.
 
 #### 1. Field App: for the consultant on site (phone, works offline)
 
-| Screen | What you do there | Live app | Local demo |
+| Screen | What you do there | Live app | On the laptop |
 | :--- | :--- | :--- | :--- |
 | Site visit | Take photos, speak notes, get warnings, send the report | [Open](https://rhaveen-sa.github.io/fieldproof-ai/worker) | [127.0.0.1:5173/worker](http://127.0.0.1:5173/worker) |
 
 #### 2. Office Desk: for the planner and Reonic HQ (laptop, online)
 
-| Screen | What you do there | Live app | Local demo |
+| Screen | What you do there | Live app | On the laptop |
 | :--- | :--- | :--- | :--- |
 | Planner desk | Check each answer against its photo proof. Fix mismatches | [Open](https://rhaveen-sa.github.io/fieldproof-ai/planner) | [127.0.0.1:5173/planner](http://127.0.0.1:5173/planner) |
 | Planner desk, real Reonic visit 1 | See 5 risks worth EUR 8,100 and the asbestos mismatch | [Open](https://rhaveen-sa.github.io/fieldproof-ai/planner?visit=reonic_1) | [127.0.0.1:5173/planner?visit=reonic_1](http://127.0.0.1:5173/planner?visit=reonic_1) |
@@ -72,15 +89,15 @@ FieldProof has three apps for three people. Each link opens one of them.
 
 #### 3. Homeowner Link: for the customer (any phone, no login)
 
-| Screen | What you do there | Live app | Local demo |
+| Screen | What you do there | Live app | On the laptop |
 | :--- | :--- | :--- | :--- |
 | Homeowner check | Send a missing photo and sign the visit | [Open](https://rhaveen-sa.github.io/fieldproof-ai/verify/demo) | [127.0.0.1:5173/verify/demo](http://127.0.0.1:5173/verify/demo) |
 
 The homeowner gets this link from the planner (**Generate Optional Customer Check Link**). It is a separate page. It shows only that one visit.
 
-#### For the demo and judges
+#### For judges
 
-| Screen | What it shows | Live app | Local demo |
+| Screen | What it shows | Live app | On the laptop |
 | :--- | :--- | :--- | :--- |
 | Stage view | Field App and Office Desk side by side | [Open](https://rhaveen-sa.github.io/fieldproof-ai/stage) | [127.0.0.1:5173/stage](http://127.0.0.1:5173/stage) |
 | Pitch deck | The pitch | [Open](https://rhaveen-sa.github.io/fieldproof-ai/pitch.html) | [127.0.0.1:5173/pitch](http://127.0.0.1:5173/pitch) |
@@ -94,8 +111,8 @@ All screens talk to one server: the FastAPI backend on the laptop (`127.0.0.1:80
 
 1. **Consultant takes a photo.** The phone checks it offline. Then it sends the photo and the note to the backend, on visit `visit_01`.
 2. **Consultant taps "Check flagged points", then "Confirm & send" (or "Send anyway").** The phone saves the checklist for the office. The online review (`POST /api/visits/{visit_id}/reconcile`) runs after the visit. The worker screen has no button for it today.
-3. **Planner opens `/planner`.** The planner shows answers, photos as proof and owner-vs-photo mismatches. Each planner fix is saved to ClickHouse (laptop and Cloud). Known gap: opening `visit_01` in the planner reloads the demo visit, so the planner does not yet show photos that were just taken. Use Reonic visits 1 to 3 to show the planner.
-4. **"Send Report to Reonic HQ"** shows the report that Reonic HQ gets: the filled checklist as Reonic JSON. You can see it, copy it or download it. Today the button does not post to a Reonic server. Reonic has no public intake API for the hackathon. `/checklist-preview` shows the filled checklist the way Reonic HQ sees it.
+3. **Planner opens `/planner`.** The planner shows answers, photos as proof and owner-vs-photo mismatches. Each planner fix is saved to ClickHouse (laptop and Cloud). Open `/planner?visit=visit_01` to see the photos the consultant just took. Add `&reset=true` to start the visit fresh.
+4. **"Send Report to Reonic HQ"** shows the report that Reonic HQ gets: the filled checklist as Reonic JSON. You can see it, copy it or download it. Today the button does not post to a Reonic server. It connects to the Reonic API with one call when HQ opens an intake endpoint. `/checklist-preview` shows the filled checklist the way Reonic HQ sees it.
 
 **Check it yourself:** open [127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) and run `GET /api/visits` to see every visit the backend holds.
 
@@ -111,7 +128,7 @@ Visits live in the backend memory. A backend restart clears new worker data. Reo
 
 ---
 
-## The problem
+## Why consultants need it
 
 Energy consultants inspect home basements that block cellular reception.
 Manual form entry slows every visit. Still, rushed reps miss required photos like the house connection box (`HAK`) or bonding bar.

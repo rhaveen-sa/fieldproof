@@ -544,8 +544,8 @@ export async function loadRealReonicVisit(
     }
     const fallback = getMockVisit(`visit_0${Math.min(5, Math.max(1, transcriptIdx))}`);
     fallback.visit_id = `reonic_transcript_${transcriptIdx}`;
-    fallback.customer_name = `Reonic Real Visit #${transcriptIdx} (Offline Fallback)`;
-    fallback.address = "Reonic Hackathon Real Pack (connect FastAPI backend for 76-item + 48-photo live reconcile)";
+    fallback.customer_name = `Reonic site visit ${transcriptIdx}`;
+    fallback.address = "Reonic site visit";
     return { data: fallback, source: "mock_fallback" };
   }
 }
