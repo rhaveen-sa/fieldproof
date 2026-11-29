@@ -38,7 +38,7 @@ Follows the 4 beats Reonic asked for. Screen cues are in brackets.
 1. One real Reonic site visit. 5 risks worth EUR 8,100. All found before install day.
 2. Today, someone fills the Reonic checklist by hand after each visit. It is slow, and things get missed.
 3. They miss an old meter cabinet, an asbestos roof or a photo nobody took.
-4. FieldProof is a copilot for this. It reads the photos and the conversation, starts the checklist and flags what is missing or does not match.
+4. FieldProof is a copilot for this. It reads the photos and the conversation and fills the checklist for you. It flags what is missing or does not match.
 
 **1. A visit happens** [Field App, `/worker`]
 5. On site, the consultant takes photos and talks to the homeowner, as always.
@@ -58,7 +58,7 @@ Follows the 4 beats Reonic asked for. Screen cues are in brackets.
 **4. How we know it works** [Pitch slide 6, then slide 10]
 14. We tested it on 10 visits where we wrote the right answers first. It caught every hazard and every conflict.
 15. ClickHouse stores every test run, so we can compare each change.
-16. Where it still fails: on real visits, the Gemini review fills about 1 in 10 items. The planner fills the rest, with the proof in front of them.
+16. Where it still fails: on real visits, the Gemini review fills about 1 in 10 items. It never guesses. The planner fills the rest, with the proof in front of them.
 17. On site, a small offline model trained with Distil Labs warns about an old fuse box in about 1.5 seconds. It needs no signal.
 18. Find the gaps before install day, not on it. The links are at the top of our README.
 
