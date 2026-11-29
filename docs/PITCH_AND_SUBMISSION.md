@@ -3,7 +3,7 @@
 Offline site-visit copilot for Reonic checklists, electrical hazard detection and non-blocking reporting.
 
 - **Event:** Big Berlin Hack 2026 (Reonic: Site Visit Copilot track)
-- **Submission Deadline:** Sunday, Nov 29, 2026 at 14:00 CET
+- **Submission Deadline:** Sunday, Nov 29, 2026 at 12:00 CET
 - **Live PWA:** https://rhaveen-sa.github.io/fieldproof-ai/
 - **Repository:** https://github.com/rhaveen-sa/fieldproof-ai
 

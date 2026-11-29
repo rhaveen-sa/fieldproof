@@ -1,9 +1,9 @@
 # FieldProof AI: Live Demo Runbook
 
 **Target Event:** Big Berlin Hack 2026 (Reonic: Site Visit Copilot)
-**Submission Deadline:** **Sunday, Nov 29, 2026 at 14:00 CET**
+**Submission Deadline:** **Sunday, Nov 29, 2026 at 12:00 CET**
 **Stage Window:** Semi-finalist judging `14:30 CET` / Main Stage Finals `15:30 CET`
-**Pre-Flight Start:** **13:00 CET** (60 minutes before submission freeze)
+**Pre-Flight Start:** **11:00 CET** (60 minutes before submission freeze)
 
 ---
 
@@ -21,7 +21,7 @@ Buddy:         @simonlampertcreativellc (front row with cloned repo, deck.pdf an
 Owner:         @rhaveen-sa
 Repo & PWA:    https://github.com/rhaveen-sa/fieldproof-ai | https://rhaveen-sa.github.io/fieldproof-ai/
 Verified on:   main (79df4b2, incl. PR #25): 32/32 pytest, 22/22 Playwright mobile, 5/5 evals PASS
-Re-verify:     Sunday 2026-11-29 at 13:00 CET
+Re-verify:     Sunday 2026-11-29 at 11:00 CET
 ```
 
 ---
@@ -97,7 +97,7 @@ Rule: **Try one quick reload (max 20 seconds), then drop one tier and keep narra
 
 ---
 
-## Pre-Flight Checklist (Sunday 13:00 CET)
+## Pre-Flight Checklist (Sunday 11:00 CET)
 
 - [ ] Plug laptop into power; disable sleep, screensaver and notifications (**Do Not Disturb**).
 - [ ] Verify `.env` stays untracked and hidden from shared terminal tabs.
