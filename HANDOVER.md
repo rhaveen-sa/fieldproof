@@ -1,6 +1,6 @@
 # HANDOVER: FieldProof AI
 
-**Last updated:** 2026-11-29, 11:00 CET
+**Last updated:** 2026-11-29, 11:25 CET
 **Deadline:** Sunday, Nov 29, 2026 at 12:00 CET (submission). Pitching from 14:30 CET.
 **Repo:** https://github.com/rhaveen-sa/fieldproof-ai
 **Live app:** https://rhaveen-sa.github.io/fieldproof-ai/ | **Deck:** https://rhaveen-sa.github.io/fieldproof-ai/pitch.html
@@ -26,21 +26,22 @@ FieldProof AI helps a solar or heat-pump consultant during a site visit.
 | #39 | Judge panel rounds 1 and 2 |
 | #40 | Live Gradium speech in and out, partner proof report |
 | #41, #42 | Reonic visit cache (memory and disk, live results only) |
-| #44 | Plain-language labels in the app, deck and script. "One online review" wording (reversed: name Gemini, see AGENTS.md) |
+| #44 | Plain-language labels in the app, deck and script. "One online review" wording (now for the product only, see #51) |
 | #45 | Real Reonic visit 1 story on slide 5. Plain names for mismatch and asbestos flags |
 | #46 | Aikido AutoFix: pinned third-party action |
 | #47 | All 7 Aikido findings fixed (SQL injection, workflow trigger and permissions, transcript path, checkout credentials, asserts) |
 | #48 | Real Reonic visits 1 to 3 offline and on the public link (live Gemini results), Android Pixel 7 and desktop tests, native app detection |
 | #50 | Mobile test count is 56/56 on 4 devices in all docs |
+| #49 | Shared agent rules: AGENTS.md, docs/FACTS.md, CLAUDE.md, context guard CI |
+| #51 | Two audiences: the pitch names Google Gemini and every partner. README and app say "online review" (CI enforced) |
+| #52 | Claim workflow: `scripts/claims.py`, PR template with Agent and Scope lines, agent coordination CI, GEMINI.md |
+| #53 | README with screenshots, flow diagram and badges |
 
 ## Open PRs
 
 | PR | Owner | Status |
 | :--- | :--- | :--- |
 | #35 | design review | Architecture doc and design suggestions. Waits for Simon |
-| #51 | backend lane | Names Google Gemini and every partner in the deck, docs and button (user decision: one pitch for everyone). Waits for the user's yes in the docs session |
-| #52 | docs lane | Claim workflow and agent coordination CI. Can wait until after the deadline |
-| #53 | docs lane | README screenshots, flow diagram and overview |
 | #43 | old bot branch | Closed. Replaced by #48 |
 
 ## Open risks before the pitch
@@ -49,7 +50,7 @@ FieldProof AI helps a solar or heat-pump consultant during a site visit.
 2. The demo videos in `../demo-videos/` show the old button names. Record a new video from `../VIDEO_SCRIPT_2MIN.md`, or say the video shows an earlier build.
 3. Tavily has no key. It uses saved citations.
 4. Aikido is clean: 0 open issues after the rescan (see docs/AIKIDO_SCAN.md).
-5. The Gemini review fills only about 1 in 10 items. The offline warnings are the strong part. Say this honestly.
+5. The online review (Gemini) fills only about 1 in 10 items. The offline warnings are the strong part. Say this honestly.
 
 ## Next steps
 
