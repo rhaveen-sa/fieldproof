@@ -1348,9 +1348,60 @@ def test_local_clip_pixel_vision_on_real_reonic_images(
         assert unrel_env.unrelated_subject is True
         assert unrel_env.audit.assigned_slot == "unknown"
         assert unrel_env.advisory_warning is not None
+
+        # Verify house exterior with pitched PV roof (1q04fs) classifies as photos_roof_surfaces,
+        # while narrow side-yard boundary (5cq8xi) stays photo_heat_pump_location.
+        pv_roof_path = REAL_REONIC_DIR / "images" / "Gemini_Generated_Image_1q04fs1q04fs1q04.jpeg"
+        pv_roof_resp = client.post(
+            "/api/offline/audit-photo",
+            files={"file": ("IMG_pv_roof.jpg", pv_roof_path.read_bytes(), "image/jpeg")},
+            data={"trades_in_scope": "PV,HEAT_PUMP"},
+        )
+        assert pv_roof_resp.status_code == 200
+        pv_roof_env = OfflineAuditEnvelope.model_validate(pv_roof_resp.json())
+        assert pv_roof_env.audit.assigned_slot == "photos_roof_surfaces"
+
+        hp_yard_path = REAL_REONIC_DIR / "images" / "Gemini_Generated_Image_5cq8xi5cq8xi5cq8.jpeg"
+        hp_yard_resp = client.post(
+            "/api/offline/audit-photo",
+            files={"file": ("IMG_hp_yard.jpg", hp_yard_path.read_bytes(), "image/jpeg")},
+            data={"trades_in_scope": "PV,HEAT_PUMP"},
+        )
+        assert hp_yard_resp.status_code == 200
+        hp_yard_env = OfflineAuditEnvelope.model_validate(hp_yard_resp.json())
+        assert hp_yard_env.audit.assigned_slot == "photo_heat_pump_location"
     else:
         # CI without torch/transformers: verify graceful fallback to heuristic with zero errors.
         assert env.vision_mode == "heuristic"
+
+
+def test_clickhouse_store_handles_chdb_lock_contention_without_500(
+    isolated_api,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, store = isolated_api
+
+    # Populate cached summary first
+    first = client.get("/api/evals/summary")
+    assert first.status_code == 200
+    assert first.json()["engine"] == "clickhouse-chdb"
+
+    # Simulate concurrent CLI evals/run_evals.py holding chdb's exclusive file lock
+    def _locked_query(*_args, **_kwargs):
+        raise RuntimeError("DB::Exception: Cannot lock file backend/data/chdb/status: Resource temporarily unavailable")
+
+    monkeypatch.setattr(store, "_query_json", _locked_query)
+
+    summary_resp = client.get("/api/evals/summary")
+    assert summary_resp.status_code == 200
+    body = summary_resp.json()
+    assert body["engine"] == "clickhouse-chdb"
+    assert body.get("lock_busy") is True
+
+    overrides_resp = client.get("/api/evals/overrides")
+    assert overrides_resp.status_code == 200
+    assert isinstance(overrides_resp.json(), list)
+
 
 
 
