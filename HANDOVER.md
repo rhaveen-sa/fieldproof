@@ -19,9 +19,11 @@
 - #37 44 px touch targets, real Reonic schema offline in the PWA, `?api=` override.
 - #38 Accurate pitch numbers and the stage warm-up step (this PR).
 - #39 Judge panel round 1 (78.0) and round 2 (81.2).
+- #40 Live Gradium TTS and STT, partner proof report, Aikido scan doc.
+- #41 Reonic visit cache (memory and disk, `?refresh=true`). 48/48 pytest.
 
 **Demo risks, in order:**
-1. Gemini on real Reonic visit 1 takes about 120 s and reaches 8% readiness. The planner reruns it on every open. A result cache is in progress in the partner-proof session.
+1. Gemini on real Reonic visit 1 takes about 120 s and reaches 8% readiness. The planner reruns it on every open. PR #41 adds a result cache. Pre-warm it after the restart (see `docs/DEMO_RUNBOOK.md`).
 2. No Aikido scan yet. The repo owner must run it in the Aikido dashboard.
 3. Tavily key and ClickHouse Cloud are not set. Both run in fallback or embedded mode.
 4. After any code change, restart the backend. A stale process made Gradium fall back to the browser voice.
