@@ -100,7 +100,7 @@ Open the live web deck at https://rhaveen-sa.github.io/fieldproof-ai/pitch.html 
 1. **Slide 1: Title:** FieldProof AI: Non-blocking Site-Visit Copilot for Reonic
 2. **Slide 2: Problem and UX Principle:** Why basements break cloud forms and rigid gates slow crews
 3. **Slide 3: Architecture:** Deterministic CV (`<18 ms`) -> Local Distil SLM + Gradium -> One Gemini review -> Reonic HQ
-4. **Slide 4: Verification:** Distil Labs 135-row chart (local model `0.74% -> 77.78%` vs big cloud model `79.63%`) plus `62/62` pytest, `56/56` Playwright checks and `10/10` ClickHouse visits
+4. **Slide 4: Verification:** Distil Labs 135-row chart (local model `0.74% -> 77.78%` vs big cloud model `79.63%`) plus `72/72` pytest, `56/56` Playwright checks and `10/10` ClickHouse visits
 5. **Slide 5: Installer Impact:** Fewer return drives, automatic 78-item schema population, traceable conflicts and zero form lockouts
 6. **Slide 6: Limits and Live Demo:** Closed cabinets, schematic limits, 16 GB laptop GPU memory cap, human signatures and live `/stage` links
 
