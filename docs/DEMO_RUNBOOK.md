@@ -44,20 +44,20 @@ Each beat starts from its own independent checkpoint. If any step stalls for 20 
 
 | Beat | Time | Proves | Checkpoint | Live Clicks | Fallback |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **1. A visit happens** | `0:00-1:10` | Deterministic `<18 ms` pixel QA (`0 ms` pre-SLM gate) + `Keep photo anyway` + offline `Qwen3.5` hazard detection + Gradium voice note | `http://127.0.0.1:5173/worker` in Airplane Mode (`Wi-Fi OFF`) | Click **Photo: finger on lens** (returns `RETAKE_PHOTO` deterministically, `Lens: FINGER`; optional **Keep photo anyway** demo), tap **Photo: unreadable label** (`Text: BLURRY`), then tap `+ Old fuse box` (meter cabinet shorthand) + **Photo: old fuse box** (`distil_slm` flags `VDE-AR-N-4100`, `EUR 2,500`, speaks Gradium TTS alert) | Clip `01-worker-offline.mp4` |
-| **2. Checklist fills itself** | `1:10-2:25` | End-of-visit 4-stage `gemini-4-neon` verifier populates real 78-item Reonic `h360Offer` pack once at visit end | Toggle `Wi-Fi ON` -> Worker Section `04` -> `/planner` | Click **Finish visit & run online review** (offline keeps `deterministic_fallback` cleanly), click **Open /planner**, switch to **Reonic #1** to show filled slots, evidence cards, Tavily citations and `needs_human` `Signature` guard | Clip `02-planner-reonic.mp4` |
-| **3. Gaps & conflicts (Non-blocking)** | `2:25-3:45` | `Said != Shows` conflict resolution + advisory submit works with open items | `/planner` `visit_01` + `ReonicHqExportBar` | Open red `hot_water_supply` conflict card, click **Confirm photo fact**, click **Send Report to Reonic HQ (N warnings)** (enabled even when items remain open -> `Sent w/ Warnings`, `submitted_with_warnings`), click **Generate Optional Customer Check Link** -> `/verify/demo` sharp photo + signature pad | Clip `03-customer-verify.mp4` |
-| **4. Proof & failure bounds** | `3:45-5:00` | Measured quality (local model `0.74% -> 77.78%` vs big cloud model `79.63%`, `72/72` pytest, `56/56` mobile tests) + honest limits | Planner **ClickHouse Eval Lab** tab + Deck Slide 4 & 6 | Show `10/10` synthetic visit pass rate, the local model before and after training (`0.0074 -> 0.7778`), override log and Slide 6 failure bounds | Static Slide 4 + Slide 6 |
+| **1. A visit happens** | `0:00-1:10` | Pixel check before any AI (blur, glare, dark) + **Keep photo anyway** + offline Distil Labs `Qwen3.5-0.8B` risk warning | `http://127.0.0.1:5173/worker` with `Wi-Fi OFF` | Tap **Continue without recording**. In **Field notes**, type `Old fuse box, screw fuses on a wooden board`. On the **Photos of Meter Cabinet** row, tap the library button and pick `data/sample-reonic-challenge/images/03_meter_cabinet_blurry.jpg`: the result says **Retake photo** and `blurry`. Tap **Keep photo anyway**. Pick `01_meter_cabinet_old_diazed.jpg` on the same row: **Risk found: Old fuse box must be replaced**, `Extra cost if missed: about €2,500`. If the photo is auto-filed to **House connection box**, tap **Keep in Meter cabinet anyway**. Tap **Check flagged points**: Step 2 shows the critical points and **Can follow later**. Tap **Send anyway (N critical open)**: the 1 s send ends on **Checklist sent to the office** | Clip `01-worker-offline.mp4` (old build) |
+| **2. Checklist fills itself** | `1:10-2:25` | The 4-stage Gemini review (`gemini-4-neon`) drafts the real 78-item Reonic `h360Offer` checklist after the visit | `Wi-Fi ON` -> `http://127.0.0.1:5173/planner?visit=reonic_1` | Open the planner link, or click **Reonic #1** in the planner. It loads the cached Gemini result at once. Show filled slots, evidence cards, **Compliance Flags & Tavily Citations** and the `needs_human` signature guard | Clip `02-planner-reonic.mp4` (old build) |
+| **3. Gaps & conflicts (Non-blocking)** | `2:25-3:45` | `Said != Shows` conflict + send works with open items | `/planner` **Visit 01** or **Reonic #1** + `ReonicHqExportBar` | On the card **Homeowner Said vs Photo Shows**, click **Use Photo (...)** (or **Ask Owner**). Click **Send Report to Reonic HQ (N warnings)**: it works with open items and shows `Sent w/ Warnings`. Click **Generate Optional Customer Check Link**, then **Open Pass** -> `/verify/demo` (**Test Sharp Photo**, signature pad) | Clip `03-customer-verify.mp4` (old build) |
+| **4. Proof & failure bounds** | `3:45-5:00` | Measured quality (local model `0.74% -> 77.78%` vs big cloud model `79.63%`, `72/72` pytest, `56/56` mobile tests) + honest limits | Planner **ClickHouse Eval Lab** tab + Deck Slide 4 & 6 | Click **ClickHouse Eval Lab**. Show the `10/10` synthetic visit pass rate, the local model before and after training (`0.0074 -> 0.7778`), the override log and Slide 6 failure bounds | Static Slide 4 + Slide 6 |
 
 ---
 
 ## Two-Minute Main Stage Cut (115s Total)
 
-Note: In `/stage`, `<ReonicHqExportBar>` renders in the **right pane (`PlannerView`)** (and on `/worker` standalone). Follow these exact panes:
-1. `0:00-0:20` Hook + why non-blocking copilot UX beats rigid forms (`EUR 2,500` hidden Diazed risk).
-2. `0:20-0:55` `/stage` **left pane (`Worker`)** with Wi-Fi OFF: click **Photo: finger on lens** (`<18 ms` deterministic check), then `+ Old fuse box` + **Photo: old fuse box** (`VDE-AR-N-4100`, `EUR 2,500`, Gradium TTS).
-3. `0:55-1:35` Toggle Wi-Fi ON -> click **Finish visit & run online review** -> in `/stage` **right pane (`Planner`)**, show **Reonic #1** plus `visit_01` conflict resolution, then click **Send Report to Reonic HQ** at the top of the right pane to show `Sent w/ Warnings` and zero lockouts.
-4. `1:35-1:55` Open **Eval Lab** tab: show `10/10` evals and the local model at `77.78%` vs `79.63%` for the big cloud model. Drop live Eval Lab click at `1:35` and quote Slide 4 numbers if short on time.
+Note: In `/stage`, the worker is the **left pane** and the planner is the **right pane**. `<ReonicHqExportBar>` shows only in the right pane. The worker has its own send button in Step 2. Follow these exact panes:
+1. `0:00-0:20` Hook + why a non-blocking copilot beats rigid forms (`EUR 2,500` hidden old fuse box risk).
+2. `0:20-0:55` `/stage` **left pane (`Worker`)** with Wi-Fi OFF: tap **Continue without recording**. Type `Old fuse box, screw fuses on a wooden board` in **Field notes**. On **Photos of Meter Cabinet**, tap the library button and pick `01_meter_cabinet_old_diazed.jpg`. Show **Risk found: Old fuse box must be replaced** (`about €2,500`). Tap **Check flagged points**, then **Send anyway (N critical open)** to show **Checklist sent to the office**.
+3. `0:55-1:35` Toggle Wi-Fi ON. In the **right pane (`Planner`)**, click **Reonic #1** (cached Gemini result). Show the **Homeowner Said vs Photo Shows** card for the tile type and click **Use Photo (...)**. Click **Send Report to Reonic HQ (N warnings)** to show `Sent w/ Warnings` and zero lockouts.
+4. `1:35-1:55` Click the **ClickHouse Eval Lab** tab: show `10/10` evals and the local model at `77.78%` vs `79.63%` for the big cloud model. Drop live Eval Lab click at `1:35` and quote Slide 4 numbers if short on time.
 
 ---
 
@@ -103,7 +103,7 @@ Rule: **Try one quick reload (max 20 seconds), then drop one tier and keep narra
 - **Live browser glitch (drop to Tier 3 clip):**
   *"Rather than debug live, here is the recorded run from our pre-flight Airplane-Mode test earlier today."*
 - **Clock overrun before Beat 4:**
-  *"Our numbers are on slide 4: 10 of 10 test visits pass, 28 phone tests pass, and our local model is almost as good as the big cloud model, with no internet."*
+  *"Our numbers are on slide 4: 10 of 10 test visits pass, 56 phone tests pass, and our local model is almost as good as the big cloud model, with no internet."*
 - **Projector adapter fails:**
   Buddy (`@simonlampertcreativellc`) mirrors backup laptop holding `docs/pitch.html`, PDF export and MP4 clips.
 
@@ -116,6 +116,7 @@ Rule: **Try one quick reload (max 20 seconds), then drop one tier and keep narra
 - [ ] Run `./distil/scripts/serve_local_slm.sh` (`127.0.0.1:8080/health` -> `200`).
 - [ ] Run FastAPI (`127.0.0.1:8000`) and Vite (`127.0.0.1:5173`).
 - [ ] Run `./scripts/demo_reset.sh` and confirm all 4 checks print `OK`.
-- [ ] Rehearse Wi-Fi toggle once: run Beat 1 with Wi-Fi OFF (`Photo: finger on lens` -> `Photo: old fuse box`), turn Wi-Fi ON for Beat 2 (`Finish visit & run online review`), verify Beat 3 (`Send Report to Reonic HQ`).
+- [ ] Rehearse the Wi-Fi toggle once. Run Beat 1 with Wi-Fi OFF (blurry photo -> **Keep photo anyway** -> old fuse box photo with the field note -> **Check flagged points** -> **Send anyway**). Turn Wi-Fi ON for Beat 2 (**Reonic #1** in `/planner`). Check Beat 3 (**Use Photo**, **Send Report to Reonic HQ**).
+- [ ] Keep the two sample photos ready to pick: `data/sample-reonic-challenge/images/03_meter_cabinet_blurry.jpg` and `01_meter_cabinet_old_diazed.jpg`. The app has no one-tap demo photo buttons any more.
 - [ ] Confirm Tier 3 MP4 clips (`01-worker-offline.mp4`, `02-planner-reonic.mp4`, `03-customer-verify.mp4`) and [docs/pitch.html](docs/pitch.html) exist and open cleanly on both presenter and buddy laptops.
 - [ ] Open clean browser window (110% zoom) with two tabs: `/stage` and `/pitch` (`https://rhaveen-sa.github.io/fieldproof-ai/pitch.html`; arrow keys move, press `F` fullscreen, `Cmd+P` PDF).
