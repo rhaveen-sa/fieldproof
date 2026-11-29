@@ -40,8 +40,8 @@ Real Reonic visit 1 is already filled in, with its photos and conversation. Open
   </tr>
 </table>
 
-<p align="center"><img src="docs/assets/screenshots/planner.png" width="900" alt="Office planner with real Reonic visit 1: five risks worth 8,100 euros and an owner-versus-photo mismatch"><br>
-<sub><b>4. Office planner, real Reonic visit 1.</b> The owner said clay tiles. The photos show fibre cement panels (possible asbestos). 5 risks worth €8,100 on one visit.</sub></p>
+<p align="center"><img src="docs/assets/screenshots/planner.png" width="900" alt="Office Desk with real Reonic visit 1: site photos, 2 conflicts, 5 risks worth 8,100 euros and the proof for each answer"><br>
+<sub><b>4. Office Desk, real Reonic visit 1.</b> Site photos, the filled checklist and the proof for each answer. The owner said clay tiles. The photos show fibre cement panels (possible asbestos). 5 risks worth €8,100 on one visit.</sub></p>
 
 ## The problem
 
@@ -87,8 +87,7 @@ FieldProof has three apps for three people. Each link opens one of them.
 
 | Screen | What you do there | Live app | On the laptop |
 | :--- | :--- | :--- | :--- |
-| Planner desk | Check each answer against its photo proof. Fix mismatches | [Open](https://rhaveen-sa.github.io/fieldproof-ai/planner) | [127.0.0.1:5173/planner](http://127.0.0.1:5173/planner) |
-| Planner desk, real Reonic visit 1 | See 5 risks worth EUR 8,100 and the asbestos mismatch | [Open](https://rhaveen-sa.github.io/fieldproof-ai/planner?visit=reonic_1) | [127.0.0.1:5173/planner?visit=reonic_1](http://127.0.0.1:5173/planner?visit=reonic_1) |
+| Planner desk (real Reonic visit 1) | Site photos, the filled checklist, proof for each answer, the tile-vs-asbestos conflict and 5 risks worth EUR 8,100. Send the report to Reonic HQ | [Open](https://rhaveen-sa.github.io/fieldproof-ai/planner?visit=reonic_1) | [127.0.0.1:5173/planner?visit=reonic_1](http://127.0.0.1:5173/planner?visit=reonic_1) |
 | Reonic HQ report | See the filled Reonic checklist that HQ gets | [Open](https://rhaveen-sa.github.io/fieldproof-ai/checklist-preview) | [127.0.0.1:5173/checklist-preview](http://127.0.0.1:5173/checklist-preview) |
 
 #### 3. Homeowner Link: for the customer (any phone, no login)
@@ -103,6 +102,7 @@ The homeowner gets this link from the planner (**Generate Optional Customer Chec
 
 | Screen | What it shows | Live app | On the laptop |
 | :--- | :--- | :--- | :--- |
+| Test results | Every test run, stored in ClickHouse | [Open](https://rhaveen-sa.github.io/fieldproof-ai/analytics) | [127.0.0.1:5173/analytics](http://127.0.0.1:5173/analytics) |
 | Stage view | Field App and Office Desk side by side | [Open](https://rhaveen-sa.github.io/fieldproof-ai/stage) | [127.0.0.1:5173/stage](http://127.0.0.1:5173/stage) |
 | Pitch deck | The pitch | [Open](https://rhaveen-sa.github.io/fieldproof-ai/pitch.html) | [127.0.0.1:5173/pitch](http://127.0.0.1:5173/pitch) |
 | Backend API | Every visit the backend holds (developers) | not public | [127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) |
