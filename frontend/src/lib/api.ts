@@ -16,6 +16,7 @@ import type {
   TradeType,
   VisitAuditResult,
   VoiceSpeakResponse,
+  VoiceTranscribeResponse,
 } from "./types";
 
 export const API_BASE =
@@ -470,6 +471,38 @@ export async function submitCustomerCheck(
     visit.conflict_count = 0;
     visit.needs_human_count = 0;
     return { data: visit, source: "mock_fallback" };
+  }
+}
+
+/** Upload the recorded site-visit WAV for Gradium STT (backend chunks it under the 300 s cap). */
+export async function transcribeVoiceNote(
+  audio: Blob | null,
+  options: { language?: string; visitId?: string } = {}
+): Promise<VoiceTranscribeResponse> {
+  const form = new FormData();
+  if (audio && audio.size > 0) form.append("file", audio, "site-visit.wav");
+  form.append("language", options.language ?? "any");
+  if (options.visitId) form.append("visit_id", options.visitId);
+  try {
+    // Long visits upload tens of MB and Gradium processes each 4-min chunk; allow up to 5 min.
+    return await fetchJson<VoiceTranscribeResponse>(
+      "/api/voice/transcribe",
+      { method: "POST", body: form },
+      300000
+    );
+  } catch (err) {
+    return {
+      text: "",
+      segments: [],
+      mode: "offline_fallback",
+      provider: "unreachable",
+      error:
+        typeof navigator !== "undefined" && !navigator.onLine
+          ? "no connection"
+          : err instanceof Error && err.name !== "TypeError"
+            ? err.message
+            : "server unreachable",
+    };
   }
 }
 

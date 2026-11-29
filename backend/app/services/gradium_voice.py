@@ -3,44 +3,243 @@
 from __future__ import annotations
 
 import base64
+import io
+import json
 import logging
+import time
+import wave
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
 
-from backend.app.config import settings
+from backend.app.config import REPO_ROOT, settings
 
 logger = logging.getLogger(__name__)
+
+# Gradium STT sessions are capped at 300 s; stay well below with some headroom.
+STT_CHUNK_SECONDS = 240
+STT_ENDPOINT = "https://api.gradium.ai/api/speech/asr"
+TRANSCRIPT_DIR = REPO_ROOT / "backend" / "data" / "transcripts"
+
+_CONTENT_TYPES = {"wav": "audio/wav", "pcm": "audio/pcm", "opus": "audio/ogg"}
+
+
+def _detect_format(audio_bytes: bytes, filename: str) -> str:
+    if audio_bytes[:4] == b"RIFF" and audio_bytes[8:12] == b"WAVE":
+        return "wav"
+    if audio_bytes[:4] == b"OggS":
+        return "opus"
+    if filename.lower().endswith(".pcm"):
+        return "pcm"
+    return "unsupported"
+
+
+def split_wav(audio_bytes: bytes, max_seconds: int | None = None) -> list[tuple[bytes, float]]:
+    """Split a PCM WAV into <= max_seconds WAV chunks. Returns (wav_bytes, offset_s) pairs."""
+    max_seconds = max_seconds or STT_CHUNK_SECONDS
+    with wave.open(io.BytesIO(audio_bytes), "rb") as src:
+        params = src.getparams()
+        rate = src.getframerate()
+        frames_per_chunk = rate * max_seconds
+        chunks: list[tuple[bytes, float]] = []
+        offset_frames = 0
+        while True:
+            frames = src.readframes(frames_per_chunk)
+            if not frames:
+                break
+            buf = io.BytesIO()
+            with wave.open(buf, "wb") as dst:
+                dst.setparams(params)
+                dst.writeframes(frames)
+            chunks.append((buf.getvalue(), offset_frames / rate))
+            offset_frames += len(frames) // (params.sampwidth * params.nchannels)
+    return chunks
+
+
+def _stt_url() -> str:
+    base = settings.gradium_api_base.rstrip("/")
+    # Accept either the API root (".../api") or a legacy value; always hit /speech/asr.
+    if base.endswith("/api"):
+        return f"{base}/speech/asr"
+    return STT_ENDPOINT
+
+
+async def _gradium_stt_chunk(
+    client: httpx.AsyncClient, audio: bytes, fmt: str, language: str, offset_s: float
+) -> list[dict[str, Any]]:
+    """POST one chunk to Gradium and parse its NDJSON stream into timed segments."""
+    segments: list[dict[str, Any]] = []
+    async with client.stream(
+        "POST",
+        _stt_url(),
+        params={"json_config": json.dumps({"language": language})},
+        headers={"x-api-key": settings.gradium_api_key, "Content-Type": _CONTENT_TYPES[fmt]},
+        content=audio,
+    ) as resp:
+        if resp.status_code != 200:
+            body = (await resp.aread()).decode("utf-8", "replace").strip()
+            detail = "" if body.startswith("<") else f": {body[:200]}"
+            raise RuntimeError(f"Gradium STT HTTP {resp.status_code}{detail}")
+        async for line in resp.aiter_lines():
+            if not line.strip():
+                continue
+            msg = json.loads(line)
+            kind = msg.get("type")
+            if kind == "text":
+                segments.append(
+                    {
+                        "text": msg.get("text", ""),
+                        "start_s": round(offset_s + float(msg.get("start_s", 0.0)), 2),
+                        "stop_s": None,
+                    }
+                )
+            elif kind == "end_text" and segments and segments[-1]["stop_s"] is None:
+                segments[-1]["stop_s"] = round(offset_s + float(msg.get("stop_s", 0.0)), 2)
+            elif kind == "error":
+                raise RuntimeError(f"Gradium STT error: {msg.get('message')}")
+    return segments
+
+
+# Gradium STT supports these; "any" lets the model pick per utterance.
+SUPPORTED_LANGUAGES = {"en", "de", "fr", "es", "pt"}
+
+_STOPWORDS: dict[str, set[str]] = {
+    "de": {"der", "die", "das", "und", "ist", "nicht", "kein", "keine", "ein", "eine", "mit", "auf",
+           "im", "zu", "den", "dem", "es", "ich", "wir", "auch", "noch", "hier", "vom", "für", "sind"},
+    "en": {"the", "and", "is", "not", "no", "a", "an", "with", "on", "in", "to", "of", "it", "we",
+           "there", "this", "that", "are", "has", "have", "for", "from", "be"},
+    "fr": {"le", "la", "les", "et", "est", "pas", "un", "une", "avec", "sur", "dans", "de", "des",
+           "du", "il", "nous", "ce", "qui", "que", "pour", "sont"},
+    "es": {"el", "la", "los", "las", "y", "es", "no", "un", "una", "con", "en", "de", "del", "que",
+           "hay", "por", "para", "está", "son", "se"},
+    "pt": {"o", "a", "os", "as", "e", "é", "não", "um", "uma", "com", "em", "de", "do", "da", "que",
+           "tem", "para", "por", "são", "está"},
+}
+
+
+def detect_language(text: str) -> dict[str, Any]:
+    """Cheap stopword vote over Gradium's supported languages. Returns code + share per language."""
+    words = [w.strip(".,;:!?\"'()").lower() for w in text.split()]
+    words = [w for w in words if w]
+    scores = {lang: sum(w in stop for w in words) for lang, stop in _STOPWORDS.items()}
+    total = sum(scores.values())
+    if total < 2:
+        return {"code": "unknown", "confidence": 0.0, "scores": {}}
+    best = max(scores, key=lambda k: scores[k])
+    shares = {k: round(v / total, 2) for k, v in scores.items() if v}
+    return {"code": best, "confidence": shares[best], "scores": shares}
+
+
+def group_segments(words: list[dict[str, Any]], max_gap_s: float = 1.0) -> list[dict[str, Any]]:
+    """Merge Gradium's word-level segments into sentence lines (split on . ? ! or pauses)."""
+    lines: list[dict[str, Any]] = []
+    current: dict[str, Any] | None = None
+    for w in sorted(words, key=lambda s: s["start_s"]):
+        text = w["text"].strip()
+        if not text:
+            continue
+        gap = (
+            current is not None
+            and current["stop_s"] is not None
+            and w["start_s"] - current["stop_s"] > max_gap_s
+        )
+        if current is None or gap:
+            if current is not None:
+                lines.append(current)
+            current = {"text": text, "start_s": w["start_s"], "stop_s": w["stop_s"]}
+        else:
+            current["text"] = f"{current['text']} {text}"
+            current["stop_s"] = w["stop_s"] if w["stop_s"] is not None else current["stop_s"]
+        if text[-1] in ".?!":
+            lines.append(current)
+            current = None
+    if current is not None:
+        lines.append(current)
+    for line in lines:
+        line["text"] = line["text"][0].upper() + line["text"][1:]
+    return lines
+
+
+def finalize_transcript(words: list[dict[str, Any]], requested_language: str) -> dict[str, Any]:
+    """Shared shape for POST and streaming results: sentence lines, raw words, detected language."""
+    lines = group_segments(words)
+    text = " ".join(line["text"] for line in lines)
+    return {
+        "text": text,
+        "segments": lines,
+        "words": sorted((w for w in words if w["text"].strip()), key=lambda s: s["start_s"]),
+        "language": requested_language,
+        "detected_language": detect_language(text),
+    }
+
+
+def normalize_language(language: str | None) -> str:
+    lang = (language or "any").strip().lower()
+    return lang if lang in SUPPORTED_LANGUAGES or lang == "any" else "any"
+
+
+def save_transcript(record: dict[str, Any]) -> str | None:
+    try:
+        TRANSCRIPT_DIR.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+        name = f"{record.get('visit_id') or 'visit'}-{stamp}.json"
+        path = TRANSCRIPT_DIR / name
+        path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+        return str(path.relative_to(REPO_ROOT))
+    except OSError as exc:
+        logger.warning("Could not save transcript log: %s", exc)
+        return None
 
 
 async def transcribe_voice_note(
     audio_bytes: bytes,
-    filename: str = "note.webm",
+    filename: str = "note.wav",
     fallback_text: str = "",
+    language: str = "any",
+    visit_id: str | None = None,
 ) -> dict[str, Any]:
-    """Transcribe field audio via Gradium STT when key is set, else return clean fallback."""
-    if settings.gradium_api_key and audio_bytes:
+    """Transcribe site-visit audio via Gradium STT (WAV/PCM/Ogg-Opus), chunked under the 300 s cap.
+
+    Every successful transcript is also written to backend/data/transcripts/ as JSON.
+    Without a key (or on failure) returns the fallback text so the workflow stays runnable.
+    """
+    language = normalize_language(language)
+    fmt = _detect_format(audio_bytes, filename) if audio_bytes else "none"
+    error: str | None = None
+
+    if settings.gradium_api_key and fmt in _CONTENT_TYPES:
+        started = time.perf_counter()
         try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
-                resp = await client.post(
-                    f"{settings.gradium_api_base.rstrip('/')}/audio/transcriptions",
-                    headers={"Authorization": f"Bearer {settings.gradium_api_key}"},
-                    files={"file": (filename, audio_bytes, "audio/webm")},
-                )
-                if resp.status_code == 200:
-                    data = resp.json()
-                    return {
-                        "text": data.get("text", ""),
-                        "mode": "gradium_live",
-                        "provider": "gradium",
-                    }
-        except (httpx.HTTPError, ValueError) as exc:
-            logger.warning("Gradium voice call failed; using offline fallback: %s", exc)
+            chunks = split_wav(audio_bytes) if fmt == "wav" else [(audio_bytes, 0.0)]
+            segments: list[dict[str, Any]] = []
+            async with httpx.AsyncClient(timeout=httpx.Timeout(180.0, connect=10.0)) as client:
+                for chunk, offset in chunks:
+                    segments.extend(await _gradium_stt_chunk(client, chunk, fmt, language, offset))
+            result: dict[str, Any] = {
+                **finalize_transcript(segments, language),
+                "chunks": len(chunks),
+                "latency_ms": int((time.perf_counter() - started) * 1000),
+                "mode": "gradium_live",
+                "provider": "gradium",
+            }
+            result["log_path"] = save_transcript({**result, "visit_id": visit_id, "audio_bytes": len(audio_bytes)})
+            return result
+        except (httpx.HTTPError, ValueError, RuntimeError, wave.Error) as exc:
+            error = str(exc)
+            logger.warning("Gradium STT failed; using offline fallback: %s", exc)
+    elif not settings.gradium_api_key:
+        error = "GRADIUM_API_KEY not set"
+    elif audio_bytes:
+        error = f"Unsupported audio format for Gradium ({filename}); send WAV, PCM or Ogg/Opus"
 
     return {
-        "text": fallback_text or "ZSK alt, Diazed Schraubsicherungen, kein SLS, HAK noch nicht fotografiert.",
+        "text": fallback_text,
+        "segments": [],
+        "language": language,
         "mode": "offline_fallback",
         "provider": "gradium-offline-fallback",
+        "error": error,
     }
 
 

@@ -66,7 +66,7 @@ export function SurfaceShell({
 
         <nav
           aria-label="FieldProof modes"
-          className="border-t border-border-subtle"
+          className="hidden border-t border-border-subtle md:block"
         >
           <div className={cn("mx-auto flex overflow-x-auto px-4", width)}>
             {NAV_ITEMS.map(({ mode: itemMode, label, to }, i) => {

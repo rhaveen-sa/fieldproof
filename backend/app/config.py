@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-4-neon"
 
     gradium_api_key: str = ""
-    gradium_api_base: str = "https://api.gradium.ai/v1"
+    gradium_api_base: str = "https://api.gradium.ai/api"
 
     tavily_api_key: str = ""
 

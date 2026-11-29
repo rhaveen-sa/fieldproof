@@ -45,6 +45,7 @@ llama.cpp-src/
 *.chdb
 backend/data/chdb/
 backend/data/uploads/
+backend/data/transcripts/
 .tavily/
 
 # OS and IDE

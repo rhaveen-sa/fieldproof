@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Volume2 } from "lucide-react";
-import { CaptureButton, StatusBadge, SurfaceShell } from "@/design-system";
+import { CaptureButton, SurfaceShell } from "@/design-system";
 import { ReonicHqExportBar } from "@/features/shared/ReonicHqExportBar";
-import { isLoopbackApiBase, postOfflineAuditPhoto, speakAlert, syncQueuedPhotoToBackend } from "@/lib/api";
+import {
+  isLoopbackApiBase,
+  postOfflineAuditPhoto,
+  syncQueuedPhotoToBackend,
+  transcribeVoiceNote,
+} from "@/lib/api";
 import {
   analyzePhotoQualityInBrowser,
   createSyntheticDemoPhoto,
@@ -18,8 +22,18 @@ import {
   type QueuedCapture,
 } from "@/lib/offlineQueue";
 import { ALL_TRADES, getHazardMeta, TRADE_META } from "@/lib/tradeHazardMeta";
-import type { OfflineAuditEnvelope, PhotoAction, TradeType } from "@/lib/types";
+import type {
+  OfflineAuditEnvelope,
+  PhotoAction,
+  TradeType,
+  TranscriptSegment,
+  VoiceTranscribeResponse,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { DeviceDictation, isDeviceDictationAvailable, type DictationLanguage } from "./deviceDictation";
+import { LiveTranscriptionStream } from "./liveTranscription";
+import { StartInspection } from "./StartInspection";
+import { useVoiceRecorder } from "./useVoiceRecorder";
 
 const REQUIRED_SLOTS_BY_TRADE: Record<TradeType, string[]> = {
   PV: [
@@ -89,7 +103,6 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   const [capturedSlots, setCapturedSlots] = useState<string[]>(["photos_roof_surfaces"]);
   const [fieldNote, setFieldNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [speaking, setSpeaking] = useState(false);
   const [latest, setLatest] = useState<AuditLogEntry | null>(null);
   const [history, setHistory] = useState<AuditLogEntry[]>([]);
   const [isOnline, setIsOnline] = useState<boolean>(
@@ -100,6 +113,32 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [resolvedConflicts, setResolvedConflicts] = useState<string[]>([]);
   const [onSiteSigned, setOnSiteSigned] = useState(false);
+  const [phase, setPhase] = useState<"start" | "inspecting">("start");
+  const [starting, setStarting] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [recordingNotice, setRecordingNotice] = useState<string | null>(null);
+  const [transcript, setTranscript] = useState<VoiceTranscribeResponse | null>(null);
+  const audioRef = useRef<Blob | null>(null);
+  const liveRef = useRef<LiveTranscriptionStream | null>(null);
+  const dictationRef = useRef<DeviceDictation | null>(null);
+  const partialAudioRef = useRef<Blob | null>(null);
+  const deviceSegmentsRef = useRef<TranscriptSegment[]>([]);
+  const liveWordsRef = useRef<TranscriptSegment[]>([]);
+  const startedAtRef = useRef(0);
+  const offlineRef = useRef(false);
+  const recActiveRef = useRef(false);
+  const [recActive, setRecActive] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [dictationLang, setDictationLang] = useState<DictationLanguage>(() =>
+    typeof navigator !== "undefined" && navigator.language?.toLowerCase().startsWith("en") ? "en" : "de"
+  );
+  const recorder = useVoiceRecorder();
+
+  useEffect(() => {
+    if (!recActive) return;
+    const id = window.setInterval(() => setElapsedMs(Date.now() - startedAtRef.current), 250);
+    return () => window.clearInterval(id);
+  }, [recActive]);
 
   useEffect(() => {
     void listQueuedCaptures().then(setQueued);
@@ -124,7 +163,6 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
     [requiredSlots, capturedSlots]
   );
 
-  const exitReady = missingSlots.length === 0;
   const capturedCount = requiredSlots.length - missingSlots.length;
 
   const activeConflicts = useMemo(
@@ -187,6 +225,9 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         };
       }),
       field_note: fieldNote || null,
+      transcript: transcript?.mode === "gradium_live"
+        ? { text: transcript.text, segments: transcript.segments ?? [], language: transcript.language }
+        : null,
       compliance_flags: collectedHazards,
       total_compliance_risk_eur: collectedHazards.reduce((s, h) => s + (h.risk_eur || 0), 0),
       customer_signature: {
@@ -195,7 +236,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
         mode: onSiteSigned ? "on_site_tablet_confirmation" : "pending_human_signature",
       },
     };
-  }, [trades, missingSlots, activeConflicts.length, onSiteSigned, requiredSlots, capturedSlots, history, fieldNote, collectedHazards]);
+  }, [trades, missingSlots, activeConflicts.length, onSiteSigned, requiredSlots, capturedSlots, history, fieldNote, collectedHazards, transcript]);
 
   const toggleTrade = (trade: TradeType) => {
     setTrades((prev) => {
@@ -213,7 +254,9 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   const runPhotoAudit = async (file: File, noteOverride?: string, visualTag?: string) => {
     setBusy(true);
     try {
-      const effectiveNote = noteOverride ?? fieldNote;
+      const spoken = transcript?.text ?? liveWordsRef.current.map((w) => w.text.trim()).join(" ");
+      const liveNote = [fieldNote, spoken].filter(Boolean).join("; ");
+      const effectiveNote = noteOverride ?? liveNote;
       const quality = await analyzePhotoQualityInBrowser(file);
       const { data: envelope, source } = await postOfflineAuditPhoto({
         file,
@@ -304,483 +347,533 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
     await runPhotoAudit(file, suggestedNote, visualTag);
   };
 
-  const handleSpeak = async (text: string) => {
-    setSpeaking(true);
-    try {
-      await speakAlert(text);
-    } finally {
-      setSpeaking(false);
-    }
-  };
-
   const progressPct = Math.round((capturedCount / Math.max(1, requiredSlots.length)) * 100);
   const firstMissing = missingSlots[0];
   const latestAudit = latest?.envelope.audit;
 
-  const qualityRows = latest
-    ? [
-        {
-          label: "Blur var",
-          value: String(latest.quality.blur_score),
-          ok: latest.quality.blur_ok,
-          fail: "BLUR",
-        },
-        {
-          label: "Glare",
-          value: `${(latest.quality.glare_ratio * 100).toFixed(1)}%`,
-          ok: latest.quality.glare_ok,
-          fail: "GLARE",
-        },
-        {
-          label: "Bright",
-          value: String(latest.quality.brightness_mean),
-          ok: latest.quality.brightness_ok,
-          fail: "DARK",
-        },
-      ]
-    : [];
+  const startOfflineCapture = async (startedAt: number, lang: DictationLanguage) => {
+    if (await isDeviceDictationAvailable()) {
+      const dictation = new DeviceDictation(lang, startedAt);
+      if (await dictation.start()) {
+        dictationRef.current = dictation;
+        setRecordingNotice("No signal. Using the phone's own dictation.");
+        return true;
+      }
+    }
+    return false;
+  };
+
+  /** Gradium unreachable (at start or mid-visit): switch to phone dictation, else keep the WAV for later. */
+  const goOffline = async () => {
+    if (offlineRef.current || !recActiveRef.current) return;
+    offlineRef.current = true;
+    liveRef.current = null;
+    if (await isDeviceDictationAvailable()) {
+      // Native recognizers need the mic to themselves: keep the audio captured so far, then hand over.
+      const rec = await recorder.stop();
+      partialAudioRef.current = rec.audio;
+      if (await startOfflineCapture(startedAtRef.current, dictationLang)) return;
+    }
+    setRecordingNotice("No signal. Recording is kept and transcribed when you're back online.");
+  };
+
+  const handleStart = async (withRecording: boolean) => {
+    setStarting(true);
+    setRecordingNotice(null);
+    try {
+      if (withRecording) {
+        const startedAt = Date.now();
+        startedAtRef.current = startedAt;
+        liveWordsRef.current = [];
+        partialAudioRef.current = null;
+        deviceSegmentsRef.current = [];
+        const offline = typeof navigator !== "undefined" && !navigator.onLine;
+        offlineRef.current = offline;
+
+        let ok = false;
+        if (offline) {
+          ok = await startOfflineCapture(startedAt, dictationLang);
+          if (!ok) {
+            ok = await recorder.start();
+            if (ok) setRecordingNotice("No signal. Recording is kept and transcribed when you're back online.");
+          }
+        } else {
+          const live = new LiveTranscriptionStream({
+            language: dictationLang,
+            onSegment: (seg) => {
+              liveWordsRef.current.push(seg);
+            },
+            onError: () => void goOffline(),
+          });
+          ok = await recorder.start((pcm) => live.send(pcm));
+          if (ok) {
+            liveRef.current = live;
+            live.start();
+          }
+        }
+        if (ok) {
+          recActiveRef.current = true;
+          setRecActive(true);
+          setElapsedMs(0);
+        } else {
+          setRecordingNotice("Microphone unavailable. Continuing without recording.");
+        }
+      }
+      setPhase("inspecting");
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  /** Merge Gradium (from WAV upload or live words) with any phone-dictation lines. */
+  const runTranscription = async () => {
+    const deviceSegments = deviceSegmentsRef.current;
+    const audio = audioRef.current;
+    setTranscribing(true);
+    try {
+      let gradium: VoiceTranscribeResponse | null = null;
+      if (audio) {
+        const res = await transcribeVoiceNote(audio, { language: dictationLang });
+        if (res.mode === "gradium_live") {
+          gradium = res;
+          audioRef.current = null;
+        } else {
+          gradium = res; // carries the error message
+        }
+      }
+      const gradiumOk = gradium?.mode === "gradium_live";
+      let gradiumSegments: TranscriptSegment[] = gradiumOk ? (gradium?.segments ?? []) : [];
+      if (!gradiumOk && liveWordsRef.current.length) {
+        const words = liveWordsRef.current;
+        gradiumSegments = [
+          {
+            text: words.map((w) => w.text.trim()).join(" "),
+            start_s: words[0].start_s,
+            stop_s: words[words.length - 1].stop_s,
+          },
+        ];
+      }
+      const segments = [...gradiumSegments, ...deviceSegments].sort((a, b) => a.start_s - b.start_s);
+      if (segments.length === 0) {
+        if (gradiumOk) setRecordingNotice(null);
+        setTranscript(
+          gradium ?? { text: "", segments: [], mode: "offline_fallback", provider: "none", error: "Nothing was transcribed" }
+        );
+        return;
+      }
+      if (!audioRef.current) setRecordingNotice(null);
+      setTranscript({
+        ...(gradiumOk ? gradium : {}),
+        text: segments.map((seg) => seg.text).join(" "),
+        segments,
+        mode: gradiumOk ? "gradium_live" : "device_dictation",
+        provider: gradiumOk ? "gradium" : "device",
+        // Surface that a Gradium pass is still pending for the recorded part.
+        error: audioRef.current ? (gradium?.error ?? "Gradium unreachable") : null,
+      });
+    } finally {
+      setTranscribing(false);
+    }
+  };
+
+  const handleStopRecording = async () => {
+    recActiveRef.current = false;
+    setRecActive(false);
+    const rec = recorder.status === "recording" ? await recorder.stop() : null;
+    const dictation = dictationRef.current;
+    dictationRef.current = null;
+    const live = liveRef.current;
+    liveRef.current = null;
+
+    setTranscribing(true);
+    try {
+      deviceSegmentsRef.current = dictation ? await dictation.stop() : [];
+      const streamed = live ? await live.finish() : null;
+      if (streamed && deviceSegmentsRef.current.length === 0) {
+        setRecordingNotice(null);
+        setTranscript(streamed);
+        return;
+      }
+      if (live?.error) console.warn("Live transcription failed, falling back:", live.error);
+    } finally {
+      setTranscribing(false);
+    }
+    // Stream failed or we were offline: upload whatever audio we kept, plus phone-dictation lines.
+    audioRef.current = rec?.audio ?? partialAudioRef.current;
+    partialAudioRef.current = null;
+    await runTranscription();
+  };
+
+  const recording = recActive;
+  const transcriptFailed = transcript !== null && transcript.mode === "offline_fallback";
+  const transcriptPending = transcript !== null && !transcriptFailed && Boolean(transcript.error) && Boolean(audioRef.current);
+
+  if (phase === "start") {
+    const start = (
+      <StartInspection
+        embedded={embedded}
+        starting={starting}
+        language={dictationLang}
+        onLanguageChange={setDictationLang}
+        onStart={(r) => void handleStart(r)}
+      />
+    );
+    if (embedded) return start;
+    return (
+      <SurfaceShell mode="worker" surfaceOverride="light">
+        {start}
+      </SurfaceShell>
+    );
+  }
 
   const content = (
-    <div className="space-y-10">
-      {!embedded && (
-        <ReonicHqExportBar
-          activeStep={1}
-          compact
-          missingCount={missingSlots.length}
-          conflictCount={activeConflicts.length}
-          signaturePendingCount={onSiteSigned ? 0 : 1}
-          reportFilename="fieldproof-onsite-reonic-report.json"
-          buildReportPayload={buildOnSiteReonicPayload}
-          optionalFollowUpAction={
-            <Link
-              to="/verify/demo"
-              className="fp-label border border-border px-2.5 py-1 text-ink no-underline transition-colors duration-150 hover:border-ink"
-            >
-              Customer link →
-            </Link>
-          }
-        />
-      )}
-
-      {/* Connectivity + offline sync queue */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-2">
-        <StatusBadge
-          status={isOnline ? "live" : "offline"}
-          label={isOnline ? "Online · ready to sync" : "Offline · local queue"}
-        />
-        {queued.length > 0 && (
+    <div className="flex flex-col gap-10">
+      {/* Recording state */}
+      <div className="flex items-center justify-between gap-3">
+        {recording ? (
+          <p className="fp-label flex items-center gap-2 text-ink">
+            <span aria-hidden="true" className="h-2.5 w-2.5 animate-pulse rounded-full bg-[var(--fp-danger)]" />
+            Recording · {formatElapsed(elapsedMs)}
+          </p>
+        ) : (
+          <p className="fp-label text-ink-muted">
+            {transcribing ? "Transcribing…" : "Not recording"}
+          </p>
+        )}
+        {recording && (
           <button
             type="button"
-            disabled={syncing || (!isOnline && !isLoopbackApiBase())}
-            onClick={() => void handleSyncQueue()}
-            className="fp-label h-10 border border-ink bg-ink px-3 text-surface transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
+            onClick={() => void handleStopRecording()}
+            className="fp-label min-h-[44px] px-2 text-ink underline-offset-4 hover:underline"
           >
-            {syncing ? "Syncing…" : `Sync queue · ${queued.length}`}
+            Stop
           </button>
         )}
-        {syncNotice && <p className="fp-micro w-full text-ink-muted">{syncNotice}</p>}
       </div>
-      {/* 01 — Exit gate */}
-      <section aria-labelledby="fp-exit-gate">
-        <SectionHeader
-          index={1}
-          id="fp-exit-gate"
-          label="Basement exit gate"
-          aside={
-            <StatusBadge
-              status={exitReady ? "ok" : "missing"}
-              label={exitReady ? "Cleared" : `${missingSlots.length} missing`}
-            />
-          }
-        />
+      {recordingNotice && <p className="-mt-8 text-sm text-ink-muted">{recordingNotice}</p>}
 
-        <div className="flex items-end justify-between gap-4 pt-4">
-          <p className="fp-display text-[5.5rem] text-ink">
-            {capturedCount}
-            <span className="text-ink-muted">/{requiredSlots.length}</span>
-          </p>
-          <p className="fp-label pb-2 text-right text-ink-muted">
-            Required
-            <br />
-            slots · {progressPct}%
-          </p>
-        </div>
-
-        {/* Segmented readiness bar: ink = captured, orange = next, hairline = open */}
+      {/* Progress */}
+      <div>
+        <p className="fp-display text-[5rem] text-ink">
+          {capturedCount}
+          <span className="text-ink-muted">/{requiredSlots.length}</span>
+        </p>
+        <p className="fp-label mt-2 text-ink-muted">Photos taken</p>
         <div
-          className="mt-3 flex gap-1"
+          className="mt-4 h-1.5 w-full bg-surface-muted"
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={requiredSlots.length}
           aria-valuenow={capturedCount}
-          aria-label="Required slots captured"
+          aria-label="Required photos captured"
         >
-          {requiredSlots.map((slot) => (
-            <span
-              key={slot}
-              className={cn(
-                "h-3 flex-1",
-                capturedSlots.includes(slot)
-                  ? "bg-ink"
-                  : slot === firstMissing
-                    ? "bg-accent"
-                    : "border border-border-subtle"
-              )}
-            />
-          ))}
+          <div
+            className="h-full bg-ink transition-[width] duration-300"
+            style={{ width: `${progressPct}%` }}
+          />
         </div>
+        <p className="mt-5 text-lg leading-snug text-ink">
+          {firstMissing ? (
+            <>
+              <span className="text-ink-muted">Next: </span>
+              {humanizeSlot(firstMissing)}
+            </>
+          ) : (
+            "All photos taken."
+          )}
+        </p>
+      </div>
 
-        {/* Trades */}
-        <div className="mt-6 flex flex-wrap gap-2">
-          {ALL_TRADES.map((trade) => {
-            const active = trades.includes(trade);
-            const meta = TRADE_META[trade];
-            return (
-              <button
-                key={trade}
-                type="button"
-                aria-pressed={active}
-                title={`${trade}: ${meta.description}`}
-                onClick={() => toggleTrade(trade)}
+      {/* Latest result */}
+      {latest && latestAudit && (
+        <div className="space-y-4">
+          <div className="flex items-center gap-4">
+            <img
+              src={latest.previewUrl}
+              alt={latest.filename}
+              className="h-16 w-16 shrink-0 object-cover"
+            />
+            <div className="min-w-0">
+              <p
                 className={cn(
-                  "fp-label h-10 border px-3 transition-colors duration-150",
-                  active
-                    ? "border-ink bg-ink text-surface"
-                    : "border-border-subtle text-ink-muted hover:border-ink hover:text-ink"
+                  "text-xl font-bold leading-tight tracking-[-0.02em]",
+                  latestAudit.photo_action === "ACCEPT" ? "text-ink" : "text-accent-text"
                 )}
               >
-                {meta.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Slot list */}
-        <ol className="mt-6 border-t border-border">
-          {requiredSlots.map((slot, i) => {
-            const done = capturedSlots.includes(slot);
-            const next = slot === firstMissing;
-            return (
-              <li
-                key={slot}
-                className="grid grid-cols-[2.5rem_1fr_auto] items-center gap-2 border-b border-border-subtle py-3"
-              >
-                <span className="fp-label tabular-nums text-ink-muted">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <span
-                  className={cn(
-                    "truncate font-mono text-[13px]",
-                    done ? "text-ink-muted line-through decoration-1" : "text-ink"
-                  )}
-                >
-                  {slot}
-                </span>
-                <span
-                  className={cn(
-                    "fp-label",
-                    done ? "text-status-filled" : next ? "text-accent-text" : "text-ink-muted"
-                  )}
-                >
-                  {done ? "■ Filled" : next ? "→ Next" : "□ Open"}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-      </section>
-
-      {/* 02 — Field note */}
-      <section aria-labelledby="fp-field-note">
-        <SectionHeader
-          index={2}
-          id="fp-field-note"
-          label="Field note · shorthand"
-          aside={
-            fieldNote ? (
-              <button
-                type="button"
-                onClick={() => setFieldNote("")}
-                className="fp-label text-ink-muted underline-offset-4 hover:text-ink hover:underline"
-              >
-                Clear ×
-              </button>
-            ) : null
-          }
-        />
-
-        <div className="mt-4 flex flex-wrap gap-2">
-          {SHORTHAND_CHIPS.map((chip) => (
-            <button
-              key={chip.code}
-              type="button"
-              title={chip.snippet}
-              onClick={() => appendChip(chip.snippet)}
-              className={cn(
-                "fp-label inline-flex h-10 items-center gap-2 border px-3 text-ink transition-colors duration-150 hover:border-ink active:bg-ink active:text-surface",
-                chip.ruleBadge ? "border-[var(--fp-status-hazard)]" : "border-border-subtle"
-              )}
-            >
-              <span>+{chip.code}</span>
-              {chip.ruleBadge && (
-                <span className="rounded bg-surface-muted px-1 py-0.5 text-[10px] font-semibold text-status-hazard">
-                  {chip.ruleBadge}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-
-        <label htmlFor="fp-note" className="fp-micro mt-4 block text-ink-muted">
-          Note
-        </label>
-        <textarea
-          id="fp-note"
-          rows={3}
-          value={fieldNote}
-          onChange={(e) => setFieldNote(e.target.value)}
-          placeholder="ZSK alt, kein SLS, HAK verplombt…"
-          className="mt-1 w-full resize-none border border-border bg-transparent px-3 py-2 font-mono text-sm text-ink placeholder:text-ink-muted focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-[var(--fp-accent)]"
-        />
-
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          onChange={handleFileChange}
-          className="hidden"
-        />
-
-        <p className="fp-micro mt-6 text-ink-muted">Test photos · runs on-device blur / glare / brightness QA</p>
-        <div className="mt-2 grid grid-cols-2 gap-px border border-border-subtle bg-border-subtle">
-          {DEMO_SAMPLES.map((sample, i) => (
-            <button
-              key={sample.kind}
-              type="button"
-              disabled={busy}
-              onClick={() => handleDemoSample(sample.kind)}
-              className="flex min-h-[48px] items-center gap-2 bg-surface px-3 py-2 text-left text-sm text-ink transition-colors duration-150 hover:bg-surface-muted disabled:text-ink-muted"
-            >
-              <span className="fp-micro tabular-nums text-ink-muted">
-                {String.fromCharCode(65 + i)}
-              </span>
-              <span className="truncate">{sample.label}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {/* 03 — Audit result */}
-      {latest && latestAudit && (
-        <section aria-labelledby="fp-result">
-          <SectionHeader
-            index={3}
-            id="fp-result"
-            label="Audit result"
-            aside={
-              <span className="fp-micro text-ink-muted">
-                {latest.envelope.engine_mode === "distil_slm" ? "Edge SLM" : "Rule engine"} ·{" "}
-                {latest.envelope.latency_ms}ms
-              </span>
-            }
-          />
-
-          <div className="mt-5 grid grid-cols-[7rem_1fr] gap-4">
-            <div className="fp-crop" data-tone={latest.quality.usable ? undefined : "alert"}>
-              <img
-                src={latest.previewUrl}
-                alt={latest.filename}
-                className="h-28 w-28 object-cover"
-              />
-            </div>
-            <div className="min-w-0 space-y-2">
-              <p className="fp-micro text-ink-muted">Slot</p>
-              <p className="truncate font-mono text-[13px] text-ink">{latestAudit.assigned_slot}</p>
-              <h2 className="text-[1.75rem] font-bold leading-[1.05] tracking-[-0.03em] text-ink">
                 {ACTION_COPY[latestAudit.photo_action]}
-              </h2>
-              <StatusBadge
-                status={latestAudit.photo_action === "ACCEPT" ? "ok" : "conflict"}
-                label={latestAudit.photo_action.replace(/_/g, " ")}
-              />
+              </p>
+              <p className="mt-1 truncate text-sm text-ink-muted">
+                {humanizeSlot(latestAudit.assigned_slot)}
+              </p>
             </div>
           </div>
 
-          {/* Photo QA — spec-sheet table */}
-          <table className="mt-6 w-full border-collapse">
-            <thead>
-              <tr className="bg-ink text-surface">
-                <th className="fp-micro px-2 py-1.5 text-left font-medium">Check</th>
-                <th className="fp-micro px-2 py-1.5 text-right font-medium">Value</th>
-                <th className="fp-micro px-2 py-1.5 text-right font-medium">Result</th>
-              </tr>
-            </thead>
-            <tbody>
-              {qualityRows.map((row) => (
-                <tr key={row.label} className="border-b border-border-subtle">
-                  <td className="fp-label px-2 py-2 text-ink-muted">{row.label}</td>
-                  <td className="px-2 py-2 text-right font-mono text-[13px] tabular-nums text-ink">
-                    {row.value}
-                  </td>
-                  <td
+          {latestAudit.hazards.map((h) => {
+            const meta = getHazardMeta(h.code, h.rule);
+            return (
+              <div key={h.code} className="flex gap-3">
+                <span aria-hidden="true" className="fp-hazard-stripes w-1.5 shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-base font-semibold text-ink">▲ {meta.shortTitle}</p>
+                  <p className="mt-0.5 text-sm leading-snug text-ink-muted">
+                    {h.reason} · €{h.risk_eur.toLocaleString()}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+
+          {latestAudit.source_conflict.has_conflict && !resolvedConflicts.includes(latest.id) && (
+            <div className="space-y-2">
+              <p className="text-sm leading-snug text-ink">
+                <span className="font-semibold text-status-conflict">≠ Said vs. shows: </span>
+                {latestAudit.source_conflict.detail}
+              </p>
+              <button
+                type="button"
+                onClick={() => setResolvedConflicts((prev) => [...prev, latest.id])}
+                className="fp-label min-h-[44px] text-ink underline underline-offset-4"
+              >
+                Trust the photo
+              </button>
+            </div>
+          )}
+
+          <p className="text-base leading-snug text-ink-muted">{latestAudit.spoken_prompt}</p>
+        </div>
+      )}
+
+      {/* Transcript (after recording ends) */}
+      {transcriptFailed && (
+        <div className="space-y-2">
+          <p className="text-sm leading-snug text-ink-muted">
+            Transcription failed{transcript?.error ? `: ${transcript.error}` : "."} The recording is
+            kept on this phone.
+          </p>
+          {audioRef.current && (
+            <button
+              type="button"
+              disabled={transcribing}
+              onClick={() => void runTranscription()}
+              className="fp-label min-h-[44px] text-ink underline underline-offset-4 disabled:text-ink-muted"
+            >
+              {transcribing ? "Transcribing…" : "Try again"}
+            </button>
+          )}
+        </div>
+      )}
+      {transcript && !transcriptFailed && (
+        <details className="group">
+          <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-3">
+            <span className="fp-label text-ink">Transcript</span>
+            <span className="fp-label text-ink-muted">
+              {transcript.detected_language && transcript.detected_language.code !== "unknown" && (
+                <span
+                  className="mr-2"
+                  title={`Detected language · ${Math.round(transcript.detected_language.confidence * 100)}%`}
+                >
+                  {LANGUAGE_NAMES[transcript.detected_language.code] ?? transcript.detected_language.code.toUpperCase()} ·
+                </span>
+              )}
+              {(transcript.segments ?? []).length} lines
+              <span className="ml-2 group-open:hidden">+</span>
+              <span className="ml-2 hidden group-open:inline">−</span>
+            </span>
+          </summary>
+          <ol className="mt-3 space-y-3">
+            {(transcript.segments ?? []).length > 0 ? (
+              transcript.segments!.map((seg, i) => (
+                <li key={i} className="grid grid-cols-[3rem_1fr] gap-2 text-base leading-snug text-ink">
+                  <span className="fp-label pt-0.5 tabular-nums text-ink-muted">
+                    {formatElapsed(seg.start_s * 1000)}
+                  </span>
+                  <span>
+                    {seg.text}
+                    {seg.source === "device" && (
+                      <span className="fp-micro ml-2 align-middle text-ink-muted">Phone</span>
+                    )}
+                  </span>
+                </li>
+              ))
+            ) : (
+              <li className="text-base text-ink-muted">{transcript.text || "No speech detected."}</li>
+            )}
+          </ol>
+        </details>
+      )}
+      {transcriptPending && (
+        <div className="-mt-6 space-y-1">
+          <p className="text-sm leading-snug text-ink-muted">
+            Part of this visit was transcribed offline. The recording is kept on this phone.
+          </p>
+          <button
+            type="button"
+            disabled={transcribing}
+            onClick={() => void runTranscription()}
+            className="fp-label min-h-[44px] text-ink underline underline-offset-4 disabled:text-ink-muted"
+          >
+            {transcribing ? "Transcribing…" : "Transcribe with Gradium"}
+          </button>
+        </div>
+      )}
+
+      {/* Everything else, out of the way */}
+      <details className="group">
+        <summary className="fp-label flex min-h-[44px] cursor-pointer list-none items-center text-ink-muted hover:text-ink">
+          <span className="group-open:hidden">More options +</span>
+          <span className="hidden group-open:inline">Fewer options −</span>
+        </summary>
+
+        <div className="mt-4 space-y-8">
+          <div>
+            <p className="fp-micro text-ink-muted">Trades</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {ALL_TRADES.map((trade) => {
+                const active = trades.includes(trade);
+                return (
+                  <button
+                    key={trade}
+                    type="button"
+                    aria-pressed={active}
+                    title={TRADE_META[trade].description}
+                    onClick={() => toggleTrade(trade)}
                     className={cn(
-                      "fp-label px-2 py-2 text-right",
-                      row.ok ? "text-status-ok" : "text-status-conflict"
+                      "fp-label h-10 px-3 transition-colors duration-150",
+                      active ? "bg-ink text-surface" : "bg-surface-muted text-ink-muted hover:text-ink"
                     )}
                   >
-                    {row.ok ? "✓ OK" : `≠ ${row.fail}`}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          {/* Hazards */}
-          {latestAudit.hazards.length > 0 && (
-            <div className="mt-6 space-y-3">
-              {latestAudit.hazards.map((h) => {
-                const meta = getHazardMeta(h.code, h.rule);
-                return (
-                  <div key={h.code} className="flex border border-border">
-                    <span aria-hidden="true" className="fp-hazard-stripes w-3 shrink-0" />
-                    <div className="min-w-0 flex-1 space-y-1 p-3">
-                      <p className="fp-label text-ink">
-                        ▲ {meta.ruleBadge} — {meta.shortTitle}
-                      </p>
-                      <p className="fp-micro text-ink-muted">
-                        {meta.category} · {h.code}
-                      </p>
-                      <p className="text-sm leading-snug text-ink-muted">{h.reason}</p>
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end justify-between border-l border-border-subtle p-3">
-                      <span className="fp-micro text-ink-muted">Risk</span>
-                      <span className="font-mono text-sm tabular-nums text-ink">
-                        €{h.risk_eur.toLocaleString()}
-                      </span>
-                    </div>
-                  </div>
+                    {TRADE_META[trade].label}
+                  </button>
                 );
               })}
             </div>
-          )}
+          </div>
 
-          {/* Source conflict — Said vs Shows */}
-          {latestAudit.source_conflict.has_conflict && (
-            <div className="mt-6 border-2 border-[var(--fp-status-conflict)]">
-              <div
-                className="fp-label flex items-center justify-between px-3 py-2"
-                style={{
-                  backgroundColor: "var(--fp-status-conflict)",
-                  color: "var(--fp-status-conflict-fg)",
-                }}
-              >
-                <span>Said</span>
-                <span aria-hidden="true">≠</span>
-                <span>Shows</span>
-              </div>
-              <p className="p-3 text-sm leading-snug text-ink">
-                {latestAudit.source_conflict.detail}
-              </p>
-              <div className="flex justify-end border-t border-border-subtle p-3">
-                {!resolvedConflicts.includes(latest.id) ? (
-                  <button
-                    type="button"
-                    onClick={() => setResolvedConflicts((prev) => [...prev, latest.id])}
-                    className="fp-label h-10 border border-ink px-3 text-ink transition-colors duration-150 active:bg-ink active:text-surface"
-                  >
-                    Confirm photo fact
-                  </button>
-                ) : (
-                  <StatusBadge status="filled" label="Resolved" />
-                )}
-              </div>
+          <div>
+            <p className="fp-micro text-ink-muted">Checklist</p>
+            <ul className="mt-2 space-y-2">
+              {requiredSlots.map((slot) => {
+                const done = capturedSlots.includes(slot);
+                return (
+                  <li key={slot} className="flex items-center gap-3 text-sm">
+                    <span aria-hidden="true" className={done ? "text-status-filled" : "text-ink-muted"}>
+                      {done ? "■" : "□"}
+                    </span>
+                    <span className={done ? "text-ink-muted line-through" : "text-ink"}>
+                      {humanizeSlot(slot)}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          <div>
+            <label htmlFor="fp-note" className="fp-micro block text-ink-muted">
+              Field note
+            </label>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {SHORTHAND_CHIPS.map((chip) => (
+                <button
+                  key={chip.code}
+                  type="button"
+                  title={chip.snippet}
+                  onClick={() => appendChip(chip.snippet)}
+                  className="fp-label h-9 bg-surface-muted px-2.5 text-ink transition-colors duration-150 active:bg-ink active:text-surface"
+                >
+                  +{chip.code}
+                </button>
+              ))}
             </div>
-          )}
+            <textarea
+              id="fp-note"
+              rows={3}
+              value={fieldNote}
+              onChange={(e) => setFieldNote(e.target.value)}
+              placeholder="ZSK alt, kein SLS, HAK verplombt…"
+              className="mt-2 w-full resize-none bg-surface-muted px-3 py-2 font-mono text-sm text-ink placeholder:text-ink-muted focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-[var(--fp-accent)]"
+            />
+          </div>
 
-          {/* Spoken prompt */}
-          <figure className="mt-6 border-l-2 border-ink pl-4">
-            <blockquote className="text-xl font-medium leading-tight tracking-[-0.01em] text-ink">
-              “{latestAudit.spoken_prompt}”
-            </blockquote>
-            <figcaption className="mt-3">
+          <div>
+            <p className="fp-micro text-ink-muted">Test photos</p>
+            <div className="mt-2 grid grid-cols-2 gap-1.5">
+              {DEMO_SAMPLES.map((sample) => (
+                <button
+                  key={sample.kind}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => handleDemoSample(sample.kind)}
+                  className="min-h-[44px] bg-surface-muted px-3 py-2 text-left text-sm text-ink transition-colors duration-150 hover:bg-border-subtle disabled:text-ink-muted"
+                >
+                  {sample.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <p className="fp-micro text-ink-muted">
+              {isOnline ? "Online" : "Offline"} · {queued.length} queued
+            </p>
+            {queued.length > 0 && (
               <button
                 type="button"
-                disabled={speaking}
-                onClick={() => handleSpeak(latestAudit.spoken_prompt)}
-                className="fp-label inline-flex h-10 items-center gap-2 border border-border px-3 text-ink transition-colors duration-150 active:bg-ink active:text-surface disabled:text-ink-muted"
+                disabled={syncing || (!isOnline && !isLoopbackApiBase())}
+                onClick={() => void handleSyncQueue()}
+                className="fp-label h-10 bg-ink px-3 text-surface disabled:opacity-50"
               >
-                <Volume2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-                {speaking ? "Speaking…" : "Speak alert"}
+                {syncing ? "Syncing…" : `Sync ${queued.length} now`}
               </button>
-            </figcaption>
-          </figure>
-        </section>
-      )}
+            )}
+            {syncNotice && <p className="text-sm text-ink-muted">{syncNotice}</p>}
+          </div>
 
-      {/* 04 — Homeowner sign-off */}
-      <section aria-labelledby="fp-signoff">
-        <SectionHeader
-          index={4}
-          id="fp-signoff"
-          label="Homeowner sign-off"
-          aside={
-            <StatusBadge
-              status={onSiteSigned ? "filled" : "needs_human"}
-              label={onSiteSigned ? "Signed" : "Pending"}
+          <label className="flex min-h-[48px] cursor-pointer items-start gap-3 text-base leading-snug text-ink">
+            <input
+              type="checkbox"
+              checked={onSiteSigned}
+              onChange={(e) => setOnSiteSigned(e.target.checked)}
+              className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--fp-accent)]"
             />
-          }
-        />
-        <label className="mt-4 flex min-h-[48px] cursor-pointer items-center gap-3 border border-border-subtle px-3 py-2 text-sm text-ink">
-          <input
-            type="checkbox"
-            checked={onSiteSigned}
-            onChange={(e) => setOnSiteSigned(e.target.checked)}
-            className="h-5 w-5 accent-[var(--fp-accent)]"
-          />
-          <span>Homeowner verified findings and signed before departure</span>
-        </label>
-        <Link
-          to="/planner"
-          className="fp-label mt-3 inline-block text-ink underline-offset-4 hover:underline"
-        >
-          Checklist review & Reonic export →
-        </Link>
-      </section>
+            <span>Customer checked the findings and signed.</span>
+          </label>
 
-      {/* 05 — Capture queue */}
-      {history.length > 1 && (
-        <section aria-labelledby="fp-queue">
-          <SectionHeader
-            index={5}
-            id="fp-queue"
-            label={`Capture queue · ${history.length}`}
-            aside={<span className="fp-micro text-ink-muted">○ Offline-ready</span>}
-          />
-          <ul className="mt-2">
-            {history.slice(1).map((item) => (
-              <li
-                key={item.id}
-                className="flex items-center justify-between gap-3 border-b border-border-subtle py-2.5"
-              >
-                <span className="truncate font-mono text-[13px] text-ink">{item.filename}</span>
-                <StatusBadge
-                  status={item.envelope.audit.photo_action === "ACCEPT" ? "ok" : "missing"}
-                  label={item.envelope.audit.photo_action === "ACCEPT" ? "Accepted" : "Retake"}
-                />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+          {!embedded && (
+            <ReonicHqExportBar
+              activeStep={1}
+              compact
+              missingCount={missingSlots.length}
+              conflictCount={activeConflicts.length}
+              signaturePendingCount={onSiteSigned ? 0 : 1}
+              reportFilename="fieldproof-onsite-reonic-report.json"
+              buildReportPayload={buildOnSiteReonicPayload}
+              optionalFollowUpAction={
+                <Link to="/verify/demo" className="fp-label text-ink underline-offset-4 hover:underline">
+                  Customer link →
+                </Link>
+              }
+            />
+          )}
+        </div>
+      </details>
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        onChange={handleFileChange}
+        className="hidden"
+      />
 
       {/* Pinned capture action */}
-      <div className="sticky bottom-0 -mx-4 border-t border-border bg-surface px-4 py-3">
+      <div className="sticky bottom-0 -mx-4 bg-surface px-4 pb-4 pt-3">
         <CaptureButton
-          label={busy ? "Auditing" : "Capture photo"}
+          label={busy ? "Checking photo" : "Take photo"}
           busy={busy}
           onClick={() => fileInputRef.current?.click()}
-          className="min-h-[64px] w-full text-sm"
+          className="min-h-[72px] w-full text-sm"
         />
       </div>
     </div>
@@ -789,20 +882,7 @@ export function WorkerView({ embedded = false }: WorkerViewProps) {
   if (embedded) return content;
 
   return (
-    <SurfaceShell
-      mode="worker"
-      surfaceOverride="light"
-      title="Site capture"
-      subtitle="Zero-signal · on-device photo QA · edge audit"
-      status={isOnline && latest?.source === "live" ? "live" : "offline"}
-      statusLabel={
-        !isOnline
-          ? `Offline · ${queued.length} queued`
-          : latest?.source === "live"
-            ? "Live"
-            : `Online · ${queued.length} queued`
-      }
-    >
+    <SurfaceShell mode="worker" surfaceOverride="light">
       {content}
     </SurfaceShell>
   );
@@ -815,24 +895,22 @@ const ACTION_COPY: Record<PhotoAction, string> = {
   ASK_MAIN_FUSE_RATING: "Ask main fuse rating",
 };
 
-function SectionHeader({
-  index,
-  id,
-  label,
-  aside,
-}: {
-  index: number;
-  id: string;
-  label: string;
-  aside?: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3 border-b border-border pb-2">
-      <h2 id={id} className="fp-label flex items-baseline gap-3 text-ink">
-        <span className="tabular-nums text-ink-muted">{String(index).padStart(2, "0")}</span>
-        <span>{label}</span>
-      </h2>
-      {aside}
-    </div>
-  );
+const LANGUAGE_NAMES: Record<string, string> = {
+  de: "German",
+  en: "English",
+  fr: "French",
+  es: "Spanish",
+  pt: "Portuguese",
+};
+
+function humanizeSlot(slot: string): string {
+  const text = slot.replace(/^photos?_/, "").replace(/_/g, " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function formatElapsed(ms: number): string {
+  const total = Math.floor(ms / 1000);
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
