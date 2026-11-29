@@ -211,7 +211,7 @@ class VisitEvalSummary:
 
 
 def load_synthetic_visits(visits_dir: Path = SYNTHETIC_VISITS_DIR) -> list[dict[str, Any]]:
-    """Load visit_01.json .. visit_05.json in deterministic sorted order."""
+    """Load visit_01.json .. visit_10.json in deterministic sorted order."""
     paths = sorted(visits_dir.glob("visit_*.json"))
     if not paths:
         raise FileNotFoundError(f"No synthetic visit fixtures found in {visits_dir}")
@@ -275,6 +275,8 @@ async def _run_offline_capture_audits(
                 blur_ok=photo.blur_ok,
                 glare_ok=photo.glare_ok,
                 brightness_ok=photo.brightness_ok,
+                obstruction_ok=photo.obstruction_ok,
+                text_legible_ok=photo.text_legible_ok,
                 visual_tag=photo.visual_tag or "unknown",
                 is_sealed=is_sealed,
             ),
@@ -484,7 +486,9 @@ def format_markdown_table(
     lines.extend(
         [
             "",
-            "### Distil Labs Held-Out 135-Row Exam Benchmarks (ClickHouse Eval Lab)",
+            "### Distil Labs Cloud Held-Out 135-Row Exam Benchmarks (ClickHouse Eval Lab)",
+            "",
+            "_Note: Cloud exam rows reflect offline batch evaluation (`avg_latency_ms = 0.0` placeholder); live Apple M4 Metal `llama-server` latency is measured in the synthetic visit table above (~1.0-2.5 s per photo capture)._",
             "",
             "| Model | Variant | Judge / Primary | Hazard Recall | Conflict Recall | JSON Valid |",
             "| :--- | :--- | ---: | ---: | ---: | ---: |",
@@ -587,7 +591,7 @@ def main(argv: list[str] | None = None) -> int:
         "--visits-dir",
         type=Path,
         default=SYNTHETIC_VISITS_DIR,
-        help="Directory containing visit_01.json..visit_05.json",
+        help="Directory containing visit_01.json..visit_10.json",
     )
     parser.add_argument(
         "--chdb-dir",
