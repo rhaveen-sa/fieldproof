@@ -4,10 +4,14 @@
 
 [![Live app](https://img.shields.io/badge/Live_app-open-ff5500)](https://rhaveen-sa.github.io/fieldproof-ai/)
 [![Pitch deck](https://img.shields.io/badge/Pitch_deck-open-111111)](https://rhaveen-sa.github.io/fieldproof-ai/pitch.html)
-![Backend tests](https://img.shields.io/badge/backend_tests-62%2F62-2ea44f)
+![Backend tests](https://img.shields.io/badge/backend_tests-72%2F72-2ea44f)
 ![Browser tests](https://img.shields.io/badge/browser_tests-56%2F56_on_4_devices-2ea44f)
-![Aikido](https://img.shields.io/badge/Aikido-0_open_issues-2ea44f)
+[![Aikido](https://img.shields.io/badge/Aikido-0_open_issues-2ea44f)](docs/AIKIDO_SCAN.md)
 ![Offline model](https://img.shields.io/badge/offline_model-0.7%25_%E2%86%92_77.8%25-ff5500)
+
+> **Judges, start here.**
+> **Try it:** [Field App (consultant)](https://rhaveen-sa.github.io/fieldproof-ai/worker) · [Office Desk (planner, real Reonic visit 1)](https://rhaveen-sa.github.io/fieldproof-ai/planner?visit=reonic_1) · [Reonic HQ report](https://rhaveen-sa.github.io/fieldproof-ai/checklist-preview) · [Homeowner Link](https://rhaveen-sa.github.io/fieldproof-ai/verify/demo) · [Stage view](https://rhaveen-sa.github.io/fieldproof-ai/stage)
+> **Proof:** [Partner proof](docs/PARTNER_PROOF.md) · [Aikido security scan](docs/AIKIDO_SCAN.md) · [Verified numbers](docs/FACTS.md) · [Demo script](docs/DEMO_SCRIPT.md) · [Pitch deck](https://rhaveen-sa.github.io/fieldproof-ai/pitch.html)
 
 Built for the **Reonic: Site Visit Copilot** track at Big Berlin Hack 2026.
 
@@ -47,6 +51,55 @@ flowchart LR
 **Why a trained small model and not a plain image classifier?** A classifier gives one label per photo. Our model reads the photo tag, the worker's spoken note in German or English and the checklist that is still open. It returns the hazard, the cost risk and the next missing photo as strict JSON, all offline. On 135 unseen test cases it went from 0.7% before training to 77.8% after training. The big cloud teacher model scores 79.6%. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/FACTS.md](docs/FACTS.md).
 
 **Links:** [Live app](https://rhaveen-sa.github.io/fieldproof-ai/) · [Pitch deck](https://rhaveen-sa.github.io/fieldproof-ai/pitch.html) · [Pitch and submission pack](docs/PITCH_AND_SUBMISSION.md) · [Demo runbook](docs/DEMO_RUNBOOK.md) · [Partner proof](docs/PARTNER_PROOF.md) · [Aikido scan](docs/AIKIDO_SCAN.md) · [Rules for agents](AGENTS.md)
+
+## Open every screen
+
+FieldProof has three apps for three people. Each link opens one of them.
+
+#### 1. Field App: for the consultant on site (phone, works offline)
+
+| Screen | What you do there | Live app | Local demo |
+| :--- | :--- | :--- | :--- |
+| Site visit | Take photos, speak notes, get warnings, send the report | [Open](https://rhaveen-sa.github.io/fieldproof-ai/worker) | [127.0.0.1:5173/worker](http://127.0.0.1:5173/worker) |
+
+#### 2. Office Desk: for the planner and Reonic HQ (laptop, online)
+
+| Screen | What you do there | Live app | Local demo |
+| :--- | :--- | :--- | :--- |
+| Planner desk | Check each answer against its photo proof. Fix mismatches | [Open](https://rhaveen-sa.github.io/fieldproof-ai/planner) | [127.0.0.1:5173/planner](http://127.0.0.1:5173/planner) |
+| Planner desk, real Reonic visit 1 | See 5 risks worth EUR 8,100 and the asbestos mismatch | [Open](https://rhaveen-sa.github.io/fieldproof-ai/planner?visit=reonic_1) | [127.0.0.1:5173/planner?visit=reonic_1](http://127.0.0.1:5173/planner?visit=reonic_1) |
+| Reonic HQ report | See the filled Reonic checklist that HQ gets | [Open](https://rhaveen-sa.github.io/fieldproof-ai/checklist-preview) | [127.0.0.1:5173/checklist-preview](http://127.0.0.1:5173/checklist-preview) |
+
+#### 3. Homeowner Link: for the customer (any phone, no login)
+
+| Screen | What you do there | Live app | Local demo |
+| :--- | :--- | :--- | :--- |
+| Homeowner check | Send a missing photo and sign the visit | [Open](https://rhaveen-sa.github.io/fieldproof-ai/verify/demo) | [127.0.0.1:5173/verify/demo](http://127.0.0.1:5173/verify/demo) |
+
+The homeowner gets this link from the planner (**Generate Optional Customer Check Link**). It is a separate page. It shows only that one visit.
+
+#### For the demo and judges
+
+| Screen | What it shows | Live app | Local demo |
+| :--- | :--- | :--- | :--- |
+| Stage view | Field App and Office Desk side by side | [Open](https://rhaveen-sa.github.io/fieldproof-ai/stage) | [127.0.0.1:5173/stage](http://127.0.0.1:5173/stage) |
+| Pitch deck | The pitch | [Open](https://rhaveen-sa.github.io/fieldproof-ai/pitch.html) | [127.0.0.1:5173/pitch](http://127.0.0.1:5173/pitch) |
+| Backend API | Every visit the backend holds (developers) | not public | [127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) |
+
+The live app runs without the laptop backend. It uses saved results for Reonic visits 1 to 3. To use your laptop backend from a phone, open the app with `?api=https://<your-laptop-address>:8000`.
+
+### Where the data goes
+
+All screens talk to one server: the FastAPI backend on the laptop (`127.0.0.1:8000`). There is no second server.
+
+1. **Consultant takes a photo.** The phone checks it offline. Then it sends the photo and the note to the backend, on visit `visit_01`.
+2. **Consultant taps "Finish visit".** The backend runs the online review for that visit.
+3. **Planner opens `/planner`.** The planner shows answers, photos as proof and owner-vs-photo mismatches. Each planner fix is saved to ClickHouse (laptop and Cloud). Known gap: opening `visit_01` in the planner reloads the demo visit, so the planner does not yet show photos that were just taken. Use Reonic visits 1 to 3 to show the planner.
+4. **"Send Report to Reonic HQ"** shows the report that Reonic HQ gets: the filled checklist as Reonic JSON. You can see it, copy it or download it. Today the button does not post to a Reonic server. Reonic has no public intake API for the hackathon. `/checklist-preview` shows the filled checklist the way Reonic HQ sees it.
+
+**Check it yourself:** open [127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) and run `GET /api/visits` to see every visit the backend holds.
+
+Visits live in the backend memory. A backend restart clears new worker data. Reonic visits 1 to 3 always reload from the disk cache.
 
 ## Reonic submission checklist
 

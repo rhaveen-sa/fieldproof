@@ -46,12 +46,14 @@ FieldProof AI helps a solar or heat-pump consultant during a site visit.
 | #43 | old bot branch | Closed. Replaced by #48 |
 | #60 | claude-code | Review issues: critical (risks, conflicts, missing) vs "can follow later" (quality, signature). Each issue links to the screen where it is fixed. "Back to review" in the bottom dock. Design PR: waits for Simon |
 | #57 | claude-code | Worker review screen after the last photo, 1 s send animation, "Checklist sent to Reonic" state. New Swiss favicon (orange block, ink F). Design PR: waits for Simon |
-| #65 | claude-code | Photo slot: when the photo model is under 50% sure, the slot the worker picked wins. Docs: 72/72 tests, ClickHouse Cloud live |
+| #65 | claude-code | Merged. Photo slot: when the photo model is under 50% sure, the slot the worker picked wins |
 
-Merged at 13:00: #61 (freeze removed), #63 (Cloud copy script, 81 + 75 rows in Cloud), #64 (backend writes new rows to Cloud).
+Merged at 13:00: #61 (freeze removed), #63 (Cloud copy script, 81 + 75 rows in Cloud), #64 (backend writes new rows to Cloud). Merged later: #65, #62.
 
 ## Open risks before the pitch
 
+0. **Worker to planner gap.** Opening `visit_01` in the planner reloads the demo visit. New worker photos do not show in the planner yet. "Send Report to Reonic HQ" shows the report but does not post it anywhere. Demo the planner with Reonic visits 1 to 3.
+0. **`uv sync` removes the photo model.** Always run `uv sync --extra vision`.
 1. The demo freeze is lifted (owner, 12:30 CET). A backend restart is safe. Reonic visits 1 to 3 reload from the disk cache. See [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md).
 2. The demo videos in `../demo-videos/` show the old button names. Record a new video from `../VIDEO_SCRIPT_2MIN.md`, or say the video shows an earlier build.
 3. Tavily has no key. It uses saved citations.
