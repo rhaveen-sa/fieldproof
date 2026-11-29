@@ -7,6 +7,7 @@ Built for the **Reonic: Site Visit Copilot** track at Big Berlin Hack 2026.
 
 - **Repository:** https://github.com/rhaveen-sa/fieldproof-ai
 - **Live Offline PWA:** https://rhaveen-sa.github.io/fieldproof-ai/
+- **Live Web Pitch Deck (HTML):** https://rhaveen-sa.github.io/fieldproof-ai/pitch.html (press `F` fullscreen, `N` notes, `G` grid, `Cmd+P` PDF; local [docs/pitch.html](docs/pitch.html) plus `/pitch` route)
 - **Pitch and Submission Pack:** [docs/PITCH_AND_SUBMISSION.md](docs/PITCH_AND_SUBMISSION.md)
 - **Pitch Deck (.pptx):** [docs/FieldProof_AI_Pitch_Deck.pptx](docs/FieldProof_AI_Pitch_Deck.pptx)
 - **Live Demo Runbook:** [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md)
@@ -18,7 +19,7 @@ Built for the **Reonic: Site Visit Copilot** track at Big Berlin Hack 2026.
 | :--- | :--- | :--- |
 | Working demo & fallback plan | Live PWA `/stage` plus [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md) (Tier 2 loopback & MP4 backup clips) | Ready |
 | Setup, pipeline, image note & limits | [Quick start](#quick-start), [Architecture](#how-fieldproof-ai-works), [Image note](#synthetic-and-public-image-note), [Limits](#known-limitations) | Complete |
-| Short pitch deck & script | [docs/FieldProof_AI_Pitch_Deck.pptx](docs/FieldProof_AI_Pitch_Deck.pptx) & [docs/PITCH_AND_SUBMISSION.md](docs/PITCH_AND_SUBMISSION.md) | Complete |
+| Short pitch deck & script | [Live Web Pitch Deck](https://rhaveen-sa.github.io/fieldproof-ai/pitch.html), [docs/pitch.html](docs/pitch.html), [docs/FieldProof_AI_Pitch_Deck.pptx](docs/FieldProof_AI_Pitch_Deck.pptx) & [docs/PITCH_AND_SUBMISSION.md](docs/PITCH_AND_SUBMISSION.md) | Complete |
 
 ---
 
@@ -121,8 +122,8 @@ We tested every model on a held-out **135-row exam** scored by `zai.glm-5.3-low-
 
 Additional verification suites:
 - **End-to-end evals (`evals/run_evals.py`):** `5/5` synthetic ground-truth visits pass `100.00%` of slot, hazard, conflict and schema checks.
-- **Backend API & unit tests (`pytest`):** `32/32` tests pass across contracts, dynamic schema, deterministic CV, local SLM, Gemini, Gradium and Tavily.
-- **Mobile browser QA (`npm run test:mobile`):** `22/22` Playwright checks pass on `iPhone 15` WebKit and Mobile Chromium across all 7 routes, uploads, non-blocking warnings (`Keep photo anyway`, `Send Report to Reonic HQ`) and offline mode.
+- **Backend API & unit tests (`pytest`):** `46/46` tests pass across contracts, dynamic schema, deterministic CV, local SLM, Gemini, Gradium and Tavily.
+- **Mobile browser QA (`npm run test:mobile`):** `28/28` Playwright checks pass on `iPhone 15` WebKit and Mobile Chromium. They cover all routes (including `/pitch`), uploads, advisory warnings and offline mode.
 
 ---
 
@@ -152,7 +153,7 @@ fieldproof-ai/
 │   └── reonic-challenge/        Official unpacked Reonic challenge pack (schema, 48 photos, 3 transcripts)
 ├── evals/                       5 synthetic ground-truth visits and ClickHouse benchmark runner
 ├── scripts/                     Reonic pack verifier (verify_reonic_pack.py) & 1-command stage reset (demo_reset.sh)
-└── docs/                        Pitch & submission pack, PowerPoint deck, live demo runbook, build plan and UI spec
+└── docs/                        Pitch & submission pack, web deck (pitch.html), PowerPoint deck, demo runbook, build plan and UI spec
 ```
 
 ---
@@ -183,6 +184,7 @@ Routes:
 - `/planner`: Office Planner Cockpit + Real Reonic `#1..#3` Switcher + ClickHouse Eval Lab
 - `/stage`: 1-click split view (Worker Phone + Office Planner)
 - `/checklist-preview`: Full Reonic `h360Offer` populated checklist view
+- `/pitch`: Redirects to `pitch.html` (Live Web Pitch Deck; press `F` fullscreen, `N` notes, `G` grid, `Cmd+P` PDF)
 - `/verify/:token`: Optional post-visit homeowner photo and human signature pass
 - `/design-preview`: Isolated design system sandbox
 
