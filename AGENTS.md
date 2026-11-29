@@ -38,6 +38,7 @@ An open PR (draft or ready) is a claim. Two agents never work on the same scope 
 - **Plain language on screen.** Users and judges see plain names, for example "Old fuse box must be replaced". Rule codes (VDE-AR-N 4100, TRGS 519 and others) stay in tooltips and in the exported Reonic report. Add new hazard codes to `frontend/src/lib/tradeHazardMeta.ts` with a plain `shortTitle` and `meaning`.
 - **Honest claims.** The cloud review fills about 1 in 10 checklist items on real Reonic visits. Do not say it "fills the checklist". Tavily runs on saved citations until a key is set. Say so.
 - **Design is Simon's call.** `frontend/src/design-system/` and `frontend/src/routes/DesignPreview.tsx` belong to `@simonlampertcreativellc`. Do not edit them. A design PR needs his review.
+- **Demo freeze: do not restart the backend (CI).** The 3 Reonic visits are cached and open instantly. Nobody (`@simonlampertcreativellc`, teammates or AI agents) may restart `uvicorn`, call `?refresh=true`, clear `backend/data/reonic_cache/` or edit `backend/` before the demo presentation ends. Only `@rhaveen-sa` may lift this rule.
 - **Merging.** Agents merge only when the user said so in this session. Non-design PRs may merge after all CI checks pass. Design PRs wait for Simon.
 - **Secrets.** Never commit `.env` or keys. Never type keys into files or pages.
 - **Security.** Keep the Aikido fixes: JSON inserts in `clickhouse_store.py`, safe file names in `gradium_voice.py`, `persist-credentials: false` on checkout, pinned third-party actions, no `pull_request_target`.
@@ -45,7 +46,7 @@ An open PR (draft or ready) is a claim. Two agents never work on the same scope 
 ## 3. Live demo stack (until the pitch ends)
 
 - The backend runs from the main checkout on `127.0.0.1:8000`. The local model runs on `127.0.0.1:8080`. The demo app runs on `127.0.0.1:5173`.
-- **Do not restart the backend** and **do not call `?refresh=true`**. Reonic visits 1 to 3 are cached from live runs. A cold run takes about 2 minutes, and the app gives up after 12 s.
+- **Do not restart the backend.** The 3 Reonic visits are cached from live runs and open instantly. Do not stop `uvicorn`, do not call `?refresh=true` and do not delete `backend/data/reonic_cache/`. A cold run takes about 2 minutes. The app gives up after 12 s. Do not remove or change this rule before the demo presentation ends.
 - Never run two `llama-server` instances. Never merge or quantize a model while `llama-server` runs (16 GB Mac).
 - Steps before the pitch are in [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md).
 

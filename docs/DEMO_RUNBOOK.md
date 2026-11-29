@@ -27,13 +27,15 @@ Re-verify:     Sunday 2026-11-29 at 11:00 CET
 
 ## Warm-up before you go on stage (mandatory)
 
-Measured on 2026-11-29 at 09:55 CET: Gemini on real Reonic visit 1 takes about **120 s**. Stage 3/4 can drop the connection and fall back to the deterministic checklist. Never run it live for the first time on stage.
+**Demo freeze rule (applies to everyone, including Simon and all agents): Do not restart the backend. The 3 Reonic visits are cached and open instantly.**
 
-1. Merge PR #41 (visit cache). Run `git checkout main && git pull` in the main checkout. The backend runs from that folder.
-2. Restart the backend: stop the old `uvicorn`, then run `.venv/bin/uvicorn backend.app.main:app --host 127.0.0.1 --port 8000`. Start `llama-server` if it is not up. Check `curl -s 127.0.0.1:8000/health`.
-3. At least 10 minutes before the pitch, run `curl -s -m 280 -X POST "127.0.0.1:8000/api/visits/reonic/1?max_photos=6" > /dev/null`. The first call takes about 2 minutes. The result is cached in memory and in `backend/data/reonic_cache/`, so later calls and restarts are instant. Use `?refresh=true` only to force a rerun.
-4. On stage, open `/planner` and pick **Reonic #1**. It loads the stored result at once.
-5. Run `curl -s -X POST 127.0.0.1:8000/api/voice/speak -H 'content-type: application/json' -d '{"text":"Test"}'` and check `"mode": "gradium_live"`. If it says `browser_speech_fallback`, restart the backend.
+Measured on 2026-11-29: a cold Gemini run on a real Reonic visit takes about **80 to 137 s**. Stage 3/4 can drop. Live results for Reonic visits 1 to 3 are already saved in memory and in `backend/data/reonic_cache/visit-{1,2,3}-photos-6.json`.
+
+1. Do not stop or restart `uvicorn` on `127.0.0.1:8000`. Do not call `?refresh=true`. Do not clear `backend/data/reonic_cache/`.
+2. Check that the running backend answers: `curl -s 127.0.0.1:8000/health`. Start `uvicorn` only if the backend is completely down and does not answer.
+3. Check that `llama-server` answers on `127.0.0.1:8080/health`. Never start a second `llama-server`.
+4. On stage, open `/planner` and pick **Reonic #1**, **#2** or **#3**. Each visit loads from cache in under 15 ms.
+5. Optional voice check: `curl -s -X POST 127.0.0.1:8000/api/speech/tts -H 'content-type: application/json' -d '{"text":"Test"}'`. Keep the backend running even if Gradium falls back to browser speech.
 
 ---
 
@@ -112,9 +114,9 @@ Rule: **Try one quick reload (max 20 seconds), then drop one tier and keep narra
 
 - [ ] Plug laptop into power; disable sleep, screensaver and notifications (**Do Not Disturb**).
 - [ ] Verify `.env` stays untracked and hidden from shared terminal tabs.
-- [ ] Run `./distil/scripts/serve_local_slm.sh` (`127.0.0.1:8080/health` -> `200`).
-- [ ] Run FastAPI (`127.0.0.1:8000`) and Vite (`127.0.0.1:5173`).
-- [ ] Run `./scripts/demo_reset.sh` and confirm all 4 checks print `OK`.
+- [ ] Verify `127.0.0.1:8080/health` and `127.0.0.1:8000/health` return `200`. **Do not restart the backend** (the 3 Reonic visits are cached and open instantly).
+- [ ] Verify Vite (`127.0.0.1:5173`) is up. Start only a service that is completely stopped.
+- [ ] Confirm `backend/data/reonic_cache/visit-{1,2,3}-photos-6.json` exist and Reonic #1 to #3 open instantly in `/planner`.
 - [ ] Rehearse Wi-Fi toggle once: run Beat 1 with Wi-Fi OFF (`Photo: finger on lens` -> `Photo: old fuse box`), turn Wi-Fi ON for Beat 2 (`Finish visit & run online review`), verify Beat 3 (`Send Report to Reonic HQ`).
 - [ ] Confirm Tier 3 MP4 clips (`01-worker-offline.mp4`, `02-planner-reonic.mp4`, `03-customer-verify.mp4`), [docs/pitch.html](docs/pitch.html) and [docs/FieldProof_AI_Pitch_Deck.pptx](docs/FieldProof_AI_Pitch_Deck.pptx) exist and open cleanly on both presenter and buddy laptops.
 - [ ] Open clean browser window (110% zoom) with two tabs: `/stage` and `/pitch` (`https://rhaveen-sa.github.io/fieldproof-ai/pitch.html`; press `F` fullscreen, `N` notes, `G` grid, `Cmd+P` PDF).

@@ -43,10 +43,11 @@ FieldProof AI helps a solar or heat-pump consultant during a site visit.
 | :--- | :--- | :--- |
 | #35 | design review | Architecture doc and design suggestions. Waits for Simon |
 | #43 | old bot branch | Closed. Replaced by #48 |
+| #55 | antigravity | Demo freeze rule: "Do not restart the backend. The 3 Reonic visits are cached and open instantly." Enforced in `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `docs/DEMO_RUNBOOK.md`, `CODEOWNERS`, PR template and Context guard CI |
 
 ## Open risks before the pitch
 
-1. Do not restart the backend. Reonic visits 1 to 3 are warm. See [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md).
+1. **Demo freeze (CI enforced):** Do not restart the backend. The 3 Reonic visits are cached and open instantly. See `AGENTS.md` and [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md).
 2. The demo videos in `../demo-videos/` show the old button names. Record a new video from `../VIDEO_SCRIPT_2MIN.md`, or say the video shows an earlier build.
 3. Tavily has no key. It uses saved citations.
 4. Aikido is clean: 0 open issues after the rescan (see docs/AIKIDO_SCAN.md).

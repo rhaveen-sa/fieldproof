@@ -11,9 +11,13 @@
 /evals/ @rhaveen-sa
 /frontend/src/features/ @rhaveen-sa
 
-# Shared agent rules and their CI checks
+# Shared agent rules, demo runbook and their CI checks
 /AGENTS.md @rhaveen-sa
+/CLAUDE.md @rhaveen-sa
+/GEMINI.md @rhaveen-sa
 /docs/FACTS.md @rhaveen-sa
+/docs/DEMO_RUNBOOK.md @rhaveen-sa
 /scripts/check_context.py @rhaveen-sa
 /scripts/claims.py @rhaveen-sa
+/scripts/demo_reset.sh @rhaveen-sa
 /.github/ @rhaveen-sa

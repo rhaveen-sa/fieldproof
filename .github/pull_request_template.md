@@ -13,4 +13,5 @@ Scope: <the area or files this PR owns, e.g. frontend/src/features/planner, docs
 - [ ] Numbers I changed are updated in `docs/FACTS.md`.
 - [ ] `HANDOVER.md` has a row for this PR.
 - [ ] No AI attribution lines in commits or this text.
+- [ ] Demo freeze: I did not restart the backend, call `?refresh=true` or edit `backend/data/reonic_cache/`. The 3 Reonic visits stay cached.
 - [ ] Design files (`frontend/src/design-system/`, `DesignPreview.tsx`) are untouched, or Simon is a reviewer.
