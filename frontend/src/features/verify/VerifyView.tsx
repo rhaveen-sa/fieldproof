@@ -31,6 +31,13 @@ export function VerifyView() {
   const [source, setSource] = useState<"live" | "mock_fallback">("live");
   const [loading, setLoading] = useState(true);
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
+  // Items the homeowner really answered. Only these go back as "confirmed by homeowner".
+  // The pre-filled draft values stay on screen but are never sent as the homeowner's answer.
+  const [touched, setTouched] = useState<Set<string>>(new Set());
+  const setAnswer = (itemId: string, value: unknown) => {
+    setAnswers((prev) => ({ ...prev, [itemId]: value }));
+    setTouched((prev) => new Set(prev).add(itemId));
+  };
   const [photoChecks, setPhotoChecks] = useState<Record<string, PhotoCheckState>>({});
   const [checkingSlot, setCheckingSlot] = useState<string | null>(null);
   const [signerName, setSignerName] = useState("");
@@ -70,7 +77,7 @@ export function VerifyView() {
         [slotId]: { quality, response: res.data, filename: file.name },
       }));
       if (res.data.accepted) {
-        setAnswers((prev) => ({ ...prev, [slotId]: file.name }));
+        setAnswer(slotId, file.name);
       }
     } finally {
       setCheckingSlot(null);
@@ -93,8 +100,11 @@ export function VerifyView() {
       const signatureDataUrl = hasDrawn
         ? sigRef.current?.toDataURL("image/png") ?? null
         : null;
+      const homeownerAnswers = Object.fromEntries(
+        Object.entries(answers).filter(([itemId]) => touched.has(itemId))
+      );
       const res = await submitCustomerCheck(token, {
-        answers,
+        answers: homeownerAnswers,
         signature_name: capturedHumanSig ? cleanName || link?.customer_name || "Homeowner" : null,
         signature_data_url: signatureDataUrl,
       });
@@ -202,7 +212,7 @@ export function VerifyView() {
               <button
                 key={opt}
                 type="button"
-                onClick={() => setAnswers((prev) => ({ ...prev, [item.item_id]: opt }))}
+                onClick={() => setAnswer(item.item_id, opt)}
                 className={`min-h-[44px] rounded-fp border px-3 py-2 text-sm font-medium transition-colors ${
                   active
                     ? "border-accent bg-accent text-accent-foreground"
@@ -228,7 +238,7 @@ export function VerifyView() {
               <button
                 key={opt}
                 type="button"
-                onClick={() => setAnswers((prev) => ({ ...prev, [item.item_id]: next }))}
+                onClick={() => setAnswer(item.item_id, next)}
                 className={`min-h-[44px] rounded-fp border px-3 py-2 text-sm font-medium transition-colors ${
                   checked
                     ? "border-accent bg-accent text-accent-foreground"
@@ -248,7 +258,7 @@ export function VerifyView() {
       <input
         type="text"
         value={typeof val === "string" ? val : ""}
-        onChange={(e) => setAnswers((prev) => ({ ...prev, [item.item_id]: e.target.value }))}
+        onChange={(e) => setAnswer(item.item_id, e.target.value)}
         placeholder="Type your answer..."
         className="w-full rounded-fp border border-border bg-surface px-3 py-2 text-sm text-ink"
       />
