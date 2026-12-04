@@ -26,7 +26,7 @@ PUBLIC_FILES = [
 ]
 
 BANNED = [
-    (r"\b(?:46|32|24|57|51|56|28)\s?/\s?(?:46|32|24|57|51|56|28)\b", "stale test count; use docs/FACTS.md"),
+    (r"\b(?:46|32|24|57|51|56|60|28)\s?/\s?(?:46|32|24|57|51|56|60|28)\b", "stale test count; use docs/FACTS.md"),
     (r"\b(?:51 of 51|28 of 28)\b", "old test count; use docs/FACTS.md"),
     (r"Champion\s*4B|4B\s*Champion|4B beats the teacher", "the 4B is a research build, not the shipped model"),
     (r"Gemini once|one Gemini call|Single Gemini Pass|Big cloud AI", "the Gemini review runs 4 stages; say 'the Gemini review'"),

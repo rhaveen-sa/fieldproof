@@ -3,6 +3,16 @@ import { BarChart3, Database, RefreshCw } from "lucide-react";
 import { StatusBadge } from "@/design-system";
 import { fetchEvalOverrides, fetchEvalSummary } from "@/lib/api";
 import type { EvalSummaryResponse, OverrideDiffRecord } from "@/lib/types";
+import { plainPhotoText } from "@/lib/utils";
+
+/** Plain text for an override value: a signature shows as "Signature", long data is cut, photo names are hidden. */
+function plainValue(v: string | null | undefined): string {
+  if (!v) return "—";
+  if (/signature_data_url|data:image\//.test(v)) return "Signature";
+  const s = plainPhotoText(v);
+  return s.length > 120 ? `${s.slice(0, 117)}...` : s;
+}
+
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
@@ -125,8 +135,8 @@ export function EvalLabPanel() {
                 <tr key={`${ov.visit_id}-${ov.item_id}-${idx}`} className="text-ink">
                   <td className="py-2 pr-3 font-mono">{ov.visit_id}</td>
                   <td className="py-2 pr-3 font-mono">{ov.item_id}</td>
-                  <td className="py-2 pr-3 text-ink-muted">{ov.previous_value || "—"}</td>
-                  <td className="py-2 pr-3 font-medium">{ov.new_value || "—"}</td>
+                  <td className="py-2 pr-3 text-ink-muted">{plainValue(ov.previous_value)}</td>
+                  <td className="py-2 pr-3 font-medium">{plainValue(ov.new_value)}</td>
                   <td className="py-2 pr-3 font-mono">
                     {ov.previous_status} → {ov.new_status}
                   </td>

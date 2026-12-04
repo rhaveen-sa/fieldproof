@@ -236,7 +236,7 @@ export function ChecklistRenderer({
                 }}
                 className="h-10 w-12 shrink-0 bg-surface-muted object-cover"
               />
-              <span className="truncate font-mono text-[11px] text-ink-muted">{photoFile}</span>
+              <span className="truncate text-xs text-ink-muted">Site photo</span>
             </div>
           ) : (
             <span className="text-xs text-ink-muted">No photo yet</span>
