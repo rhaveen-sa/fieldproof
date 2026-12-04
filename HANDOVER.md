@@ -31,7 +31,7 @@ FieldProof AI helps a solar or heat-pump consultant during a site visit.
 | #46 | Aikido AutoFix: pinned third-party action |
 | #47 | All 7 Aikido findings fixed (SQL injection, workflow trigger and permissions, transcript path, checkout credentials, asserts) |
 | #48 | Real Reonic visits 1 to 3 offline and on the public link (live Gemini results), Android Pixel 7 and desktop tests, native app detection |
-| #50 | Mobile test count on 4 devices in all docs (now 60/60, see docs/FACTS.md) |
+| #50 | Mobile test count on 4 devices in all docs (see docs/FACTS.md) |
 | #49 | Shared agent rules: AGENTS.md, docs/FACTS.md, CLAUDE.md, context guard CI |
 | #51 | Two audiences: the pitch names Google Gemini and every partner. README and app say "online review" (CI enforced) |
 | #52 | Claim workflow: `scripts/claims.py`, PR template with Agent and Scope lines, agent coordination CI, GEMINI.md |
@@ -49,7 +49,8 @@ FieldProof AI helps a solar or heat-pump consultant during a site visit.
 | #67 | claude-code | New 11-slide web deck from Simon replaces `docs/pitch.html` (and its copy) and the old `.pptx`. Speaker notes inside. Overlaps #58 (QR code on the old deck) |
 | #74 | claude-code | Planner declutter (Simon's request). Light grey hairlines instead of black boxes. One orange button (Send). Visit summary with 5 numbers. Report and Send sit in the right column (under the summary on phones). No "Preview Reonic JSON" button: the JSON shows after Send. Site photos sit in row 1, Status (3 + 2 large numbers) above the conflicts. Section index with progress, "Open only" filter, conflict cards as Said/Shows columns, Proof panel, Risks list with rule and source folded away. Runbook labels updated. 12-column grid (Müller-Brockmann): every row hangs on the same 3 zones. No visit buttons: pick the visit with `?visit=`. No Offline badge. **ClickHouse Eval Lab** moved to its own page `/analytics` (button top right). `/planner` now opens a **sample visit** by default: the real Reonic checklist filled by hand (`scripts/build_sample_visit.py`, output `frontend/public/demo-pack/sample-visit.json`) with 10 bundled site photos and a photo gallery. Sample data only, not online review output. Reonic visits still open with `?visit=reonic_1`. Re-add `JudgeQrButton` if #58 merges first. Design PR: waits for Simon |
 | #65 | claude-code | Merged. Photo slot: when the photo model is under 50% sure, the slot the worker picked wins |
-| new | claude-code | Homeowner check bug fix: the page pre-filled the online review's draft answers and sent them all as "confirmed by homeowner". One photo marked 16 items as homeowner-confirmed. Now only answers the homeowner gives are sent. New browser test (4 devices). Browser tests 60/60 |
+| #79 | claude-code | Merged. Homeowner check bug fix: the page pre-filled the online review's draft answers and sent them all as "confirmed by homeowner". One photo marked 16 items as homeowner-confirmed. Now only answers the homeowner gives are sent. New browser test (4 devices) |
+| new | claude-code | Plain photo names on screen: the planner, checklist and Eval Lab no longer show raw image file names (for example "Gemini_Generated_Image_...jpeg"). They show "Site photo" and "The site photo shows ...". Eval Lab shows "Signature" for signature data. New browser test (4 devices). Browser tests 64/64 |
 
 Merged at 13:00: #61 (freeze removed), #63 (Cloud copy script, 81 + 75 rows in Cloud), #64 (backend writes new rows to Cloud). Merged later: #65, #62.
 

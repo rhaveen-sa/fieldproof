@@ -27,6 +27,7 @@ import type {
 import { ChecklistRenderer, getVisibleBlocks } from "./ChecklistRenderer";
 import { PhotoGallery, type GalleryPhoto } from "./PhotoGallery";
 import { StatusMark } from "./StatusMark";
+import { plainPhotoText } from "@/lib/utils";
 
 /** Show a clean visit label: saved visits from older runs carry an internal label. */
 function displayAddress(address: string): string {
@@ -490,7 +491,7 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
                     const said = transcriptEv?.quote
                       ? `“${transcriptEv.quote}”`
                       : conflict.conflict_homeowner_claim ?? "Verbal claim";
-                    const shows = photoEv?.detail ?? conflict.conflict_photo_fact ?? "Visual observation";
+                    const shows = plainPhotoText(photoEv?.detail ?? conflict.conflict_photo_fact ?? "Visual observation");
                     return (
                       <section
                         key={conflict.item_id}
@@ -522,7 +523,7 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
                             {photoEv?.file && (
                               <img
                                 src={resolveImageUrl(photoEv.file, isRealReonic)}
-                                alt={photoEv.file}
+                                alt="Site photo"
                                 onError={(e) => {
                                   e.currentTarget.style.display = "none";
                                 }}
@@ -537,7 +538,7 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
                             type="button"
                             disabled={busyItemId === conflict.item_id}
                             onClick={() => void handleResolveUsePhoto(conflict)}
-                            title={conflict.conflict_photo_fact ?? undefined}
+                            title={conflict.conflict_photo_fact ? plainPhotoText(conflict.conflict_photo_fact) : undefined}
                             className="inline-flex min-h-[36px] items-center bg-ink px-3 text-xs font-semibold text-surface transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
                           >
                             Use Photo
@@ -616,7 +617,7 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
                       <StatusMark status={selectedItem.status} />
                     </div>
                     <p className="text-sm text-ink [overflow-wrap:anywhere]">{formatValue(selectedItem.value)}</p>
-                    {selectedItem.note && <p className="text-xs text-ink-muted">{selectedItem.note}</p>}
+                    {selectedItem.note && <p className="text-xs text-ink-muted">{plainPhotoText(selectedItem.note)}</p>}
                     {selectedItem.evidence.length === 0 ? (
                       <p className="text-xs text-ink-muted">No photo or quote for this answer yet.</p>
                     ) : (
@@ -626,7 +627,7 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
                             {ev.file && (
                               <img
                                 src={resolveImageUrl(ev.file, isRealReonic)}
-                                alt={ev.file}
+                                alt="Site photo"
                                 onError={(e) => {
                                   e.currentTarget.style.display = "none";
                                 }}
@@ -637,10 +638,10 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
                               <div className="fp-micro truncate text-ink-muted">
                                 {ev.type === "photo" ? "Photo" : "Transcript"}
                                 {ev.segment ? ` · seg ${ev.segment}` : ""}
-                                {ev.file ? ` · ${ev.file}` : ""}
+                                
                               </div>
                               <p className="text-xs leading-relaxed text-ink [overflow-wrap:anywhere]">
-                                {ev.quote ? `“${ev.quote}”` : ev.detail ?? "Recorded evidence"}
+                                {ev.quote ? `“${ev.quote}”` : plainPhotoText(ev.detail ?? "Recorded evidence")}
                               </p>
                             </div>
                           </li>
@@ -777,10 +778,10 @@ export function PlannerView({ embedded = false }: PlannerViewProps) {
 
 function formatValue(value: unknown): string {
   if (value === null || value === undefined || value === "") return "No answer yet";
-  if (Array.isArray(value)) return value.length ? value.map(String).join(", ") : "No answer yet";
+  if (Array.isArray(value)) return value.length ? plainPhotoText(value.map(String).join(", ")) : "No answer yet";
   if (typeof value === "object") {
     const sig = value as { signature_name?: string };
     return sig.signature_name ? `Signed by ${sig.signature_name}` : "Recorded";
   }
-  return String(value);
+  return plainPhotoText(String(value));
 }
