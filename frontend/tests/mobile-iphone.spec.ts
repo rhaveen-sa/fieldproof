@@ -378,6 +378,28 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
     expect(telemetry.badStaticResponses).toEqual([]);
   });
 
+  test("homeowner submit sends only the answers the homeowner gave, not the pre-filled drafts", async ({
+    page,
+  }) => {
+    // Force live calls to a fake backend, so the test sees exactly what the page sends.
+    let sentAnswers: Record<string, unknown> | null = null;
+    const draft = { item_id: "draft_item", label: "Draft item", question: "Pre-filled by the online review", type: "Radio", options: ["Yes", "No"], status: "needs_human", current_value: "Yes" };
+    const photo = { item_id: "photo_item", label: "Photo of the service connection box", question: "Please upload one photo.", type: "Image", status: "missing", current_value: null };
+    await page.route(/\/api\/verify\/[^/]+$/, (route) =>
+      route.fulfill({ json: { token: "t1", visit_id: "v1", customer_name: "Test Owner", address: "Test street", pending_items: [draft, photo], requires_signature: true, signed: false } })
+    );
+    await page.route(/\/api\/verify\/[^/]+\/submit/, async (route) => {
+      sentAnswers = (route.request().postDataJSON() as { answers?: Record<string, unknown> }).answers ?? {};
+      await route.fulfill({ json: { visit_id: "v1", items: {} } });
+    });
+    await page.goto("./verify/t1?api=http://fieldproof-test-backend.invalid", { waitUntil: "networkidle" });
+    await expect(page.getByText("Draft item")).toBeVisible();
+    await page.getByRole("button", { name: /Submit Answers Now|Confirm & Submit/i }).click();
+    await expect.poll(() => sentAnswers).not.toBeNull();
+    // The draft "Yes" was shown but not chosen by the homeowner, so it must not be sent.
+    expect(sentAnswers).toEqual({});
+  });
+
   test("smart auto-file flags slot mismatch and supports 1-tap override without blocking", async ({
     page,
   }, testInfo) => {

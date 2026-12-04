@@ -83,7 +83,7 @@ Follows the 4 beats Reonic asked for. Screen cues are in brackets.
 | 3 | Advisory, never blocking |
 | 4 | How it works: 3 steps |
 | 5 | Results: 0.7% to 77.8% |
-| 6 | Tests: 72/72, 56/56, Aikido |
+| 6 | Tests: 72/72, 60/60, Aikido |
 | 7 | Real Reonic visit: clay tiles vs fibre cement |
 | 8 | One visit: 5 risks, EUR 8,100 |
 | 9 | Who it helps |

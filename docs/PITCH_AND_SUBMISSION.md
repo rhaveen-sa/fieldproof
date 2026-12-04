@@ -101,7 +101,7 @@ Open the live web deck at https://rhaveen-sa.github.io/fieldproof-ai/pitch.html 
 3. **Advisory, never blocking:** The app warns. The worker decides. Send Report is always unlocked.
 4. **How it works:** Instant photo check, offline AI (Distil Labs, Gradium), then the Gemini review after the visit.
 5. **Results:** Local model `0.74% -> 77.78%` on 135 unseen test cases. Big cloud model `79.63%`.
-6. **Built to hold up:** Aikido scan, `72/72` backend tests, `56/56` browser checks, `10/10` synthetic visits, about 1.5 s per photo.
+6. **Built to hold up:** Aikido scan, `72/72` backend tests, `60/60` browser checks, `10/10` synthetic visits, about 1.5 s per photo.
 7. **A real Reonic visit:** The owner said clay beaver-tail tiles. The photos show fibre cement panels.
 8. **On one real visit:** 5 risks worth EUR 8,100.
 9. **Who it helps:** Consultant, office planner, homeowner and HQ.
