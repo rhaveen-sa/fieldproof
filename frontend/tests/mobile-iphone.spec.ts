@@ -400,6 +400,34 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
     expect(sentAnswers).toEqual({});
   });
 
+  test("homeowner photo card shows a plain label, never the image file name", async ({ page }) => {
+    const photo = { item_id: "photo_item", label: "Photo of the service connection box", question: "Please upload one photo.", type: "Image", status: "missing", current_value: null };
+    await page.route(/\/api\/verify\/[^/]+$/, (route) =>
+      route.fulfill({ json: { token: "t1", visit_id: "v1", customer_name: "Test Owner", address: "Test street", pending_items: [photo], requires_signature: false, signed: false } })
+    );
+    await page.route(/\/api\/verify\/[^/]+\/photo-check/, (route) =>
+      route.fulfill({
+        json: {
+          accepted: true,
+          visit_id: "v1",
+          engine_mode: "rule_fallback",
+          vision_mode: "heuristic",
+          latency_ms: 5,
+          model_name: "test",
+          audit: { assigned_slot: "photo_item", photo_action: "ACCEPT", hazards: [], source_conflict: { has_conflict: false, detail: null }, missing_slots: [], spoken_prompt: "Photo accepted." },
+        },
+      })
+    );
+    await page.goto("./verify/t1?api=http://fieldproof-test-backend.invalid", { waitUntil: "networkidle" });
+    await page.locator('input[type="file"]').first().setInputFiles({
+      name: "Gemini_Generated_Image_test1234.jpeg",
+      mimeType: "image/png",
+      buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64"),
+    });
+    await expect(page.getByText("Your photo")).toBeVisible({ timeout: 15000 });
+    expect(await page.locator("#root").innerText()).not.toMatch(/Gemini_Generated_Image|\.jpe?g\b/i);
+  });
+
   test("planner shows plain photo names, never raw image file names", async ({ page }) => {
     await page.goto("./planner?visit=reonic_1", { waitUntil: "networkidle" });
     await expect(page.getByText(/8,550/).first()).toBeVisible({ timeout: 20000 });
