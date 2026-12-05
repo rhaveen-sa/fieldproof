@@ -52,6 +52,20 @@ DEMO_VISITS_DIR = REPO_ROOT / "evals" / "synthetic_visits"
 REAL_REONIC_DIR = REPO_ROOT / "data" / "reonic-challenge"
 REONIC_CACHE_DIR = REPO_ROOT / "backend" / "data" / "reonic_cache"
 
+# Photo set per real Reonic visit. Reonic's photos are not linked to the transcripts,
+# so each visit names a set that fits its conversation. Visit 1: the homeowner says
+# clay tiles, and Gemini_Generated_Image_j2dsl7... shows a corrugated fibre cement roof.
+REONIC_VISIT_PHOTOS: dict[int, list[str]] = {
+    1: [
+        "Gemini_Generated_Image_1l7ird1l7ird1l7i.jpeg",
+        "Gemini_Generated_Image_1q04fs1q04fs1q04.jpeg",
+        "Gemini_Generated_Image_299wuk299wuk299w.jpeg",
+        "Gemini_Generated_Image_j2dsl7j2dsl7j2ds.jpeg",
+        "Gemini_Generated_Image_2lwd9u2lwd9u2lwd.jpeg",
+        "Gemini_Generated_Image_3pcwxa3pcwxa3pcw.jpeg",
+    ],
+}
+
 
 def _stringify_value(value: Any) -> str:
     if value is None:
@@ -197,10 +211,17 @@ class VisitStore:
         images_dir = REAL_REONIC_DIR / "images"
         photo_inputs: list[SiteVisitPhotoInput] = []
         if images_dir.is_dir() and max_photos > 0:
-            photo_paths = sorted(
+            all_photos = sorted(
                 p for p in images_dir.iterdir()
                 if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}
-            )[:max_photos]
+            )
+            # A visit may name its own photo set; otherwise use the first photos by name.
+            chosen = REONIC_VISIT_PHOTOS.get(transcript_idx)
+            if chosen:
+                by_name = {p.name: p for p in all_photos}
+                photo_paths = [by_name[n] for n in chosen if n in by_name][:max_photos]
+            else:
+                photo_paths = all_photos[:max_photos]
             for p in photo_paths:
                 photo_inputs.append(
                     SiteVisitPhotoInput(

@@ -6,7 +6,7 @@
 [![Pitch deck](https://img.shields.io/badge/Pitch_deck-open-111111)](https://rhaveen-sa.github.io/fieldproof-ai/pitch.html)
 [![Demo video](https://img.shields.io/badge/Demo_video-2_min-ff5500)](https://github.com/rhaveen-sa/fieldproof-ai/releases/download/demo-video-2026-11-29/fieldproof-demo-2min.mp4)
 ![Backend tests](https://img.shields.io/badge/backend_tests-72%2F72-2ea44f)
-![Browser tests](https://img.shields.io/badge/browser_tests-64%2F64_on_4_devices-2ea44f)
+![Browser tests](https://img.shields.io/badge/browser_tests-68%2F68_on_4_devices-2ea44f)
 [![Aikido](https://img.shields.io/badge/Aikido-0_open_issues-2ea44f)](docs/AIKIDO_SCAN.md)
 ![Offline model](https://img.shields.io/badge/offline_model-0.7%25_%E2%86%92_77.8%25-ff5500)
 
@@ -19,14 +19,14 @@ Built for the **Reonic: Site Visit Copilot** track at Big Berlin Hack 2026.
 
 ## Product tour: one real visit, every view (2 minutes, nothing to install)
 
-**Watch first:** [2-minute demo video](https://github.com/rhaveen-sa/fieldproof-ai/releases/download/demo-video-2026-11-29/fieldproof-demo-2min.mp4). A consultant photographs an old fuse box in a basement with no signal. FieldProof flags the EUR 2,500 risk on site and fills the Reonic checklist with proof for every answer. The planner then sees real Reonic visit 1: an asbestos roof the homeowner called clay tiles, and 5 risks worth EUR 8,100 found before install day.
+**Watch first:** [2-minute demo video](https://github.com/rhaveen-sa/fieldproof-ai/releases/download/demo-video-2026-11-29/fieldproof-demo-2min.mp4). A consultant photographs an old fuse box in a basement with no signal. FieldProof flags the EUR 2,500 risk on site and fills the Reonic checklist with proof for every answer. The planner then sees real Reonic visit 1: an asbestos roof the homeowner called clay tiles, and 6 risks worth EUR 8,550 found before install day.
 
 Real Reonic visit 1 is already filled in, with its photos and conversation. Open the links in order:
 
 | # | View | Who | What to look at |
 | :--- | :--- | :--- | :--- |
 | 1 | [Field App](https://rhaveen-sa.github.io/fieldproof-ai/worker) | Consultant on site | Start the visit, take photos, see the instant warnings |
-| 2 | [Office Desk](https://rhaveen-sa.github.io/fieldproof-ai/planner?visit=reonic_1) | Planner | The filled checklist, the proof for every answer, the tile-vs-asbestos conflict and 5 risks worth EUR 8,100 |
+| 2 | [Office Desk](https://rhaveen-sa.github.io/fieldproof-ai/planner?visit=reonic_1) | Planner | The filled checklist, the proof for every answer, the tile-vs-asbestos conflict and 6 risks worth EUR 8,550 |
 | 3 | [Reonic HQ report](https://rhaveen-sa.github.io/fieldproof-ai/checklist-preview) | Reonic HQ | A complete Reonic checklist, segment by segment |
 | 4 | [Homeowner check](https://rhaveen-sa.github.io/fieldproof-ai/verify/visit_01) | Homeowner | Add a missing photo and sign |
 | 5 | [Side by side](https://rhaveen-sa.github.io/fieldproof-ai/stage?visit=reonic_1) | Everyone | Field App and Office Desk on one screen |
@@ -40,12 +40,12 @@ Real Reonic visit 1 is already filled in, with its photos and conversation. Open
   </tr>
 </table>
 
-<p align="center"><img src="docs/assets/screenshots/planner.png" width="900" alt="Office Desk with real Reonic visit 1: site photos, 2 conflicts, 5 risks worth 8,100 euros and the proof for each answer"><br>
-<sub><b>4. Office Desk, real Reonic visit 1.</b> Site photos, the filled checklist and the proof for each answer. The owner said clay tiles. The photos show fibre cement panels (possible asbestos). 5 risks worth €8,100 on one visit.</sub></p>
+<p align="center"><img src="docs/assets/screenshots/planner.png" width="900" alt="Office Desk with real Reonic visit 1: site photos, 2 conflicts, 6 risks worth 8,550 euros and the proof for each answer"><br>
+<sub><b>4. Office Desk, real Reonic visit 1.</b> Site photos, the filled checklist and the proof for each answer. The owner said clay tiles. The photos show fibre cement panels (possible asbestos). 6 risks worth €8,550 on one visit.</sub></p>
 
 ## The problem
 
-After every site visit, someone fills out the Reonic checklist by hand. It is slow, and costly things get missed: an old meter cabinet, an asbestos roof, a photo nobody took. On real Reonic visit 1, FieldProof found 5 risks worth EUR 8,100 before install day.
+After every site visit, someone fills out the Reonic checklist by hand. It is slow, and costly things get missed: an old meter cabinet, an asbestos roof, a photo nobody took. On real Reonic visit 1, FieldProof found 6 risks worth EUR 8,550 before install day.
 
 ## What it does
 
@@ -87,7 +87,7 @@ FieldProof has three apps for three people. Each link opens one of them.
 
 | Screen | What you do there | Live app | On the laptop |
 | :--- | :--- | :--- | :--- |
-| Planner desk (real Reonic visit 1) | Site photos, the filled checklist, proof for each answer, the tile-vs-asbestos conflict and 5 risks worth EUR 8,100. Send the report to Reonic HQ | [Open](https://rhaveen-sa.github.io/fieldproof-ai/planner?visit=reonic_1) | [127.0.0.1:5173/planner?visit=reonic_1](http://127.0.0.1:5173/planner?visit=reonic_1) |
+| Planner desk (real Reonic visit 1) | Site photos, the filled checklist, proof for each answer, the tile-vs-asbestos conflict and 6 risks worth EUR 8,550. Send the report to Reonic HQ | [Open](https://rhaveen-sa.github.io/fieldproof-ai/planner?visit=reonic_1) | [127.0.0.1:5173/planner?visit=reonic_1](http://127.0.0.1:5173/planner?visit=reonic_1) |
 | Reonic HQ report | See the filled Reonic checklist that HQ gets | [Open](https://rhaveen-sa.github.io/fieldproof-ai/checklist-preview) | [127.0.0.1:5173/checklist-preview](http://127.0.0.1:5173/checklist-preview) |
 
 #### 3. Homeowner Link: for the customer (any phone, no login)
@@ -232,8 +232,8 @@ We tested every model on a held-out **135-row exam** scored by `zai.glm-5.3-low-
 
 Additional verification suites:
 - **End-to-end evals (`evals/run_evals.py`):** `10/10` synthetic ground-truth visits pass `100.00%` of slot, hazard, conflict and schema checks.
-- **Backend API & unit tests (`pytest`):** `72/72` tests pass across contracts, dynamic schema, deterministic CV, local SLM, Gemini, Gradium and Tavily.
-- **Mobile browser QA (`npm run test:mobile`):** `64/64` Playwright checks pass on `iPhone 15` WebKit, mobile Chromium, Android `Pixel 7` and desktop Chrome. They cover all routes (including `/pitch`), uploads, advisory warnings and offline mode.
+- **Backend API & unit tests (`pytest`):** `74/74` tests pass across contracts, dynamic schema, deterministic CV, local SLM, Gemini, Gradium and Tavily.
+- **Mobile browser QA (`npm run test:mobile`):** `68/68` Playwright checks pass on `iPhone 15` WebKit, mobile Chromium, Android `Pixel 7` and desktop Chrome. They cover all routes (including `/pitch`), uploads, advisory warnings and offline mode.
 
 ---
 

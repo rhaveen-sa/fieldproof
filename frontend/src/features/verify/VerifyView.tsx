@@ -178,11 +178,11 @@ export function VerifyView() {
                 <div className="flex items-center gap-2 min-w-0">
                   <img
                     src={check.quality.preview_data_url}
-                    alt={check.filename}
+                    alt="Your photo"
                     className="h-12 w-14 rounded border border-border object-cover"
                   />
                   <div className="min-w-0 text-xs">
-                    <div className="truncate font-semibold text-ink">{check.filename}</div>
+                    <div className="truncate font-semibold text-ink">Your photo</div>
                     <div
                       className="text-[11px] text-ink-muted"
                       title={`Blur ${check.quality.blur_score} · Glare ${(check.quality.glare_ratio * 100).toFixed(1)}% · Brightness ${check.quality.brightness_mean}`}
