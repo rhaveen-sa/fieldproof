@@ -26,7 +26,7 @@ PUBLIC_FILES = [
 ]
 
 BANNED = [
-    (r"\b(?:46|32|24|57|51|56|60|28)\s?/\s?(?:46|32|24|57|51|56|60|28)\b", "stale test count; use docs/FACTS.md"),
+    (r"\b(?:46|32|24|57|51|56|60|64|28)\s?/\s?(?:46|32|24|57|51|56|60|64|28)\b", "stale test count; use docs/FACTS.md"),
     (r"\b(?:51 of 51|28 of 28)\b", "old test count; use docs/FACTS.md"),
     (r"\b72\s?/\s?72\b", "old backend test count; use docs/FACTS.md"),
     (r"8,100|8\.100 ?€|\b5 risks worth|Five risks", "old Reonic visit 1 risk total (now 6 risks worth EUR 8,550); use docs/FACTS.md"),
