@@ -25,7 +25,7 @@ Numbers come from [FACTS.md](FACTS.md) only.
 | 0:50 | Field App | Upload the **roof** photo. Click **Next photo** | "If the photo model is unsure, the slot I picked wins." |
 | 0:58 | Field App, review | Click **Send to the office**. Show **Critical: check before sending**. Click **Confirm & send** | "I see the critical points first. I can always send. The app never blocks me." |
 | 1:10 | **Office Desk** `/planner?visit=reonic_1` | Open the red mismatch card | "In the office, the Gemini review compares what the owner said with the photos. This is real Reonic visit 1. The owner said clay tiles. The photos show fibre cement panels, which can contain asbestos." |
-| 1:28 | Office Desk, or pitch slide 8 (EUR 8,100) | Point at the risk total | "One visit. 5 risks worth EUR 8,100. All found before install day." |
+| 1:28 | Office Desk, or pitch slide 8 (EUR 8,550) | Point at the risk total | "One visit. 6 risks worth EUR 8,550. All found before install day." |
 | 1:35 | Office Desk | Click **Send Report to Reonic HQ**. Click **Preview Reonic JSON** | "The planner exports the Reonic checklist for HQ. Every answer links to its photo." |
 | 1:43 | **Homeowner Link** `/verify/demo` | Show the signature box | "The homeowner sends a missing photo and signs later by link. The AI never signs." |
 | 1:50 | Pitch slide 5 (Results) | none | "Our offline model went from 0.7% to 77.8% after training. The big cloud model gets 79.6%. Aikido scanned the code: 0 open issues. ClickHouse stores every test run. Try it yourself: the links are at the top of our README." |
@@ -35,7 +35,7 @@ Numbers come from [FACTS.md](FACTS.md) only.
 Follows the 4 beats Reonic asked for. Screen cues are in brackets.
 
 **Hook** [Pitch slide 8]
-1. One real Reonic site visit. 5 risks worth EUR 8,100. All found before install day.
+1. One real Reonic site visit. 6 risks worth EUR 8,550. All found before install day.
 2. Today, someone fills the Reonic checklist by hand after each visit. It is slow, and things get missed.
 3. They miss an old meter cabinet, an asbestos roof or a photo nobody took.
 4. FieldProof is a copilot for this. It reads the photos and the conversation and fills the checklist for you. It flags what is missing or does not match.
@@ -83,9 +83,9 @@ Follows the 4 beats Reonic asked for. Screen cues are in brackets.
 | 3 | Advisory, never blocking |
 | 4 | How it works: 3 steps |
 | 5 | Results: 0.7% to 77.8% |
-| 6 | Tests: 72/72, 64/64, Aikido |
+| 6 | Tests: 74/74, 64/64, Aikido |
 | 7 | Real Reonic visit: clay tiles vs fibre cement |
-| 8 | One visit: 5 risks, EUR 8,100 |
+| 8 | One visit: 6 risks, EUR 8,550 |
 | 9 | Who it helps |
 | 10 | Honest limits |
 | 11 | Live demo link |

@@ -3,13 +3,13 @@
 Use only these numbers in the deck, scripts, README, video and submission text.
 If you measure a new number, change it here first, in the same PR.
 
-**Last verified:** 2026-12-04, browser tests rerun on the plain photo names branch (64/64).
+**Last verified:** 2026-12-05, live rerun of Reonic visit 1 with its own photo set (see the online review section). Backend tests 74/74.
 
 ## Tests
 
 | Check | Result | How to rerun |
 | :--- | :--- | :--- |
-| Backend tests | 72/72 pass on `main` | `uv run pytest -q` |
+| Backend tests | 74/74 pass on `main` | `uv run pytest -q` |
 | Mobile browser tests | 64/64 pass on 4 device profiles: iPhone 15 WebKit, mobile Chromium, Android Pixel 7 and desktop Chrome | `cd frontend && npx playwright test` |
 | Synthetic visits | 10/10 pass: 100% hazard recall, 100% conflict recall, 100% valid JSON | `uv run python evals/run_evals.py` |
 
@@ -39,10 +39,10 @@ Both models still label the 2 sample roof photos in `data/sample-reonic-challeng
 
 ## Gemini review (online, after the visit)
 
-- Real Reonic visits 1 to 3, cached from live runs: filled 7, 9 and 6 of 64 items. Say "about 1 in 10 items".
+- Real Reonic visits 1 to 3, cached from live runs: filled 6, 9 and 6 of 64 items. Say "about 1 in 10 items".
 - A cold run takes about 2 to 3 minutes.
-- Reonic visit 1 found 5 risks worth EUR 8,100: old fuse box 2,500, possible asbestos 3,500, wall drilling 1,200, existing solar 900 and one owner-vs-photo mismatch (0).
-- Visit 1 mismatch: the owner said clay beaver-tail tiles. The photos show fibre cement panels (possible asbestos).
+- Reonic visit 1 found 6 risks worth EUR 8,550: possible asbestos 3,500, old fuse box 2,500, wall drilling 1,200, existing solar 900, no internet for the control box 450 and one owner-vs-photo mismatch (0). Live run 2026-12-05, about 2 min 17 s.
+- Visit 1 mismatch: the owner said clay beaver-tail tiles. The site photo shows a corrugated fibre cement roof (possible asbestos). Since 2026-12-05, visit 1 uses its own photo set (`REONIC_VISIT_PHOTOS` in `visit_store.py`), so this photo really shows fibre cement. Before, the photo showed a tiled roof behind a tree.
 
 ## Partners
 

@@ -402,7 +402,7 @@ test.describe("FieldProof AI — iPhone 15 & Mobile Browser Simulation", () => {
 
   test("planner shows plain photo names, never raw image file names", async ({ page }) => {
     await page.goto("./planner?visit=reonic_1", { waitUntil: "networkidle" });
-    await expect(page.getByText(/8,100/).first()).toBeVisible({ timeout: 20000 });
+    await expect(page.getByText(/8,550/).first()).toBeVisible({ timeout: 20000 });
     await page.getByText(/Tile type/).first().click();
     const text = await page.locator("#root").innerText();
     expect(text).not.toMatch(/Gemini_Generated_Image|\.jpe?g\b/i);
